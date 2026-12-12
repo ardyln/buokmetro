@@ -46,6 +46,25 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 
 ![Bakım Aracı](renders/bakim_araci.png)
 
+## Stations & Infrastructure
+
+| Structure | Size (W×H×L) | Blocks | 1.18.2 | 1.21.1 |
+|---|---|---:|---|---|
+| West-Facing Metro Station | `25×8×9` | 679 | [`west_facing_station.nbt`](schematics/1.18.2/west_facing_station.nbt) | [`west_facing_station.nbt`](schematics/1.21.1/west_facing_station.nbt) |
+| Sanayi Ferry Pier (`vapur`) | `8×8×16` | 413 | [`vapur.nbt`](schematics/1.18.2/vapur.nbt) | [`vapur.nbt`](schematics/1.21.1/vapur.nbt) |
+
+### West-Facing Metro Station (`west_facing_station`)
+- **Dimensions:** `25×8×9` • 679 blocks • Create tracks, Train Station, Display Links, platform screen doors (`create:framed_glass_door` + `mcwdoors:warped_stem_glass_door`), CC:Tweaked monitors/computer/speaker, CCCBridge target, and Immersive Engineering bundled/redstone connectors
+- **Downloads:** [1.18.2](schematics/1.18.2/west_facing_station.nbt) · [1.21.1](schematics/1.21.1/west_facing_station.nbt)
+
+![West-Facing Metro Station](renders/west_facing_station.png)
+
+### Sanayi Ferry Pier (`vapur`)
+- **Dimensions:** `8×8×16` • 413 blocks • Wooden ferry pier (`SANAYİ MAH. İSKELESİ`), water basin, Little Logistics tug/barge docks & guide rails, CC:Tweaked computer, and furniture/signage
+- **Downloads:** [1.18.2](schematics/1.18.2/vapur.nbt) · [1.21.1](schematics/1.21.1/vapur.nbt)
+
+![Sanayi Ferry Pier](renders/vapur.png)
+
 ## Placement & Assembly
 
 1. Copy the `.nbt` files for your Minecraft version into your instance's `schematics/` folder.
@@ -57,20 +76,24 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 
 ## Required Mods
 
-Besides **Minecraft** and **Create**, the passenger trains use blocks from:
-- **Chipped**
-- **Macaw's Roofs** (`AGARAY` only)
-- **Macaw's Trapdoors**
-
-(`bakim_araci.nbt` uses only Create blocks.)
+Besides **Minecraft** and **Create**, the schematics use blocks from:
+- **Trains:** **Chipped**, **Macaw's Roofs** (`AGARAY` only), **Macaw's Trapdoors** (`bakim_araci.nbt` uses Create only)
+- **West-Facing Station (`west_facing_station`):** **Chipped**, **CC:Tweaked**, **CCCBridge**, **Immersive Engineering**, **Macaw's Doors**, **Macaw's Trapdoors**
+- **Sanayi Ferry Pier (`vapur`):** **Biomes O' Plenty** (remapped to vanilla cherry signs in 1.21.1), **CC:Tweaked**, **Little Logistics**, **Macaw's Furniture**, **Quark** (remapped to vanilla oak chest in 1.21.1)
 
 ### 1.21.1 Conversion Notes
-Chipped replaced its numeric 1.18.2 block IDs in 1.21.1, so the files in [`schematics/1.21.1/`](schematics/1.21.1) remap the 5 Chipped blocks (matched by texture) and strip 1.18.2 `ForgeCaps` / legacy `fluid_tank` fields (`LastKnownPos`, empty `TankContent`):
+The files in [`schematics/1.21.1/`](schematics/1.21.1) strip 1.18.2 `ForgeCaps` / legacy `fluid_tank` fields (`LastKnownPos`, empty `TankContent`), drop the 4 stray entities in `vapur.nbt`, and remap 1.18.2 block IDs (Chipped IDs pixel-matched against jar textures):
 - `chipped:birch_trapdoor_9` → `chipped:solid_birch_trapdoor`
 - `chipped:light_gray_carpet_20` → `chipped:woved_light_gray_carpet`
 - `chipped:sea_lantern_7` → `chipped:smooth_sea_lantern`
 - `chipped:white_carpet_20` → `chipped:woved_white_carpet`
 - `chipped:white_wool_20` → `chipped:woved_white_wool`
+- `chipped:redstone_lamp_6` → `chipped:reinforced_white_redstone_lamp`
+- `chipped:redstone_lamp_15` → `chipped:reinforced_redstone_lamp`
+- `biomesoplenty:cherry_wall_sign` → `minecraft:cherry_wall_sign` (`biomesoplenty:sign` → `minecraft:sign`)
+- `quark:oak_chest` → `minecraft:chest` (`quark:variant_chest` → `minecraft:chest`)
+
+`computercraft:*`, `cccbridge:target_block`, and `littlelogistics:*` block IDs are preserved in the 1.21.1 schematics for packs that include them (packs without those mods, such as `ATM10AERO`, will skip those blocks on placement).
 
 ## Station Script (`startup.lua`)
 
