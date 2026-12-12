@@ -51,6 +51,7 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 | Structure | Size (W×H×L) | Blocks | 1.18.2 | 1.21.1 |
 |---|---|---:|---|---|
 | West-Facing Metro Station | `25×8×9` | 679 | [`west_facing_station.nbt`](schematics/1.18.2/west_facing_station.nbt) | [`west_facing_station.nbt`](schematics/1.21.1/west_facing_station.nbt) |
+| North–South Twin-Platform Station — Demiryolu Fabrikası (`northsouth`) | `21×9×26` | 2,804 | [`northsouth.nbt`](schematics/1.18.2/northsouth.nbt) | [`northsouth.nbt`](schematics/1.21.1/northsouth.nbt) |
 | Sanayi Ferry Pier (`vapur`) | `8×8×16` | 413 | [`vapur.nbt`](schematics/1.18.2/vapur.nbt) | [`vapur.nbt`](schematics/1.21.1/vapur.nbt) |
 | Spawn – Belediye Elevator (`asansor`) | `7×20×6` | 377 | [`asansor.nbt`](schematics/1.18.2/asansor.nbt) | [`asansor.nbt`](schematics/1.21.1/asansor.nbt) |
 
@@ -59,6 +60,12 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 - **Downloads:** [1.18.2](schematics/1.18.2/west_facing_station.nbt) · [1.21.1](schematics/1.21.1/west_facing_station.nbt)
 
 ![West-Facing Metro Station](renders/west_facing_station.png)
+
+### North–South Twin-Platform Station — Demiryolu Fabrikası (`northsouth`)
+- **Dimensions:** `21×9×26` • 2,804 blocks (incl. surrounding underground rock) • Twin parallel Create tracks, 2 Train Stations, Display Links & `"Demiryolu Fabrikası"` display boards, platform screen doors (`create:framed_glass_door` + `mcwdoors:warped_stem_glass_door`), CC:Tweaked monitors/computers/speakers/cables, CCCBridge targets, and Immersive Engineering bundled/redstone connectors
+- **Downloads:** [1.18.2](schematics/1.18.2/northsouth.nbt) · [1.21.1](schematics/1.21.1/northsouth.nbt)
+
+![North–South Twin-Platform Station](renders/northsouth.png)
 
 ### Sanayi Ferry Pier (`vapur`)
 - **Dimensions:** `8×8×16` • 413 blocks • Wooden ferry pier (`SANAYİ MAH. İSKELESİ`), water basin, Little Logistics tug/barge docks & guide rails, CC:Tweaked computer, and furniture/signage
@@ -86,6 +93,7 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 Besides **Minecraft** and **Create**, the schematics use blocks from:
 - **Trains:** **Chipped**, **Macaw's Roofs** (`AGARAY` only), **Macaw's Trapdoors** (`bakim_araci.nbt` uses Create only)
 - **West-Facing Station (`west_facing_station`):** **Chipped**, **CC:Tweaked**, **CCCBridge**, **Immersive Engineering**, **Macaw's Doors**, **Macaw's Trapdoors**
+- **North–South Station (`northsouth`):** **Chipped**, **CC:Tweaked**, **CCCBridge**, **Immersive Engineering**, **Macaw's Doors**, **Macaw's Trapdoors** (plus **AllTheOres**, **Mekanism**, **Mystical Agriculture**, and remapped filler ores in the surrounding rock)
 - **Sanayi Ferry Pier (`vapur`):** **Biomes O' Plenty** (remapped to vanilla cherry signs in 1.21.1), **CC:Tweaked**, **Little Logistics**, **Macaw's Furniture**, **Quark** (remapped to vanilla oak chest in 1.21.1)
 - **Spawn – Belediye Elevator (`asansor`):** **Chipped**, **CC:Tweaked**, **Biomes O' Plenty** (remapped to vanilla cherry signs / stripped mangrove wood in 1.21.1), **Forbidden & Arcanus** (remapped to vanilla cherry fence in 1.21.1)
 
@@ -107,6 +115,8 @@ The files in [`schematics/1.21.1/`](schematics/1.21.1) strip 1.18.2 `ForgeCaps` 
 - `biomesoplenty:stripped_redwood_wood` → `minecraft:stripped_mangrove_wood`
 - `forbidden_arcanus:cherrywood_fence` → `minecraft:cherry_fence`
 - `quark:oak_chest` → `minecraft:chest` (`quark:variant_chest` → `minecraft:chest`)
+- `thermal:nickel_ore` → `alltheores:nickel_ore` (`northsouth.nbt` underground filler)
+- `elementalcraft:inert_crystal_ore` → `minecraft:stone` (`northsouth.nbt` underground filler)
 
 `computercraft:*`, `cccbridge:target_block`, and `littlelogistics:*` block IDs are preserved in the 1.21.1 schematics for packs that include them (packs without those mods, such as `ATM10AERO`, will skip those blocks on placement).
 
