@@ -4,6 +4,32 @@ Create mod train fleet schematics (with 3D previews) and the CC:Tweaked station 
 
 ![BUOK Metro Create Train Fleet](renders/fleet_lineup.png)
 
+## Contents
+
+- [Train Schematics](#train-schematics)
+  - [`(M1) Spawn – Agaköy [16770]`](#m1-spawn--agaköy-16770)
+  - [`(M2) Spawn – Penbeköy [65]`](#m2-spawn--penbeköy-65)
+  - [`(M2) Fabrika – Penbeköy [73]`](#m2-fabrika--penbeköy-73)
+  - [`(AGARAY) Agaköy – Agatepe [65]`](#agaray-agaköy--agatepe-65)
+  - [`bakım aracı [1]`](#bakım-aracı-1)
+- [Stations & Infrastructure](#stations--infrastructure)
+  - [West-Facing Metro Station (`west_facing_station`)](#west-facing-metro-station-west_facing_station)
+  - [North–South Twin-Platform Station — Demiryolu Fabrikası (`northsouth`)](#northsouth-twin-platform-station--demiryolu-fabrikası-northsouth)
+  - [Sanayi Ferry Pier (`vapur`)](#sanayi-ferry-pier-vapur)
+  - [Spawn – Belediye Elevator (`asansor`)](#spawn--belediye-elevator-asansor)
+- [Placement & Assembly](#placement--assembly)
+- [Required Mods](#required-mods)
+  - [1.21.1 Conversion Notes](#1211-conversion-notes)
+- [CC:Tweaked Scripts](#cctweaked-scripts)
+  - [Station Controller (`startup.lua`, `v0.0.8`)](#station-controller-startuplua-v008)
+    - [Hardware & Peripherals (`wrap()`, `terminal()`)](#hardware--peripherals-wrap-terminal)
+    - [Platform Screen Door `[bitmask]` Protocol (`door()`)](#platform-screen-door-bitmask-protocol-door)
+    - [Main Loop & Monitor Display (`loop()`)](#main-loop--monitor-display-loop)
+    - [Hourly Auto-Updater (`updater()`)](#hourly-auto-updater-updater)
+    - [Notes](#notes)
+  - [Ferry & Elevator Scripts](#ferry--elevator-scripts)
+- [License](#license)
+
 ## Train Schematics
 
 All 5 trains are exported as whole-train Create `.nbt` schematics (including Super Glue boxes and block-entity data) for both **Minecraft 1.18.2 (Create 0.5.0)** and **Minecraft 1.21.1 (Create 6.0)**.
