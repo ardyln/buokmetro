@@ -52,6 +52,7 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 |---|---|---:|---|---|
 | West-Facing Metro Station | `25×8×9` | 679 | [`west_facing_station.nbt`](schematics/1.18.2/west_facing_station.nbt) | [`west_facing_station.nbt`](schematics/1.21.1/west_facing_station.nbt) |
 | Sanayi Ferry Pier (`vapur`) | `8×8×16` | 413 | [`vapur.nbt`](schematics/1.18.2/vapur.nbt) | [`vapur.nbt`](schematics/1.21.1/vapur.nbt) |
+| Spawn – Belediye Elevator (`asansor`) | `7×20×6` | 377 | [`asansor.nbt`](schematics/1.18.2/asansor.nbt) | [`asansor.nbt`](schematics/1.21.1/asansor.nbt) |
 
 ### West-Facing Metro Station (`west_facing_station`)
 - **Dimensions:** `25×8×9` • 679 blocks • Create tracks, Train Station, Display Links, platform screen doors (`create:framed_glass_door` + `mcwdoors:warped_stem_glass_door`), CC:Tweaked monitors/computer/speaker, CCCBridge target, and Immersive Engineering bundled/redstone connectors
@@ -64,6 +65,12 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
 - **Downloads:** [1.18.2](schematics/1.18.2/vapur.nbt) · [1.21.1](schematics/1.21.1/vapur.nbt)
 
 ![Sanayi Ferry Pier](renders/vapur.png)
+
+### Spawn – Belediye Elevator (`asansor`)
+- **Dimensions:** `7×20×6` • 343 shaft blocks + 34 cabin blocks (`377` total) • Create rope pulley, sequenced gearshift, creative motor, cogwheels, framed glass doors, diamond leaded glass shaft, yellow-glass elevator cabin, `(M1) SPAWN - BELEDİYE Giriş [1]` sign totem, and CC:Tweaked computer
+- **Downloads:** [1.18.2](schematics/1.18.2/asansor.nbt) · [1.21.1](schematics/1.21.1/asansor.nbt)
+
+![Spawn – Belediye Elevator](renders/asansor.png)
 
 ## Placement & Assembly
 
@@ -80,9 +87,10 @@ Besides **Minecraft** and **Create**, the schematics use blocks from:
 - **Trains:** **Chipped**, **Macaw's Roofs** (`AGARAY` only), **Macaw's Trapdoors** (`bakim_araci.nbt` uses Create only)
 - **West-Facing Station (`west_facing_station`):** **Chipped**, **CC:Tweaked**, **CCCBridge**, **Immersive Engineering**, **Macaw's Doors**, **Macaw's Trapdoors**
 - **Sanayi Ferry Pier (`vapur`):** **Biomes O' Plenty** (remapped to vanilla cherry signs in 1.21.1), **CC:Tweaked**, **Little Logistics**, **Macaw's Furniture**, **Quark** (remapped to vanilla oak chest in 1.21.1)
+- **Spawn – Belediye Elevator (`asansor`):** **Chipped**, **CC:Tweaked**, **Biomes O' Plenty** (remapped to vanilla cherry signs / stripped mangrove wood in 1.21.1), **Forbidden & Arcanus** (remapped to vanilla cherry fence in 1.21.1)
 
 ### 1.21.1 Conversion Notes
-The files in [`schematics/1.21.1/`](schematics/1.21.1) strip 1.18.2 `ForgeCaps` / legacy `fluid_tank` fields (`LastKnownPos`, empty `TankContent`), drop the 4 stray entities in `vapur.nbt`, and remap 1.18.2 block IDs (Chipped IDs pixel-matched against jar textures):
+The files in [`schematics/1.21.1/`](schematics/1.21.1) strip 1.18.2 `ForgeCaps` / legacy `fluid_tank` fields (`LastKnownPos`, empty `TankContent`), drop the 4 stray entities in `vapur.nbt`, bake the 34-block pulley cabin in `asansor.nbt` directly into `blocks` with a pre-glued `create:super_glue` box (Create 6 compatibility), and remap 1.18.2 block IDs (Chipped IDs pixel-matched against jar textures):
 - `chipped:birch_trapdoor_9` → `chipped:solid_birch_trapdoor`
 - `chipped:light_gray_carpet_20` → `chipped:woved_light_gray_carpet`
 - `chipped:sea_lantern_7` → `chipped:smooth_sea_lantern`
@@ -90,7 +98,14 @@ The files in [`schematics/1.21.1/`](schematics/1.21.1) strip 1.18.2 `ForgeCaps` 
 - `chipped:white_wool_20` → `chipped:woved_white_wool`
 - `chipped:redstone_lamp_6` → `chipped:reinforced_white_redstone_lamp`
 - `chipped:redstone_lamp_15` → `chipped:reinforced_redstone_lamp`
+- `chipped:glass_7` → `chipped:small_diamond_leaded_glass`
+- `chipped:glass_pane_7` → `chipped:small_diamond_leaded_glass_pane`
+- `chipped:sea_lantern_5` → `chipped:ornate_sea_lantern`
+- `chipped:yellow_stained_glass_7` → `chipped:square_yellow_stained_glass`
+- `chipped:yellow_stained_glass_pane_7` → `chipped:square_yellow_stained_glass_pane`
 - `biomesoplenty:cherry_wall_sign` → `minecraft:cherry_wall_sign` (`biomesoplenty:sign` → `minecraft:sign`)
+- `biomesoplenty:stripped_redwood_wood` → `minecraft:stripped_mangrove_wood`
+- `forbidden_arcanus:cherrywood_fence` → `minecraft:cherry_fence`
 - `quark:oak_chest` → `minecraft:chest` (`quark:variant_chest` → `minecraft:chest`)
 
 `computercraft:*`, `cccbridge:target_block`, and `littlelogistics:*` block IDs are preserved in the 1.21.1 schematics for packs that include them (packs without those mods, such as `ATM10AERO`, will skip those blocks on placement).
