@@ -159,7 +159,7 @@ Each bit `2^ch` (`ch = 0..15`, CC bundled colors `white` = `1` through `black` =
 | `(M2) Spawn – Penbeköy [65]` / `(AGARAY) Agaköy – Agatepe [65]` | `65` | `0000 0000 0100 0001` | `0, 6` | 2 hinged warped doors (2-carriage M2 / AGARAY) |
 | `(M2) Fabrika – Penbeköy [73]` | `73` | `0000 0000 0100 1001` | `0, 3, 6` | 3 hinged warped doors (1-carriage M2 Fabrika) |
 | `bakım aracı [1]` | `1` | `0000 0000 0000 0001` | `0` | 1 hinged warped door (maintenance cart) |
-| **Failsafe fallback** (no valid `[bitmask]`) | `28150` | `0110 1101 1111 0110` | `1, 2, 4, 5, 6, 7, 8, 10, 11, 13, 14` | All 10 sliding door leaves + channel `6` hinged door |
+| **Failsafe fallback** (no valid `[bitmask]`) | `28086` | `0110 1101 1011 0110` | `1, 2, 4, 5, 7, 8, 10, 11, 13, 14` | All 10 sliding door leaves |
 
 To configure a new train, sum `2^ch` for every channel `ch` (`0–15`) you want opened at stations and include `[<sum>]` in the train's name.
 
@@ -173,7 +173,7 @@ Runs on a 1-second tick (`os.sleep(1)`), redirecting output to `multiTerm` and r
 Door output and monitor background color reflect the docking state:
 - **Idle (`getPresentTrain() == false`):** `rs.setBundledOutput("bottom", 0)` closes all doors and turns off indicator lamps; monitor background is **black**.
 - **Docked with valid `[bitmask]` (`pcall(door)` succeeds):** outputs the parsed bitmask and sets the monitor background to **green**.
-- **Docked without a valid `[bitmask]` (`pcall(door)` errors):** sets the monitor background to **red**, prints `"HATA: Kapi pozisyonu tespit edilemiyor. Tüm sürgülü kapilar açlacak"` on row 7, and outputs the failsafe bitmask `28150`.
+- **Docked without a valid `[bitmask]` (`pcall(door)` errors):** sets the monitor background to **red**, prints `"HATA: Kapi pozisyonu tespit edilemiyor. Tüm sürgülü kapilar açlacak"` on row 7, and outputs the failsafe bitmask `28086`.
 
 #### Hourly Auto-Updater (`updater()`)
 

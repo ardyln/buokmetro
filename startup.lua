@@ -56,7 +56,7 @@ function loop()
                 door()
                 term.setBackgroundColor(colors.green)
             else
-                rs.setBundledOutput("bottom", 28150)
+                rs.setBundledOutput("bottom", 28086)
                 term.setBackgroundColor(colors.red)
                 term.setCursorPos(1,7)
                 print("HATA: Kapi pozisyonu tespit edilemiyor. Tüm sürgülü kapilar açlacak")
