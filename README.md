@@ -87,6 +87,7 @@ All 5 trains are exported as whole-train Create `.nbt` schematics (including Sup
    - In Creative mode, schematic placement places the bogeys directly.
    - If building in Survival with a Schematicannon, place the bogeys manually with Train Casings first since bogey blocks are not standard inventory items.
 4. Assemble the train at the Train Station (keep the `[bitmask]` suffix in the train name if using `startup.lua` for platform screen doors).
+5. **Stations & infrastructure:** CC:Tweaked computer blocks only preserve `ComputerId` (copy the corresponding Lua script onto each computer as `startup.lua`), and Immersive Engineering redstone connectors preserve their `redstoneChannel` (`0–15`) and `ioMode` (`2` = output) but require re-stringing the Redstone Wire Coils between connectors.
 
 ## Required Mods
 
@@ -120,9 +121,11 @@ The files in [`schematics/1.21.1/`](schematics/1.21.1) strip 1.18.2 `ForgeCaps` 
 
 `computercraft:*`, `cccbridge:target_block`, and `littlelogistics:*` block IDs are preserved in the 1.21.1 schematics for packs that include them (packs without those mods, such as `ATM10AERO`, will skip those blocks on placement).
 
-## Station Script (`startup.lua`)
+## CC:Tweaked Scripts
 
-ComputerCraft / CC:Tweaked script for BUOK Metro stations (`train_station`, `create_target`, and `monitor` peripherals) that mirrors train arrival info across station monitors and opens platform screen doors via bundled redstone using the `[bitmask]` parsed from the docked train's name.
+- [`startup.lua`](startup.lua) — Metro stations (`west_facing_station` & `northsouth`, Computer `#45`): mirrors train arrival info from `train_station` / `create_target` across `monitor` peripherals and opens platform screen doors via bundled redstone using the `[bitmask]` parsed from the docked train's name.
+- [`scripts/vapur_startup.lua`](scripts/vapur_startup.lua) — Sanayi Ferry Pier (`vapur`, Computer `#11`): 30s stop / 5s start loop on `top` for the tug dock.
+- [`scripts/asansor_startup.lua`](scripts/asansor_startup.lua) — Spawn – Belediye Elevator (`asansor`, Computer `#49`): 1s pulse / 10s wait loop on `left` triggering the sequenced gearshift.
 
 ## License
 
