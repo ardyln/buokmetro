@@ -5,25 +5,37 @@
 ## Placing a Schematic
 
 1. Copy the `.nbt` files for your Minecraft version into your instance's `schematics/` folder.
-2. Build a straight Create track long enough for the train and place a **Train Station** in Assembly Mode.
-3. Align the bottom layer (`Y=0`, the bogey layer) **1 block above the tracks**.
-   - In Creative mode, schematic placement places the bogeys directly.
-   - If building in Survival with a Schematicannon, place the bogeys manually with Train Casings first since bogey blocks are not standard inventory items.
-4. Assemble the train at the Train Station (keep the `[bitmask]` suffix in the train name if using `startup.lua` for platform screen doors).
-5. **Stations & infrastructure:** CC:Tweaked computer blocks only preserve `ComputerId` (copy the corresponding Lua script onto each computer as `startup.lua`), and Immersive Engineering redstone connectors preserve their `redstoneChannel` (`0–15`) and `ioMode` (`2` = output) but require re-stringing the Redstone Wire Coils between connectors.
+2. Build a straight Create track, long enough for the train, and put a **Train Station** on it in Assembly Mode.
+3. Place the schematic with its bottom layer (`Y=0`, the bogeys) **1 block above the track**.
+   - In Creative, the bogeys are placed with the rest.
+   - In Survival with a Schematicannon, place the bogeys yourself first with Train Casings: bogeys aren't items the cannon can use.
+4. Assemble the train at the Train Station. If your stations run `startup.lua`, keep the number in brackets at the end of the train's name: it tells the station which doors to open.
+5. **Stations and other buildings:** CC:Tweaked computers keep only their `ComputerId`, so copy the right Lua script onto each one as `startup.lua`. Immersive Engineering redstone connectors keep their channel (`redstoneChannel`, `0–15`) and mode (`ioMode`, `2` = output), but you have to string the Redstone Wire Coils between them again.
 
 ## Required Mods
 
-Besides **Minecraft** and **Create**, the schematics use blocks from:
-- **Sample Track Sections (`track_straight`, `track_crossover`, `track_wye`, `track_4way`, `track_slope`):** **Minecraft + Create only** (no extra mods required)
-- **Trains:** **Chipped**, **Macaw's Roofs** (`AGARAY` only), **Macaw's Trapdoors** (`bakim_araci.nbt` uses Create only)
-- **West-Facing Station (`west_facing_station`):** **Chipped**, **CC:Tweaked**, **CCCBridge**, **Immersive Engineering**, **Macaw's Doors**, **Macaw's Trapdoors**
-- **North–South Station (`northsouth`):** **Chipped**, **CC:Tweaked**, **CCCBridge**, **Immersive Engineering**, **Macaw's Doors**, **Macaw's Trapdoors** (plus **AllTheOres**, **Mekanism**, **Mystical Agriculture**, and remapped filler ores in the surrounding rock)
-- **Sanayi Ferry Pier (`vapur`):** **Biomes O' Plenty** (remapped to vanilla cherry signs in 1.21.1), **CC:Tweaked**, **Little Logistics**, **Macaw's Furniture**, **Quark** (remapped to vanilla oak chest in 1.21.1)
-- **Spawn – Belediye Elevator (`asansor`):** **Chipped**, **CC:Tweaked**, **Biomes O' Plenty** (remapped to vanilla cherry signs / stripped mangrove wood in 1.21.1), **Forbidden & Arcanus** (remapped to vanilla cherry fence in 1.21.1)
+Everything needs Minecraft and Create. Some schematics use blocks from other mods too:
+
+| Schematic | Other mods |
+|---|---|
+| Sample track pieces (`track_straight`, `track_crossover`, `track_wye`, `track_4way`, `track_slope`) | none |
+| Trains | Chipped, Macaw's Trapdoors, Macaw's Roofs (`AGARAY` only). `bakim_araci.nbt` needs none. |
+| West-facing station (`west_facing_station`) | Chipped, CC:Tweaked, CCCBridge, Immersive Engineering, Macaw's Doors, Macaw's Trapdoors |
+| North–south station (`northsouth`) | The same as the west-facing station. The rock around it also has ores from AllTheOres, Mekanism and Mystical Agriculture, and two more that are swapped in 1.21.1 (see below). |
+| Sanayi ferry pier (`vapur`) | Biomes O' Plenty\*, CC:Tweaked, Little Logistics, Macaw's Furniture, Quark\* |
+| Spawn – Belediye elevator (`asansor`) | Chipped, CC:Tweaked, Biomes O' Plenty\*, Forbidden & Arcanus\* |
+
+\* Only in 1.18.2. The 1.21.1 files use vanilla blocks instead (cherry signs, stripped mangrove wood, cherry fence, plain chest).
 
 ## 1.21.1 Conversion Notes
-The files in [`schematics/1.21.1/`](../schematics/1.21.1) strip 1.18.2 `ForgeCaps` / legacy `fluid_tank` fields (`LastKnownPos`, empty `TankContent`), drop the 4 stray entities in `vapur.nbt`, bake the 34-block pulley cabin in `asansor.nbt` directly into `blocks` with a pre-glued `create:super_glue` box (Create 6 compatibility), and remap 1.18.2 block IDs (Chipped IDs pixel-matched against jar textures):
+
+The files in [`schematics/1.21.1/`](../schematics/1.21.1) differ from the 1.18.2 ones in these ways:
+
+- Old 1.18.2 data is removed: `ForgeCaps`, and the `fluid_tank` fields `LastKnownPos` and empty `TankContent`.
+- `vapur.nbt` loses 4 stray entities.
+- In `asansor.nbt` the 34-block pulley cabin is saved as normal blocks inside a Super Glue box, so Create 6 can place it.
+- Block IDs that changed are renamed. The new Chipped names were found by comparing the textures in the mod jars.
+
 - `chipped:birch_trapdoor_9` → `chipped:solid_birch_trapdoor`
 - `chipped:light_gray_carpet_20` → `chipped:woved_light_gray_carpet`
 - `chipped:sea_lantern_7` → `chipped:smooth_sea_lantern`
@@ -43,7 +55,7 @@ The files in [`schematics/1.21.1/`](../schematics/1.21.1) strip 1.18.2 `ForgeCap
 - `thermal:nickel_ore` → `alltheores:nickel_ore` (`northsouth.nbt` underground filler)
 - `elementalcraft:inert_crystal_ore` → `minecraft:stone` (`northsouth.nbt` underground filler)
 
-`computercraft:*`, `cccbridge:target_block`, and `littlelogistics:*` block IDs are preserved in the 1.21.1 schematics for packs that include them (packs without those mods, such as `ATM10AERO`, will skip those blocks on placement).
+`computercraft:*`, `cccbridge:target_block` and `littlelogistics:*` blocks are kept as they are, for packs that have those mods. Packs without them, such as `ATM10AERO`, skip those blocks when placing.
 
 ---
 

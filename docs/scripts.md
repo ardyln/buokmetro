@@ -4,69 +4,72 @@
 
 ## Station Controller ([`startup.lua`](../startup.lua), `v0.0.8`)
 
-Runs on Computer `#45` in both [`west_facing_station.nbt`](../schematics/1.18.2/west_facing_station.nbt) (1 platform) and [`northsouth.nbt`](../schematics/1.18.2/northsouth.nbt) (2 platforms, each with its own Computer `#45`). It mirrors Create train schedule/status information to overhead platform monitors and controls 16 platform screen doors and indicator lamps over Immersive Engineering bundled redstone.
+Runs on computer `#45` in both station schematics: [`west_facing_station.nbt`](../schematics/1.18.2/west_facing_station.nbt) (1 platform) and [`northsouth.nbt`](../schematics/1.18.2/northsouth.nbt) (2 platforms, each with its own computer `#45`). It shows Create's train information on the monitors above the platform, and opens the right platform doors and lamps for the train that has stopped.
 
-### Hardware & Peripherals (`wrap()`, `terminal()`)
+### What it's wired to
 
-- **`train_station`** — `create:track_station` peripheral (via CCCBridge); supplies `getPresentTrain()`, `getTrainName()`, and `getStationName()`.
-- **`create_target`** — `cccbridge:target_block` fed by two Create `display_link`s mounted on the Train Station:
-  - Line 1 (`TargetLine: 0`, `target.getLine(1)`): `create:track_station_source_station_summary` (upcoming train arrival summary).
-  - Line 2 (`TargetLine: 1`, `target.getLine(2)`): `create:track_station_source_train_status` (docked train status).
-  - `target.setWidth(144)` is called each tick so long schedule rows are not truncated.
-- **`monitor` (`multiTerm` proxy)** — discovers all wired `monitor` peripherals on the overhead CC:Tweaked cable bus. Each platform beam places five `2×1` `computercraft:monitor_advanced` screens (wired via `modem=down_off_peripheral`) separated by six single-block `computercraft:monitor_normal` spacer blocks so CC:Tweaked keeps them as 5 distinct color displays instead of merging them into one wide strip. `terminal()` builds a dynamic proxy table (`multiTerm`) that forwards every `term` method call to all attached monitors simultaneously at `textScale = 0.5`.
-- **`bottom` bundled redstone** — outputs directly into an `immersiveengineering:connector_bundled` beneath the computer, wired via Redstone Wire Coils to 16 `immersiveengineering:connector_redstone` outputs (`ioMode = 2`, channels `0–15`) under the platform screen door wall.
-- *(Both station schematics also wire a `computercraft:speaker` onto the cable bus, unused in `v0.0.8`.)*
+- **`train_station`:** the Create Train Station, seen through CCCBridge (`create:track_station`). The script asks it whether a train is there (`getPresentTrain()`), the train's name (`getTrainName()`) and the station's name (`getStationName()`).
+- **`create_target`:** a CCCBridge target block (`cccbridge:target_block`) fed by two Create Display Links on the Train Station:
+  - line 1 (`target.getLine(1)`): the next arriving trains (`create:track_station_source_station_summary`);
+  - line 2 (`target.getLine(2)`): the status of the train at the platform (`create:track_station_source_train_status`).
 
-### Platform Screen Door `[bitmask]` Protocol (`door()`)
+  The script sets the width to 144 (`target.setWidth(144)`) every second so long lines aren't cut off.
+- **`monitor`:** all monitors on the cable above the platform. Each platform beam has five `2×1` advanced monitors, with six single-block normal monitors between and around them. The gaps keep CC:Tweaked from merging the five into one long screen. `terminal()` makes a stand-in screen (`multiTerm`) that sends every drawing call to all of them, at text scale 0.5.
+- **`bottom`:** bundled redstone into an Immersive Engineering bundled connector under the computer. Redstone Wire Coils run from it to 16 Immersive Engineering redstone connectors under the door wall, set to output (`ioMode = 2`) on channels `0–15`.
+- Both stations also have a speaker on the cable. `v0.0.8` doesn't use it.
 
-Instead of keeping per-station lookup tables, every train carries its own door alignment as a decimal `[bitmask]` suffix in its Create train name. When a train arrives, `door()` parses it with:
+### Door codes
+
+Each train's name ends in a number in brackets, like `[16770]`. The number says which doors to open, so the stations need no list of trains. When a train stops, `door()` reads the number:
 
 ```lua
 tonumber(string.match(station.getTrainName(), "%[(%d+)%]"))
 ```
 
-and passes the result directly to `rs.setBundledOutput("bottom", mask)`.
+and sends it straight to `rs.setBundledOutput("bottom", mask)`.
 
-Each bit `2^ch` (`ch = 0..15`, CC bundled colors `white` = `1` through `black` = `32768`) maps 1:1 to Immersive Engineering redstone channel `ch`, powering the Chipped indicator lamp (`y = 3`) and platform screen door (`y = 4..5`) above that connector. Across channels `0–15`, the 16-block platform wall follows a repeating `W, S, S` rhythm:
+Each bit of the number is one channel: channel `ch` is worth `2^ch` (CC's bundled colours, from `white` = `1` to `black` = `32768`). Channel `ch` powers the lamp (`y = 3`) and the door (`y = 4..5`) above its connector. Along the 16-block door wall the doors go hinged, sliding, sliding, and repeat:
 
-- **Channels `0, 3, 6, 9, 12, 15`** (`1, 8, 64, 512, 4096, 32768`): single hinged `mcwdoors:warped_stem_glass_door` + `chipped:redstone_lamp_15` (`chipped:reinforced_redstone_lamp` in 1.21.1).
-- **Channels `1–2, 4–5, 7–8, 10–11, 13–14`** (`2/4, 16/32, 128/256, 1024/2048, 8192/16384`): five `right`/`left` pairs of sliding `create:framed_glass_door`s + `chipped:redstone_lamp_6` (`chipped:reinforced_white_redstone_lamp` in 1.21.1).
+- **Channels `0, 3, 6, 9, 12, 15`** (`1, 8, 64, 512, 4096, 32768`): one hinged door (`mcwdoors:warped_stem_glass_door`) with lamp `chipped:redstone_lamp_15` (`chipped:reinforced_redstone_lamp` in 1.21.1).
+- **Channels `1–2, 4–5, 7–8, 10–11, 13–14`** (`2/4, 16/32, 128/256, 1024/2048, 8192/16384`): five pairs of sliding doors (`create:framed_glass_door`, right and left leaf) with lamp `chipped:redstone_lamp_6` (`chipped:reinforced_white_redstone_lamp` in 1.21.1).
 
-| Train / Mode | Bitmask | Binary (`ch 15 → 0`) | Active Channels | Doors Opened |
+| Train | Code | Binary (`ch 15 → 0`) | Channels | Doors that open |
 |---|---:|---|---|---|
-| `(M1) Spawn – Agaköy [16770]` | `16770` | `0100 0001 1000 0010` | `1, 7, 8, 14` | 4 sliding door leaves across bays 1, 3, and 5 (3-carriage M1) |
-| `(M2) Spawn – Penbeköy [65]` / `(AGARAY) Agaköy – Agatepe [65]` | `65` | `0000 0000 0100 0001` | `0, 6` | 2 hinged warped doors (2-carriage M2 / AGARAY) |
-| `(M2) Fabrika – Penbeköy [73]` | `73` | `0000 0000 0100 1001` | `0, 3, 6` | 3 hinged warped doors (1-carriage M2 Fabrika) |
-| `bakım aracı [1]` | `1` | `0000 0000 0000 0001` | `0` | 1 hinged warped door (maintenance cart) |
-| **Failsafe fallback** (no valid `[bitmask]`) | `28086` | `0110 1101 1011 0110` | `1, 2, 4, 5, 7, 8, 10, 11, 13, 14` | All 10 sliding door leaves |
+| `(M1) Spawn – Agaköy [16770]` | `16770` | `0100 0001 1000 0010` | `1, 7, 8, 14` | 4 sliding leaves, in bays 1, 3 and 5 (3 carriages) |
+| `(M2) Spawn – Penbeköy [65]` / `(AGARAY) Agaköy – Agatepe [65]` | `65` | `0000 0000 0100 0001` | `0, 6` | 2 hinged doors (2 carriages) |
+| `(M2) Fabrika – Penbeköy [73]` | `73` | `0000 0000 0100 1001` | `0, 3, 6` | 3 hinged doors (1 carriage) |
+| `bakım aracı [1]` | `1` | `0000 0000 0000 0001` | `0` | 1 hinged door (maintenance cart) |
+| No code in the name | `28086` | `0110 1101 1011 0110` | `1, 2, 4, 5, 7, 8, 10, 11, 13, 14` | All 10 sliding leaves |
 
-To configure a new train, sum `2^ch` for every channel `ch` (`0–15`) you want opened at stations and include `[<sum>]` in the train's name.
+To set up a new train, add up `2^ch` for every channel whose door should open, and put the sum in brackets in the train's name.
 
-### Main Loop & Monitor Display (`loop()`)
+### Main Loop (`loop()`)
 
-Runs on a 1-second tick (`os.sleep(1)`), redirecting output to `multiTerm` and redrawing:
-- **Row 1:** `<stationName> - <os.time()>`
-- **Row 3:** `target.getLine(1)` (train arrival summary)
-- **Row 8:** `target.getLine(2)` (docked train status)
+Every second (`os.sleep(1)`) it redraws the monitors:
 
-Door output and monitor background color reflect the docking state:
-- **Idle (`getPresentTrain() == false`):** `rs.setBundledOutput("bottom", 0)` closes all doors and turns off indicator lamps; monitor background is **black**.
-- **Docked with valid `[bitmask]` (`pcall(door)` succeeds):** outputs the parsed bitmask and sets the monitor background to **green**.
-- **Docked without a valid `[bitmask]` (`pcall(door)` errors):** sets the monitor background to **red**, prints `"HATA: Kapi pozisyonu tespit edilemiyor. Tüm sürgülü kapilar açlacak"` on row 7, and outputs the failsafe bitmask `28086`.
+- **Row 1:** `<station name> - <os.time()>`
+- **Row 3:** the next trains (`target.getLine(1)`)
+- **Row 8:** the train at the platform (`target.getLine(2)`)
 
-### Hourly Auto-Updater (`updater()`)
+Then it sets the doors and the screen colour:
 
-Called at the end of every loop iteration; when `os.clock() > 3600` (1 hour uptime), it prints `"Metro Yazilimi Guncelleniyor"`, removes `startup`, downloads the latest script with `wget` from the GitHub Gist (`.../raw/startup?<os.clock()>=<os.time()>` to bust caches), waits 10 seconds, and calls `os.reboot()`.
+- **No train** (`getPresentTrain() == false`): output `0`, so all doors close and the lamps go off. Black screen.
+- **Train with a code** (`pcall(door)` works): the doors in the code open. Green screen.
+- **Train without a code** (`pcall(door)` fails): red screen, `"HATA: Kapi pozisyonu tespit edilemiyor. Tüm sürgülü kapilar açlacak"` on row 7 ("Error: can't find the door positions. All sliding doors will open"), and output `28086`, which opens all the sliding doors.
+
+### Hourly Update (`updater()`)
+
+Runs at the end of every loop. Once the computer has been up for an hour (`os.clock() > 3600`), it shows `"Metro Yazilimi Guncelleniyor"` ("updating the metro software"), deletes `startup`, downloads the newest script from the GitHub Gist with `wget`, waits 10 seconds and reboots (`os.reboot()`). The download URL ends in `?<os.clock()>=<os.time()>`, which changes every time, so no old cached copy comes back.
 
 ### Notes
 
-- `updater()` writes to `startup` (without `.lua`), while this repo stores the file as [`startup.lua`](../startup.lua). Keep the filename consistent on the in-game computer (or comment out `updater()` if running offline/self-hosted).
-- `if pcall(door) then door() ...` calls `door()` once inside `pcall` and once immediately after on success (harmless because `rs.setBundledOutput` is idempotent).
+- `updater()` saves the file as `startup`, without `.lua`, but this repo calls it [`startup.lua`](../startup.lua). Use one name on the in-game computer, or comment out `updater()` if you run your own copy or have no internet.
+- `if pcall(door) then door() ...` runs `door()` twice when it works: once inside `pcall` and once right after. This does no harm, because sending the same output twice changes nothing.
 
 ## Ferry & Elevator Scripts
 
-- [`scripts/vapur_startup.lua`](../scripts/vapur_startup.lua) — Sanayi Ferry Pier (`vapur`, Computer `#11`): 30s stop / 5s start loop on `top` for the tug dock.
-- [`scripts/asansor_startup.lua`](../scripts/asansor_startup.lua) — Spawn – Belediye Elevator (`asansor`, Computer `#49`): 1s pulse / 10s wait loop on `left` triggering the sequenced gearshift.
+- [`scripts/vapur_startup.lua`](../scripts/vapur_startup.lua): Sanayi ferry pier (`vapur`, computer `#11`). Turns `top` on for 30 seconds (prints "stop"), then off for 5 (prints "start"), over and over, for the tug dock.
+- [`scripts/asansor_startup.lua`](../scripts/asansor_startup.lua): Spawn – Belediye elevator (`asansor`, computer `#49`). Turns `left` on for 1 second, then waits 10, over and over. The pulse starts the sequenced gearshift.
 
 ---
 

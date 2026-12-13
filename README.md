@@ -1,6 +1,6 @@
 # BUOK Metro
 
-Create mod train & station schematics (with 3D previews), schematic transit map, and CC:Tweaked station controller script (`startup.lua`) for BUOK Metro (`enenyenibuok`).
+Schematics, pictures and scripts from BUOK Metro, the train network on the `enenyenibuok` Minecraft world (Create mod). The trains and stations are here as schematics, with a transit map and the CC:Tweaked script that runs the station screens and platform doors.
 
 ![BUOK Metro: transit map, stations, junctions, trains, ferry pier and elevator](renders/hero.png)
 
@@ -15,12 +15,12 @@ Create mod train & station schematics (with 3D previews), schematic transit map,
 | [Placing, Mods & Versions](docs/building.md) | How to place the schematics, which mods they need, 1.21.1 notes |
 | [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts |
 
-## Downloads at a glance
+## Downloads
 
-- **Schematics:** [`schematics/1.18.2/`](schematics/1.18.2) (Create 0.5) · [`schematics/1.21.1/`](schematics/1.21.1) (Create 6.0). Copy the `.nbt` files into your instance's `schematics/` folder; see [Placing, Mods & Versions](docs/building.md) for the details.
+- **Schematics:** [`schematics/1.18.2/`](schematics/1.18.2) (Create 0.5) · [`schematics/1.21.1/`](schematics/1.21.1) (Create 6.0). How to place them: [Placing, Mods & Versions](docs/building.md).
 - **Map:** [PNG](renders/metro_map.png) · [SVG](renders/metro_map.svg)
-- **Scripts:** [`startup.lua`](startup.lua) (station controller) · [`scripts/`](scripts) (ferry and elevator)
+- **Scripts:** [`startup.lua`](startup.lua) (stations) · [`scripts/`](scripts) (ferry and elevator)
 
 ## License
 
-Licensed under the GNU General Public License v3.0 — see [`LICENSE`](LICENSE).
+GNU General Public License v3.0, see [`LICENSE`](LICENSE).

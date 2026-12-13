@@ -134,13 +134,13 @@ The sample pieces below have a **Nixie tube** above each signal, which shows tha
 
 Tunnel and junction pieces built to the rules above, for **1.18.2 (Create 0.5)** and **1.21.1 (Create 6.0)**. They use Minecraft and Create blocks only, and keep their curves and signals when pasted.
 
-| Section | Size (W×H×L) | Non-Air Blocks | Bezier Curves | Signals | 1.18.2 (Create 0.5) | 1.21.1 (Create 6.0) |
+| Piece | Size (W×H×L) | Blocks | Curves | Signals | 1.18.2 (Create 0.5) | 1.21.1 (Create 6.0) |
 |---|---|---:|---:|---|---|---|
-| Straight Tunnel (`track_straight`) | `15×9×9` | 510 | 0 | `2` entry + `2` Nixie Tubes | [`track_straight.nbt`](../schematics/1.18.2/track_straight.nbt) | [`track_straight.nbt`](../schematics/1.21.1/track_straight.nbt) |
-| Scissors Crossover (`track_crossover`) | `12×9×9` | 418 | 2 S-curves | `2` cross + `2` entry + `4` Nixie Tubes | [`track_crossover.nbt`](../schematics/1.18.2/track_crossover.nbt) | [`track_crossover.nbt`](../schematics/1.21.1/track_crossover.nbt) |
-| 3-Way Junction / Wye (`track_wye`) | `23×9×17` | 1,101 | 4 (90° bends) | `3` cross + `3` entry + `6` Nixie Tubes | [`track_wye.nbt`](../schematics/1.18.2/track_wye.nbt) | [`track_wye.nbt`](../schematics/1.21.1/track_wye.nbt) |
-| 4-Way Junction, not built (`track_4way`) | `23×9×23` | 1,347 | 8 (90° bends) | `4` cross + `4` entry + `8` Nixie Tubes | [`track_4way.nbt`](../schematics/1.18.2/track_4way.nbt) | [`track_4way.nbt`](../schematics/1.21.1/track_4way.nbt) |
-| 8-Block Grade Slope (`track_slope`) | `23×17×9` | 982 | 2 slopes | — | [`track_slope.nbt`](../schematics/1.18.2/track_slope.nbt) | [`track_slope.nbt`](../schematics/1.21.1/track_slope.nbt) |
+| Straight tunnel (`track_straight`) | `15×9×9` | 510 | none | 2 entry, 2 Nixie tubes | [`track_straight.nbt`](../schematics/1.18.2/track_straight.nbt) | [`track_straight.nbt`](../schematics/1.21.1/track_straight.nbt) |
+| Scissors crossover (`track_crossover`) | `12×9×9` | 418 | 2 S-curves | 2 cross, 2 entry, 4 Nixie tubes | [`track_crossover.nbt`](../schematics/1.18.2/track_crossover.nbt) | [`track_crossover.nbt`](../schematics/1.21.1/track_crossover.nbt) |
+| 3-way junction, wye (`track_wye`) | `23×9×17` | 1,101 | 4 right-angle bends | 3 cross, 3 entry, 6 Nixie tubes | [`track_wye.nbt`](../schematics/1.18.2/track_wye.nbt) | [`track_wye.nbt`](../schematics/1.21.1/track_wye.nbt) |
+| 4-way junction, not built (`track_4way`) | `23×9×23` | 1,347 | 8 right-angle bends | 4 cross, 4 entry, 8 Nixie tubes | [`track_4way.nbt`](../schematics/1.18.2/track_4way.nbt) | [`track_4way.nbt`](../schematics/1.21.1/track_4way.nbt) |
+| 8-block slope (`track_slope`) | `23×17×9` | 982 | 2 slopes | none | [`track_slope.nbt`](../schematics/1.18.2/track_slope.nbt) | [`track_slope.nbt`](../schematics/1.21.1/track_slope.nbt) |
 
 ![Straight tunnel](../renders/track_straight.png)
 
