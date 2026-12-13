@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" width="1000" height="320" font-family="'Inter', 'DejaVu Sans', sans-serif">
+<rect width="1000" height="320" fill="#FFFFFF"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="context-stroke"/></marker></defs>
+<rect x="700" y="58" width="250" height="26" rx="4" fill="#CBD5E1"/>
+<rect x="700" y="226" width="250" height="26" rx="4" fill="#CBD5E1"/>
+<text x="825" y="76" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">platform</text>
+<text x="825" y="244" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">platform</text>
+<path d="M40 110 L950 110" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M40 110 L950 110" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+<path d="M40 200 L950 200" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M40 200 L950 200" fill="none" stroke="#0D9488" stroke-width="5" stroke-linecap="round"/>
+<path d="M400 110 C490.6 110.0 489.4 200.0 580 200" fill="none" stroke="#CBD5E1" stroke-width="12" stroke-dasharray="3 7"/>
+<path d="M400 110 C490.6 110.0 489.4 200.0 580 200" fill="none" stroke="#64748B" stroke-width="4" stroke-linecap="round"/>
+<path d="M400 200 C490.6 200.0 489.4 110.0 580 110" fill="none" stroke="#CBD5E1" stroke-width="12" stroke-dasharray="3 7"/>
+<path d="M400 200 C490.6 200.0 489.4 110.0 580 110" fill="none" stroke="#64748B" stroke-width="4" stroke-linecap="round"/>
+<rect x="950" y="92" width="10" height="126" fill="#0F172A"/>
+<path d="M80 228 L880 228" stroke="#0D9488" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<path d="M880 184 L600 184 C 500 184, 480 126, 380 126 L80 126" stroke="#2563EB" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#arr)"/>
+<g><animateTransform attributeName="transform" type="translate" values="80.0,200.0;80.0,200.0;925.5,200.0;930.0,200.0;930.0,200.0" keyTimes="0.0000;0.0231;0.3654;0.3692;1.0000" dur="13s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" keyTimes="0.0000;0.4615" calcMode="discrete" dur="13s" repeatCount="indefinite"/><rect x="-120" y="-11.0" width="108" height="22" rx="5" fill="#0D9488"/><path d="M-12 -11.0 L0 0 L-12 11.0 z" fill="#0D9488"/></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0.0000;0.4615;0.9731" calcMode="discrete" dur="13s" repeatCount="indefinite"/><g><animateMotion path="M810 200 L580 200  C489.4 200.0 490.6 110.0 400 110 L-300 110" rotate="auto" keyPoints="0;0;1;1" keyTimes="0;0.5077;0.9692;1" calcMode="linear" dur="13s" repeatCount="indefinite"/><rect x="-120" y="-11.0" width="108" height="22" rx="5" fill="#2563EB"/><path d="M-12 -11.0 L0 0 L-12 11.0 z" fill="#2563EB"/></g></g>
+<text x="200" y="272" font-size="15" font-weight="700" fill="#0D9488" text-anchor="start" opacity="1">1. arrives on [D]<animate attributeName="opacity" values="1;0" keyTimes="0.0000;0.4615" calcMode="discrete" dur="13s" repeatCount="indefinite"/></text>
+<text x="890" y="300" font-size="15" font-weight="700" fill="#0F172A" text-anchor="end" opacity="0">2. reverses at the platform<animate attributeName="opacity" values="0;1;0" keyTimes="0.0000;0.3846;0.5769" calcMode="discrete" dur="13s" repeatCount="indefinite"/></text>
+<text x="200" y="70" font-size="15" font-weight="700" fill="#2563EB" text-anchor="start" opacity="0">3. leaves on [B] through the crossover<animate attributeName="opacity" values="0;1" keyTimes="0.0000;0.5077" calcMode="discrete" dur="13s" repeatCount="indefinite"/></text>
+</svg>

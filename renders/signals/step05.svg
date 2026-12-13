@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" height="300" font-family="'Inter', 'DejaVu Sans', sans-serif">
+<rect width="1000" height="300" fill="#FFFFFF"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="context-stroke"/></marker></defs>
+<path d="M40 110 L960 110" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M40 110 L960 110" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+<path d="M40 190 L960 190" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M40 190 L960 190" fill="none" stroke="#0D9488" stroke-width="5" stroke-linecap="round"/>
+<path d="M160 110 L90 110" stroke="#2563EB" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+<path d="M900 110 L830 110" stroke="#2563EB" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+<path d="M90 190 L160 190" stroke="#0D9488" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+<path d="M830 190 L900 190" stroke="#0D9488" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+<line x1="330" y1="88.0" x2="330" y2="132.0" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="330" y1="104" x2="330" y2="80" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="330" cy="80" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="330" cy="80" r="7" fill="#16A34A"/>
+<line x1="330" y1="168.0" x2="330" y2="212.0" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="330" y1="196" x2="330" y2="220" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="330" cy="220" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="330" cy="220" r="7" fill="#16A34A"/>
+<line x1="660" y1="88.0" x2="660" y2="132.0" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="660" y1="104" x2="660" y2="80" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="660" cy="80" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="660" cy="80" r="7" fill="#16A34A"/>
+<line x1="660" y1="168.0" x2="660" y2="212.0" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="660" y1="196" x2="660" y2="220" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="660" cy="220" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="660" cy="220" r="7" fill="#16A34A"/>
+<rect x="482" y="99.0" width="138" height="22" rx="5" fill="#2563EB"/>
+<path d="M482 99.0 L470 110 L482 121.0 z" fill="#2563EB"/>
+<text x="551.0" y="115" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">[B]</text>
+<rect x="410" y="179.0" width="138" height="22" rx="5" fill="#0D9488"/>
+<path d="M548 179.0 L560 190 L548 201.0 z" fill="#0D9488"/>
+<text x="479.0" y="195" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">[D]</text>
+<text x="40" y="40" font-size="15" font-weight="700" fill="#2563EB" text-anchor="start">north track: westbound [B] (Batı)</text>
+<text x="40" y="268" font-size="15" font-weight="700" fill="#0D9488" text-anchor="start">south track: eastbound [D] (Doğu)</text>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="'Inter', 'DejaVu Sans', sans-serif">
+<rect width="1000" height="640" fill="#FFFFFF"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="context-stroke"/></marker></defs>
+<polygon points="400,170 600,170 650,220 650,420 600,470 400,470 350,420 350,220" fill="#FFF7ED" stroke="#FB923C" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M60 285 L940 285" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M60 285 L940 285" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+<path d="M60 355 L940 355" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M60 355 L940 355" fill="none" stroke="#0D9488" stroke-width="5" stroke-linecap="round"/>
+<path d="M465 40 L465 600" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M465 40 L465 600" fill="none" stroke="#7C3AED" stroke-width="5" stroke-linecap="round"/>
+<path d="M535 40 L535 600" fill="none" stroke="#CBD5E1" stroke-width="13" stroke-dasharray="3 7"/>
+<path d="M535 40 L535 600" fill="none" stroke="#16A34A" stroke-width="5" stroke-linecap="round"/>
+<path d="M350 355 C480.8 355.0 535.0 300.8 535 170" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M350 355 C480.8 355.0 535.0 300.8 535 170" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M350 355 C431.3 355.0 465.0 388.7 465 470" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M350 355 C431.3 355.0 465.0 388.7 465 470" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M650 285 C568.7 285.0 535.0 251.3 535 170" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M650 285 C568.7 285.0 535.0 251.3 535 170" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M650 285 C519.2 285.0 465.0 339.2 465 470" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M650 285 C519.2 285.0 465.0 339.2 465 470" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M465 170 C465.0 251.3 431.3 285.0 350 285" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M465 170 C465.0 251.3 431.3 285.0 350 285" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M465 170 C465.0 300.8 519.2 355.0 650 355" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M465 170 C465.0 300.8 519.2 355.0 650 355" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M535 470 C535.0 339.2 480.8 285.0 350 285" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M535 470 C535.0 339.2 480.8 285.0 350 285" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<path d="M535 470 C535.0 388.7 568.7 355.0 650 355" fill="none" stroke="#CBD5E1" stroke-width="11" stroke-dasharray="3 7"/>
+<path d="M535 470 C535.0 388.7 568.7 355.0 650 355" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+<line x1="350" y1="361" x2="350" y2="385" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="350" cy="385" r="12" fill="#D97706" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="350" cy="385" r="7" fill="#16A34A"/>
+<line x1="650" y1="279" x2="650" y2="255" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="650" cy="255" r="12" fill="#D97706" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="650" cy="255" r="7" fill="#16A34A"/>
+<line x1="459" y1="170" x2="435" y2="170" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="435" cy="170" r="12" fill="#D97706" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="435" cy="170" r="7" fill="#16A34A"/>
+<line x1="541" y1="470" x2="565" y2="470" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="565" cy="470" r="12" fill="#D97706" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="565" cy="470" r="7" fill="#16A34A"/>
+<line x1="350" y1="279" x2="350" y2="255" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="350" cy="255" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="350" cy="255" r="7" fill="#16A34A"/>
+<line x1="650" y1="361" x2="650" y2="385" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="650" cy="385" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="650" cy="385" r="7" fill="#16A34A"/>
+<line x1="541" y1="170" x2="565" y2="170" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="565" cy="170" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="565" cy="170" r="7" fill="#16A34A"/>
+<line x1="459" y1="470" x2="435" y2="470" stroke="#0F172A" stroke-width="2.5"/>
+<circle cx="435" cy="470" r="12" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="435" cy="470" r="7" fill="#16A34A"/>
+<line x1="350" y1="263" x2="350" y2="377" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="650" y1="263" x2="650" y2="377" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="443" y1="170" x2="557" y2="170" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="443" y1="470" x2="557" y2="470" stroke="#0F172A" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="680" y="180" font-size="14" font-weight="700" fill="#FB923C" text-anchor="start">one section:</text>
+<text x="680" y="200" font-size="14" font-weight="700" fill="#FB923C" text-anchor="start">one train at a time</text>
+<circle cx="40" cy="620" r="11" fill="#D97706" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="40" cy="620" r="6" fill="#16A34A"/>
+<text x="60" y="625" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start">cross signal: in</text>
+<circle cx="270" cy="620" r="11" fill="#334155" stroke="#0F172A" stroke-width="1.5"/>
+<circle cx="270" cy="620" r="6" fill="#16A34A"/>
+<text x="290" y="625" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start">entry signal: out</text>
+</svg>
