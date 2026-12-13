@@ -1,11 +1,12 @@
 # BUOK Metro
 
-Create mod train fleet schematics (with 3D previews) and the CC:Tweaked station controller script (`startup.lua`) for BUOK Metro (`enenyenibuok`).
+Create mod train & station schematics (with 3D previews), schematic transit map, and CC:Tweaked station controller script (`startup.lua`) for BUOK Metro (`enenyenibuok`).
 
 ![BUOK Metro Create Train Fleet](renders/fleet_lineup.png)
 
 ## Contents
 
+- [Transit Map](#transit-map)
 - [Train Schematics](#train-schematics)
   - [`(M1) Spawn – Agaköy [16770]`](#m1-spawn--agaköy-16770)
   - [`(M2) Spawn – Penbeköy [65]`](#m2-spawn--penbeköy-65)
@@ -29,6 +30,14 @@ Create mod train fleet schematics (with 3D previews) and the CC:Tweaked station 
     - [Notes](#notes)
   - [Ferry & Elevator Scripts](#ferry--elevator-scripts)
 - [License](#license)
+
+## Transit Map
+
+Octilinear transit map of the BUOK Metro rail lines (`M1`, `M2`, `EXP`, `AGARAY`, `BAKIM`), Spawn Hatları ferries (`V1`–`V3` and the 200m canal tunnel), unserved tracks / Depo yard, and surface road network.
+
+- **Formats:** [High-res PNG](renders/metro_map.png) · [Vector SVG](renders/metro_map.svg)
+
+![BUOK Metro & Spawn Hatları Transit Map](renders/metro_map.png)
 
 ## Train Schematics
 
