@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · **CC:Tweaked Scripts**
 
-## Station Controller ([`startup.lua`](../startup.lua), `v0.0.8`)
+## Station Controller ([`startup.lua`](../startup.lua), `v0.0.9`)
 
 Runs on computer `#45` in both station schematics: [`west_facing_station.nbt`](../schematics/1.18.2/west_facing_station.nbt) (1 platform) and [`northsouth.nbt`](../schematics/1.18.2/northsouth.nbt) (2 platforms, each with its own computer `#45`). It shows Create's train information on the monitors above the platform, and opens the right platform doors and lamps for the train that has stopped.
 
@@ -16,7 +16,7 @@ Runs on computer `#45` in both station schematics: [`west_facing_station.nbt`](.
   The script sets the width to 144 (`target.setWidth(144)`) every second so long lines aren't cut off.
 - **`monitor`:** all monitors on the cable above the platform. Each platform beam has five `2×1` advanced monitors, with six single-block normal monitors between and around them. The gaps keep CC:Tweaked from merging the five into one long screen. `terminal()` makes a stand-in screen (`multiTerm`) that sends every drawing call to all of them, at text scale 0.5.
 - **`bottom`:** bundled redstone into an Immersive Engineering bundled connector under the computer. Redstone Wire Coils run from it to 16 Immersive Engineering redstone connectors under the door wall, set to output (`ioMode = 2`) on channels `0–15`.
-- Both stations also have a speaker on the cable. `v0.0.8` doesn't use it.
+- Both stations also have a speaker on the cable. The script doesn't use it.
 
 ### Door codes
 
@@ -59,10 +59,11 @@ Then it sets the doors and the screen colour:
 
 ### Hourly Update (`updater()`)
 
-Runs at the end of every loop. Once the computer has been up for an hour (`os.clock() > 3600`), it shows `"Metro Yazilimi Guncelleniyor"` ("updating the metro software"), deletes `startup`, downloads the newest script from the GitHub Gist with `wget`, waits 10 seconds and reboots (`os.reboot()`). The download URL ends in `?<os.clock()>=<os.time()>`, which changes every time, so no old cached copy comes back.
+Runs at the end of every loop. Once the computer has been up for an hour (`os.clock() > 3600`), it shows `"Metro Yazilimi Guncelleniyor"` ("updating the metro software"), deletes `startup`, downloads the newest [`startup.lua`](../startup.lua) from this repo (`raw.githubusercontent.com/ardyln/buokmetro/main/startup.lua`) with `wget`, waits 10 seconds and reboots (`os.reboot()`). The download URL ends in `?<os.clock()>=<os.time()>`, which changes every time, so no old cached copy comes back.
 
 ### Notes
 
+- Up to version `0.0.8` the script downloaded itself from a GitHub Gist. The Gist now holds version `0.0.9`, so stations still on an old version move to this repo at their next hourly update.
 - `updater()` saves the file as `startup`, without `.lua`, but this repo calls it [`startup.lua`](../startup.lua). Use one name on the in-game computer, or comment out `updater()` if you run your own copy or have no internet.
 - `updater()` needs CC:Tweaked's internet access. The server turns it on or off with `enabled` under `[http]` in `computercraft-server.toml` (on by default).
 - `if pcall(door) then door() ...` runs `door()` twice when it works: once inside `pcall` and once right after. This does no harm, because sending the same output twice changes nothing.

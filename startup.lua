@@ -1,4 +1,5 @@
-version = "0.0.8"
+-- BUOK Metro station controller. Source: https://github.com/ardyln/buokmetro/blob/main/startup.lua
+version = "0.0.9"
 function wrap()
     station = peripheral.find("train_station")
     target = peripheral.find("create_target")
@@ -31,7 +32,7 @@ function updater()
             term.setCursorPos(1,1)
             print("Metro Yazilimi Guncelleniyor")
             shell.run("rm", "startup")
-            shell.run("wget", "https://gist.githubusercontent.com/ardyln/e4dcaac12751f050aa281a6d06e14744/raw/startup?" .. os.clock() .. "=" .. os.time(), "startup")
+            shell.run("wget", "https://raw.githubusercontent.com/ardyln/buokmetro/main/startup.lua?" .. os.clock() .. "=" .. os.time(), "startup")
             --f = fs.open("startup","w")
             --f.writeline(msg)
             --f.close()
