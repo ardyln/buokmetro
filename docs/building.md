@@ -22,6 +22,7 @@ Everything needs Minecraft and Create. Some schematics use blocks from other mod
 | Trains | Chipped, Macaw's Trapdoors, Macaw's Roofs (`AGARAY` only). `bakim_araci.nbt` needs none. |
 | West-facing station (`west_facing_station`) | Chipped, CC:Tweaked, CCCBridge, Immersive Engineering, Macaw's Doors, Macaw's Trapdoors |
 | North–south station (`northsouth`) | The same as the west-facing station. The rock around it also has ores from AllTheOres, Mekanism and Mystical Agriculture, and two more that are swapped in 1.21.1 (see below). |
+| Sanayi Mahallesi station (`sanayi`) | The same as the west-facing station. |
 | Sanayi ferry pier (`vapur`) | Biomes O' Plenty\*, CC:Tweaked, Little Logistics, Macaw's Furniture, Quark\* |
 | Spawn – Belediye elevator (`asansor`) | Chipped, CC:Tweaked, Biomes O' Plenty\*, Forbidden & Arcanus\* |
 

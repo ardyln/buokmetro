@@ -6,6 +6,7 @@
 |---|---|---:|---|---|
 | West-facing metro station | `25×8×9` | 679 | [`west_facing_station.nbt`](../schematics/1.18.2/west_facing_station.nbt) | [`west_facing_station.nbt`](../schematics/1.21.1/west_facing_station.nbt) |
 | North–south station, Demiryolu Fabrikası | `21×9×26` | 2,804 | [`northsouth.nbt`](../schematics/1.18.2/northsouth.nbt) | [`northsouth.nbt`](../schematics/1.21.1/northsouth.nbt) |
+| Sanayi Mahallesi station | `51×18×30` | 2,492 | [`sanayi.nbt`](../schematics/1.18.2/sanayi.nbt) | [`sanayi.nbt`](../schematics/1.21.1/sanayi.nbt) |
 | Sanayi ferry pier | `8×8×16` | 413 | [`vapur.nbt`](../schematics/1.18.2/vapur.nbt) | [`vapur.nbt`](../schematics/1.21.1/vapur.nbt) |
 | Spawn – Belediye elevator | `7×20×6` | 377 | [`asansor.nbt`](../schematics/1.18.2/asansor.nbt) | [`asansor.nbt`](../schematics/1.21.1/asansor.nbt) |
 
@@ -25,6 +26,14 @@ One platform. It has:
 Two platforms on parallel tracks, each set up like the west-facing station: 2 Train Stations, Display Links, `"Demiryolu Fabrikası"` display boards, platform doors, CC:Tweaked monitors, computers, speakers and cables, CCCBridge targets and Immersive Engineering connectors. The 2,804 blocks include the rock around the station.
 
 ![North–south station](../renders/northsouth.png)
+
+## Sanayi Mahallesi station (`sanayi`)
+
+An island platform between two tracks: `Sanayi Mahallesi [B]` on one side and `Sanayi Mahallesi [D]` on the other. The tracks split around the platform and join again at both ends, with signals at both ends. Each side is set up like the west-facing station: a Train Station, Display Links, platform doors, CC:Tweaked monitors, a computer and a speaker, a CCCBridge target and Immersive Engineering connectors. Stairs lead from the platform to an upper hall, and from there up to the exit.
+
+The file holds only the station's own blocks. The rock around it, the farm above it and leftover sponges are left out, and so are the two track curves at the east end that lead to the next crossover. The air inside the station is saved, so placing it clears the hall.
+
+![Sanayi Mahallesi station](../renders/sanayi.png)
 
 ## Sanayi ferry pier (`vapur`)
 
