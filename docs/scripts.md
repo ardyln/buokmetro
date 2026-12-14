@@ -64,6 +64,7 @@ Runs at the end of every loop. Once the computer has been up for an hour (`os.cl
 ### Notes
 
 - `updater()` saves the file as `startup`, without `.lua`, but this repo calls it [`startup.lua`](../startup.lua). Use one name on the in-game computer, or comment out `updater()` if you run your own copy or have no internet.
+- `updater()` needs CC:Tweaked's internet access. The server turns it on or off with `enabled` under `[http]` in `computercraft-server.toml` (on by default).
 - `if pcall(door) then door() ...` runs `door()` twice when it works: once inside `pcall` and once right after. This does no harm, because sending the same output twice changes nothing.
 
 ## Ferry & Elevator Scripts
