@@ -8,6 +8,16 @@ Each file is the whole train as one Create `.nbt` schematic, with its Super Glue
 
 The number in brackets in a train's name tells the stations which platform doors to open; see [CC:Tweaked Scripts](scripts.md#door-codes).
 
+To check whether a train fits a curve, try it in the [wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/). The BUOK 2023 trains are built in, from these schematics.
+
+| Train | Cars (front to back) | Bogeys | Width |
+|---|---|---|---:|
+| M1 | 7 + 8 + 7 blocks | end cars one each, in the middle; middle car two, 3 apart | 5 |
+| M2 Spawn – Penbeköy, AGARAY | 6 + 6 blocks, 1 block apart | one per car, towards the gap | 5 |
+| M2 Fabrika – Penbeköy | 13 blocks | two, 3 blocks in from each end | 5 |
+
+The width counts the trapdoor panels on the sides. On the junction curves (radius 7.5), M1, M2 and AGARAY keep their passengers safe; the Fabrika train's single long car pushes standing passengers out.
+
 | Train | Size (W×H×L) | Carriages | Blocks | 1.18.2 (Create 0.5) | 1.21.1 (Create 6.0) |
 |---|---|---:|---:|---|---|
 | `(M1) Spawn – Agaköy [16770]` | `22×5×5` | 3 | 300 | [`m1_spawn_agakoy.nbt`](../schematics/1.18.2/m1_spawn_agakoy.nbt) | [`m1_spawn_agakoy.nbt`](../schematics/1.21.1/m1_spawn_agakoy.nbt) |

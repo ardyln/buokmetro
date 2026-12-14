@@ -14,6 +14,7 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 | [Stations & Infrastructure](docs/stations.md) | Metro stations, the ferry pier and the elevator |
 | [Placing, Mods & Versions](docs/building.md) | How to place the schematics, which mods they need, 1.21.1 notes |
 | [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts |
+| [Wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/) | Interactive: does a train fit a curved tunnel without pushing passengers out? Source: [`calculator/`](calculator) |
 
 ## Downloads
 

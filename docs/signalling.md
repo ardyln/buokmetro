@@ -134,6 +134,8 @@ The sample pieces below have a **Nixie tube** above each signal, which shows tha
 
 Tunnel and junction pieces built to the rules above, for **1.18.2 (Create 0.5)** and **1.21.1 (Create 6.0)**. They use Minecraft and Create blocks only, and keep their curves and signals when pasted.
 
+Every bend in the junction pieces is a 90° curve of radius 7.5, the curve Create places with a normal click (each track its own curve, so the two tracks spread apart in the bend). Holding sprint while placing gives a wider curve. The [wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/) shows which trains fit these bends.
+
 | Piece | Size (W×H×L) | Blocks | Curves | Signals | 1.18.2 (Create 0.5) | 1.21.1 (Create 6.0) |
 |---|---|---:|---:|---|---|---|
 | Straight tunnel (`track_straight`) | `15×9×9` | 510 | none | 2 entry, 2 Nixie tubes | [`track_straight.nbt`](../schematics/1.18.2/track_straight.nbt) | [`track_straight.nbt`](../schematics/1.21.1/track_straight.nbt) |

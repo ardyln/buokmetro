@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wagon curve calculator · BUOK Metro</title>
+<meta name="description" content="Simulates a Create mod train going through a curved tunnel block by block, using the rules in Create 6's code: does it push standing passengers out, put seated passengers' heads in the wall, or crash into a train on the other track?">
+<style>
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin.woff2) format("woff2")}
+@font-face{font-family:"Pixelify Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/pixelify-sans-latin.woff2) format("woff2")}
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f4f2,#15171a);--ink:light-dark(#17191c,#eceef0);--soft:light-dark(#5b6066,#a3a9b0);
+--stone:light-dark(#8b8d90,#3b3e43);--stone2:light-dark(#7d7f82,#2e3135);--floor:light-dark(#d9d4c7,#5c574d);
+--iron:light-dark(#3c4046,#c9ced4);--car:#d99a2b;--hit:#d1332e;--warn:#e07b1f;--ok:light-dark(#1f7a3a,#5cc77d);--blue:#3d8bd9;
+--panel:light-dark(#ffffff,#1e2125);--line:light-dark(#dcdcd8,#30343a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,5vw,48px)/1.05 "Pixelify Sans",Inter,sans-serif;margin:0 0 6px}
+h2{font:600 26px/1.1 "Pixelify Sans",Inter,sans-serif;margin:0 0 10px}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:0 0 4px}
+p{margin:0 0 10px;max-width:72ch}
+code{font-size:.92em}
+.lede{color:var(--soft)}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:18px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+svg#pic{display:block;width:100%;aspect-ratio:4/3;max-height:70vh;background:var(--floor);border-radius:8px}
+.posebar{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.posebar input{flex:1 1 200px}
+.posebar label{font-weight:600;font-size:15px}
+.verdict{font:600 clamp(22px,3vw,30px)/1.15 "Pixelify Sans",Inter,sans-serif;margin:14px 0 6px}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--hit)}
+ul.res{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px}
+ul.res li{border-left:4px solid var(--line);padding:4px 0 4px 12px}
+ul.res li.ok{border-color:var(--ok)}ul.res li.bad{border-color:var(--hit)}ul.res li.warn{border-color:var(--warn)}
+ul.res b{display:block}
+ul.res span{font-size:14px;color:var(--soft)}
+form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+fieldset{border:0;padding:0;margin:0 0 6px}
+legend{font:600 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:8px}
+.f{margin-bottom:12px}
+.f label,.f .lab{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
+.f small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
+.row{display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--car);height:40px}
+input[type=number]{width:86px;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.seg{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.seg button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--car);border-color:var(--car);color:#1a1205}
+button:focus-visible,input:focus-visible{outline:3px solid var(--car);outline-offset:2px}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+.lim{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.lim b{font:600 28px/1.1 Inter,sans-serif}
+.lim span{font-size:14px;color:var(--soft)}
+.lim .t{font-weight:600;color:var(--ink);font-size:15px}
+.lim .btn{align-self:flex-start;margin-top:auto}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:8px}
+.how li{font-size:15px;margin-bottom:6px}
+.how ul{margin:0;padding-left:18px}
+.src{margin:0;padding-left:18px}.src li{font-size:15px;margin-bottom:6px}
+a{color:inherit;text-decoration-color:var(--car);text-underline-offset:2px}
+.dark{background:light-dark(#e9e8e4,#1b1e22)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin-top:6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>Wagon curve calculator</h1>
+<p class="lede">Runs a train through a curved tunnel block by block, using the rules in Create 6's own code. It shows whether standing passengers get pushed out, whether seated passengers end up with their head in the wall, and the longest car that's safe. Starts on the BUOK 2023 standard: double track 4 apart, a 9-wide tunnel, radius-7.5 bends and the M1 train.</p>
+<div class="main">
+<div>
+<svg id="pic" role="img" aria-label="Top-down view of the train in the curved tunnel"></svg>
+<div class="key"><span><i style="background:var(--stone)"></i>tunnel wall</span><span><i style="background:var(--car)"></i>car</span><span><i style="background:var(--blue)"></i>where a standing passenger can be</span><span><i style="background:var(--hit)"></i>wall that pushes or hurts passengers</span><span><i style="background:var(--warn)"></i>wall the train passes through</span></div>
+<div class="posebar"><label for="pose">Train position</label><input type="range" id="pose" min="0" max="1000" step="1"><button type="button" class="btn" id="worst">Worst spot</button></div>
+<div class="seg" id="view" style="margin-top:6px"><button type="button" data-v="close">Close-up</button><button type="button" data-v="whole">Whole turn</button></div>
+<div id="verdict" class="verdict" aria-live="polite"></div>
+<ul id="res" class="res"></ul>
+</div>
+<form id="f" autocomplete="off">
+<fieldset><legend>Track and tunnel</legend>
+<div class="f"><span class="lab">Track</span>
+<div class="seg" id="mode"><button type="button" data-v="single">Single</button><button type="button" data-v="double">Double</button></div></div>
+<div class="f"><span class="lab">Turn</span>
+<div class="seg" id="ang"><button type="button" data-v="90">90°</button><button type="button" data-v="45">45°</button></div></div>
+<div class="f"><label for="R"><span id="Rlab">Curve radius</span><span>blocks</span></label>
+<div class="row"><input type="range" id="Rr" min="3.5" max="170" step="0.5"><input type="number" id="R" min="3" max="1000" step="0.5"></div>
+<small id="Rhint"></small></div>
+<div class="f"><label for="T">Tunnel width<span>blocks</span></label>
+<div class="row"><input type="range" id="Tr" min="3" max="21" step="1"><input type="number" id="T" min="1" max="60" step="1"></div>
+<small id="Thint"></small></div>
+<div class="f"><label for="X">Extra width on the inside of curves<span>blocks</span></label>
+<div class="row"><input type="range" id="Xr" min="0" max="6" step="1"><input type="number" id="X" min="0" max="30" step="1"></div>
+<small>Extra air dug out on the inner side, only along the curve itself.</small></div>
+<div class="f" id="Sbox"><label for="S">Track spacing<span>blocks</span></label>
+<div class="row"><input type="range" id="Sr" min="3" max="10" step="1"><input type="number" id="S" min="2" max="30" step="1"></div>
+<small>Centre of one track to centre of the other.</small>
+<span class="lab" style="margin-top:10px">Outer track's curve</span>
+<div class="seg" id="outer"><button type="button" data-v="same">Same radius (normal click)</button><button type="button" data-v="parallel">Parallel (sprint held)</button></div>
+<small id="outerHint"></small></div>
+</fieldset>
+<fieldset><legend>Train</legend>
+<div class="f"><span class="lab">Train</span>
+<div class="seg" id="preset"><button type="button" data-v="m1">BUOK 2023 M1</button><button type="button" data-v="m2">BUOK 2023 M2 / AGARAY</button><button type="button" data-v="fab">BUOK 2023 Fabrika</button><button type="button" data-v="custom">Custom</button></div>
+<small id="presetInfo"></small></div>
+<div id="custom">
+<div class="f"><label for="N">Cars<span>count</span></label>
+<div class="row"><input type="range" id="Nr" min="1" max="12" step="1"><input type="number" id="N" min="1" max="40" step="1"></div></div>
+<div class="f"><label for="L">Length of each car<span>blocks</span></label>
+<div class="row"><input type="range" id="Lr" min="2" max="90" step="1"><input type="number" id="L" min="2" max="512" step="1"></div></div>
+<div class="f" id="gapbox"><label for="gap">Gap between cars<span>blocks</span></label>
+<div class="row"><input type="range" id="gapr" min="0" max="4" step="1"><input type="number" id="gap" min="0" max="20" step="1"></div></div>
+<div class="f"><span class="lab">Bogeys per car</span>
+<div class="seg" id="bog"><button type="button" data-v="two">Two</button><button type="button" data-v="one">One, in the middle</button></div></div>
+<div class="f" id="kbox"><label for="k">Bogeys in from each end<span>blocks</span></label>
+<div class="row"><input type="range" id="kr" min="0" max="20" step="1"><input type="number" id="k" min="0" max="250" step="1"></div>
+<small>0 = the bogey is the end block of the car.</small></div>
+<div class="f"><label for="W">Width<span>blocks</span></label>
+<div class="row"><input type="range" id="Wr" min="1" max="7" step="1"><input type="number" id="W" min="1" max="15" step="1"></div></div>
+<div class="f"><label for="wall">Wall thickness<span>blocks</span></label>
+<div class="row"><input type="range" id="wallr" min="0" max="2" step="1"><input type="number" id="wall" min="0" max="5" step="1"></div>
+<small>Solid blocks around the inside of each car, sides and ends. 0 = open car. Passengers can stand or sit anywhere inside.</small></div>
+</div>
+</fieldset>
+<button type="button" class="btn" id="reset">Reset to the BUOK 2023 standard</button>
+</form>
+</div>
+</div></section>
+
+<section class="band dark"><div class="wrap">
+<h2>Curves Create actually places</h2>
+<p>Create keeps a curve's two clicked track blocks within the server's <code>maxTrackPlacementLength</code> (default 32). The radius you get depends on whether you hold <b>sprint</b> (Ctrl by default) while placing.</p>
+<div class="f" style="max-width:520px"><label for="lim">Server's maxTrackPlacementLength<span>16–128</span></label>
+<div class="row"><input type="range" id="limr" min="16" max="128" step="1"><input type="number" id="lim" min="16" max="128" step="1"></div></div>
+<div class="limits" id="limits"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>What it's based on</h2>
+<div class="how">
+<div><h3>Checked in Create 6.0.10's code</h3><ul>
+<li>Curves are circle arcs. Without sprint, a flat 90° turn is always radius 7.5, the tightest allowed, and the rest is filled with straight track. With sprint held, Create makes the widest curve that fits between the two clicks.</li>
+<li>Each bogey's centre is midway between its two wheels, which sit on the track 2 blocks apart.</li>
+<li>Two bogeys are kept a fixed straight-line distance apart, and each car is a rigid box along the line between them. A one-bogey car points the way that bogey's wheels point.</li>
+<li>Create doesn't stop train blocks entering tunnel blocks: they pass through.</li>
+<li>The BUOK 2023 junction schematics (wye and 4-way, both versions) have 12 bends, all radius 7.5: each track its own normal-click curve.</li>
+<li>Trains on different tracks only crash if the straight line between one carriage's outer wheels crosses another's.</li>
+</ul></div>
+<div><h3>Checked in Minecraft's code</h3><ul>
+<li>A standing passenger is a box 0.6 blocks wide, lined up with the world grid. Create carries them along, but tunnel blocks still block them, so a wall reaching where someone stands pushes them out of the wagon.</li>
+<li>Seated passengers stay seated. If their head goes inside a solid block they take suffocation damage. The check is a box 0.48 wide around the eyes. (Read in Minecraft 26.2's code: 1.21.1's code is scrambled, but this rule is old.)</li>
+</ul></div>
+<div><h3>Assumed</h3><ul>
+<li>The tunnel is dug so every block whose centre is within half the tunnel width of the tunnel's middle line is air. Curved walls built another way give different results.</li>
+<li>Flat track, no slopes. Two 45° pieces are joined directly, which makes one 90° arc.</li>
+<li>On double track each tunnel wall follows its own track: the inner wall the inner track, the outer wall the outer track. The BUOK 2023 junctions are dug wider than that, with a diagonal wall, so a plain curve here is the tighter case.</li>
+<li>Passengers may stand anywhere inside the walls. In the BUOK 2023 trains they sit in the seats from the schematics; in custom cars, anywhere inside. Trapdoor side panels count as full blocks.</li>
+<li>Positions only, not speed: what a fast train does to a standing player between ticks isn't modelled.</li>
+<li>Carriages are kept apart the same way as bogeys: a fixed straight-line distance between neighbouring bogeys (checked in Create's code).</li>
+</ul></div>
+</div>
+</div></section>
+
+<script>
+// Licence: GNU GPL v3, see LICENSE in the BUOK Metro repository
+// Wagon curve calculator, part of BUOK Metro: https://github.com/ardyln/buokmetro
+// Trains from the published BUOK Metro schematics (schematics/1.21.1 in ardyln/buokmetro).
+// Cars front to back; b = bogey block index from the car's front; seats = seat block indices (seats sit 1 block either side of the middle).
+const PRESETS={
+  m1:{name:'BUOK 2023 M1',W:5,wall:1,gaps:[0,0],cars:[{len:7,b:[3],seats:[1,2,3]},{len:8,b:[2,5],seats:[1,2,5,6]},{len:7,b:[3],seats:[3,4,5]}],
+    info:'(M1) Spawn – Agaköy: 3 cars, 22 blocks long, 5 wide. End cars 7 blocks with one bogey each; middle car 8 blocks (with its couplings) with two bogeys 3 apart. Seats either side of a 1-block aisle.'},
+  m2:{name:'BUOK 2023 M2 / AGARAY',W:5,wall:1,gaps:[1],cars:[{len:6,b:[3],seats:[1,4]},{len:6,b:[2],seats:[1,4]}],
+    info:'(M2) Spawn – Penbeköy and (AGARAY) Agaköy – Agatepe: 2 cars of 6 blocks, 1 block apart, 5 wide, one bogey each (towards the gap).'},
+  fab:{name:'BUOK 2023 Fabrika',W:5,wall:1,gaps:[],cars:[{len:13,b:[3,9],seats:[1,4,5,7,8,11]}],
+    info:'(M2) Fabrika – Penbeköy: 1 car, 13 blocks long, 5 wide, bogeys 3 blocks in from each end (one small, one large).'},
+};
+const DEF={mode:'double',outer:'same',ang:90,R:7.5,T:9,X:0,S:4,preset:'m1',N:1,L:20,gap:1,bog:'two',k:0,W:5,wall:1,lim:32,view:'close',pose:-1};
+let st;
+try{st={...DEF,...JSON.parse(localStorage.getItem('wagon-curve-4')||'{}')}}catch(_){st={...DEF}}
+const save=()=>{try{localStorage.setItem('wagon-curve-4',JSON.stringify(st))}catch(_){}};
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>{const s=(Math.round(v*10**d)/10**d).toFixed(d).replace(/\.?0+$/,'');return s==='-0'?'0':s};
+const PH=0.3, EYE=0.24, EPS=1e-7;
+const room=v=>isFinite(v)?`${fmt(v,2)} ${v===1?'block':'blocks'}`:'more than 1 block';
+
+// ---------- Create curve placement (TrackPlacement + BezierConnection) ----------
+function widest90(lim){return Math.floor(lim/Math.SQRT2)-0.5}
+function widest45(lim){
+  const r2=Math.SQRT2,k=Math.tan(Math.PI/8);let best=0;
+  for(let a=1;a<=lim;a++)for(let b=1;b<=lim;b++){
+    if(a*a+b*b>lim*lim)continue;
+    const t=a-b-0.5,u=(b-0.5)*r2;if(t<0||u<0)continue;
+    let e1=0,e2=0;if(t>u)e1=t-u;if(u>t)e2=(u-t)/r2;
+    if(Math.min(t,u)-0.1<3.25)continue;
+    const R=Math.min(t-Math.floor(e1),u-Math.floor(e2)*r2)/k;
+    if(R>best)best=R;
+  }return best}
+const NORMAL90=7.5, NORMAL45=8.5;
+
+// ---------- geometry ----------
+// tracks: radius r around centre (cx,cy). Double track: the outer track is either its own normal-click curve of the same
+// radius (centre moved by the spacing) or a parallel curve around the same centre.
+function geo(s){
+  const th=s.ang*Math.PI/180, single=s.mode==='single';
+  const inner={r:s.R,cx:0,cy:0};
+  // the outer track's straights are S further out on both sides of the turn
+  const outer=s.outer==='same'?sameOuter(s.R,s.S,th):{r:s.R+s.S,cx:0,cy:0};
+  return {th,tracks:single?[inner]:[inner,outer],single,h:single?s.T/2:(s.T-s.S)/2,X:s.X};
+}
+// same radius, curve centre moved so the outer track's straights sit S outside the inner track's on both sides
+function sameOuter(R,S,th){
+  // incoming straight y=-(R+S); outgoing straight is the inner one moved S outwards along (sin th,-cos th)
+  // centre c satisfies: c.y - R = -(R+S)  and  dot(c,(sin th,-cos th)) + R = R + S
+  const cy=-S, cx=(S+cy*Math.cos(th))/Math.sin(th);
+  return{r:R,cx,cy};
+}
+function pathPt(tr,th,s){
+  const r=tr.r;let x,y;
+  if(s<0){x=s;y=-r}
+  else if(s<=r*th){const f=s/r;x=r*Math.sin(f);y=-r*Math.cos(f)}
+  else{const d=s-r*th;x=r*Math.sin(th)+d*Math.cos(th);y=-r*Math.cos(th)+d*Math.sin(th)}
+  return[x+tr.cx,y+tr.cy];
+}
+const trOff=(tr,th,x,y)=>lineOff(tr.r,th,x-tr.cx,y-tr.cy);
+// a bogey's centre: midway between its two wheels, 2 blocks apart along the track
+function anchor(tr,th,s){const a=pathPt(tr,th,s-1),b=pathPt(tr,th,s+1);return[(a[0]+b[0])/2,(a[1]+b[1])/2]}
+// distance from a line along the turn; off > 0 = towards the inside of the curve
+function lineOff(Rc,th,x,y){
+  let d,off,onArc=false;
+  d=x<=0?Math.abs(y+Rc):Math.hypot(x,y+Rc);off=y+Rc;
+  const phi=Math.atan2(x,-y);
+  if(phi>=0&&phi<=th){const rr=Math.hypot(x,y),da=Math.abs(rr-Rc);if(da<d){d=da;off=Rc-rr;onArc=true}}
+  const qx=Rc*Math.sin(th),qy=-Rc*Math.cos(th),hx=Math.cos(th),hy=Math.sin(th);
+  const t=(x-qx)*hx+(y-qy)*hy,o=(x-qx)*(-hy)+(y-qy)*hx;
+  const db=t>=0?Math.abs(o):Math.hypot(x-qx,y-qy);
+  if(db<d){d=db;off=o;onArc=false}
+  return{d,off,onArc};
+}
+let scache=new Map(),sgkey='';
+function solid(g,i,j){
+  const key=i*131072+j;let v=scache.get(key);if(v!==undefined)return v;
+  const x=i+.5,y=j+.5,a=trOff(g.tracks[0],g.th,x,y),inX=a.onArc?g.X:0;
+  if(g.single)v=!(a.off<=g.h+inX+EPS&&a.off>=-g.h-EPS);
+  else{const b=trOff(g.tracks[1],g.th,x,y);v=!(a.off<=g.h+inX+EPS&&b.off>=-g.h-EPS)}
+  scache.set(key,v);return v;
+}
+
+// ---------- the train ----------
+function customCar(s){return{len:s.L,b:s.bog==='one'?[Math.floor((s.L-1)/2)]:[s.k,s.L-1-s.k],seats:null}}
+function trainOf(s){
+  let cars,gaps,W,wall;
+  if(s.preset!=='custom'&&PRESETS[s.preset]){const p=PRESETS[s.preset];cars=p.cars;gaps=p.gaps;W=p.W;wall=p.wall}
+  else{cars=Array.from({length:s.N},()=>customCar(s));gaps=Array(Math.max(0,s.N-1)).fill(s.gap);W=s.W;wall=s.wall}
+  let off=0;const bogeys=[];const out=[];
+  cars.forEach((c,i)=>{
+    const car={...c,off,first:bogeys.length};
+    for(const b of c.b)bogeys.push(off+b+0.5);
+    out.push(car);off+=c.len+(gaps[i]||0);
+  });
+  return{cars:out,bogeys,W,wall,length:off-(gaps[cars.length-1]||0)};
+}
+// distance along the track of the next bogey back, so the straight-line distance between their centres is exactly d (Create's rule)
+function backS(tr,th,sl,d){
+  const A=anchor(tr,th,sl);let lo=sl-1.7*d-2,hi=sl-d*0.5;
+  for(let it=0;it<44;it++){const m=(lo+hi)/2,B=anchor(tr,th,m);if(Math.hypot(A[0]-B[0],A[1]-B[1])>d)lo=m;else hi=m}
+  return(lo+hi)/2;
+}
+function poseTrain(T,g,r,s0){
+  const ss=[s0];
+  for(let i=1;i<T.bogeys.length;i++)ss.push(backS(r,g.th,ss[i-1],T.bogeys[i]-T.bogeys[i-1]));
+  const A=ss.map(x=>anchor(r,g.th,x));
+  const cars=T.cars.map(c=>{
+    const p=c.first;let u;
+    if(c.b.length>1){const q=p+c.b.length-1;u=[A[p][0]-A[q][0],A[p][1]-A[q][1]]}
+    else{const a=pathPt(r,g.th,ss[p]-1),b=pathPt(r,g.th,ss[p]+1);u=[b[0]-a[0],b[1]-a[1]]}
+    const n0=Math.hypot(u[0],u[1]);u=[u[0]/n0,u[1]/n0];
+    const n=[-u[1],u[0]],m=c.b[0]+0.5-c.len/2;
+    return{c:[A[p][0]+u[0]*m,A[p][1]+u[1]*m],u,n,hu:c.len/2,hw:T.W/2,bog:c.b.map((_,k)=>A[p+k]),seats:c.seats,
+      wheelF:pathPt(r,g.th,ss[p]+1),wheelB:pathPt(r,g.th,ss[p+c.b.length-1]-1)};
+  });
+  return cars;
+}
+// separating-axis gap between an oriented box and a grid-aligned box: > 0 apart, < 0 overlapping
+function gapOBB(c,u,n,hu,hn,minx,miny,maxx,maxy){
+  const ex=(maxx-minx)/2,ey=(maxy-miny)/2,dx=minx+ex-c[0],dy=miny+ey-c[1];
+  const au0=Math.abs(u[0]),au1=Math.abs(u[1]);
+  const rx=hu*au0+hn*au1,ry=hu*au1+hn*au0;
+  const du=dx*u[0]+dy*u[1],dn=dx*n[0]+dy*n[1];
+  return Math.max(Math.abs(dx)-ex-rx,Math.abs(dy)-ey-ry,Math.abs(du)-hu-(ex*au0+ey*au1),Math.abs(dn)-hn-(ex*au1+ey*au0));
+}
+function nearCells(P,pad){
+  const out=[],ext=P.hu+pad,exw=P.hw+pad;
+  const ax=Math.abs(P.u[0])*ext+Math.abs(P.n[0])*exw,ay=Math.abs(P.u[1])*ext+Math.abs(P.n[1])*exw;
+  for(let i=Math.floor(P.c[0]-ax);i<=Math.floor(P.c[0]+ax);i++)for(let j=Math.floor(P.c[1]-ay);j<=Math.floor(P.c[1]+ay);j++){
+    const dx=i+.5-P.c[0],dy=j+.5-P.c[1];
+    if(Math.abs(dx*P.u[0]+dy*P.u[1])>ext+.8||Math.abs(dx*P.n[0]+dy*P.n[1])>exw+.8)continue;
+    out.push(i,j);
+  }return out;
+}
+// one car in one position: room for standing passengers, seated heads, the car body
+function checkCar(T,g,P,want){
+  const w=T.wall,ihu=P.hu-w,ihw=P.hw-w;
+  const a=PH*(Math.abs(P.u[0])+Math.abs(P.u[1]));
+  const shu=ihu-a,shw=ihw-a;
+  const canStand=shu>=-EPS&&shw>=-EPS;
+  let stand=Infinity,body=Infinity,seat=Infinity;
+  const hits=want?{stand:[],body:[],seat:[]}:null;
+  const cells=nearCells(P,1.4);
+  for(let q=0;q<cells.length;q+=2){
+    const i=cells[q],j=cells[q+1];if(!solid(g,i,j))continue;
+    const gb=gapOBB(P.c,P.u,P.n,P.hu,P.hw,i,j,i+1,j+1);
+    if(gb<body)body=gb;if(want&&gb<-EPS)hits.body.push([i,j]);
+    if(canStand){const gs=gapOBB(P.c,P.u,P.n,Math.max(shu,0),Math.max(shw,0),i-PH,j-PH,i+1+PH,j+1+PH);if(gs<stand)stand=gs;if(want&&gs<-EPS)hits.stand.push([i,j])}
+  }
+  const seatPts=[];
+  if(P.seats){for(const idx of P.seats)for(const b of[-1,1])seatPts.push([P.hu-(idx+.5),b])}
+  else if(ihu>0&&ihw>0){for(let a2=-ihu+.5;a2<ihu-.49;a2+=1)for(let b=-ihw+.5;b<ihw-.49;b+=1)seatPts.push([a2,b])}
+  for(const[a2,b]of seatPts){
+    const x=P.c[0]+P.u[0]*a2+P.n[0]*b,y=P.c[1]+P.u[1]*a2+P.n[1]*b,ci=Math.floor(x),cj=Math.floor(y);
+    for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
+      if(!solid(g,i,j))continue;
+      const gq=Math.max(i-(x+EYE),(x-EYE)-(i+1),j-(y+EYE),(y-EYE)-(j+1));
+      if(gq<seat)seat=gq;if(want&&gq<-EPS)hits.seat.push([i,j]);
+    }
+  }
+  return{stand:canStand?stand:null,body,seat:seatPts.length?seat:null,hits,shu,shw,canStand,nseat:seatPts.length,seatPts};
+}
+function poseRange(T,g,tr){const F=T.bogeys[0];return[-F-1,tr.r*g.th+T.length-F+3]}
+function simulate(T,g,r,step){
+  const [a,b]=poseRange(T,g,r);
+  const W={stand:Infinity,seat:Infinity,body:Infinity,sl:a,slSeat:a,slBody:a,cutIn:0,swing:0,canStand:false,hasSeat:false,range:[a,b]};
+  for(let sl=a;sl<=b+1e-9;sl+=step){
+    for(const P of poseTrain(T,g,r,sl)){
+      const k=checkCar(T,g,P,false);
+      if(k.canStand){W.canStand=true;if(k.stand<W.stand){W.stand=k.stand;W.sl=sl}}
+      if(k.nseat){W.hasSeat=true;if(k.seat<W.seat){W.seat=k.seat;W.slSeat=sl}}
+      if(k.body<W.body){W.body=k.body;W.slBody=sl}
+      for(let t=-1;t<=1.0001;t+=0.125)for(const q of[1,-1]){
+        const o=trOff(r,g.th,P.c[0]+t*P.hu*P.u[0]+q*P.hw*P.n[0],P.c[1]+t*P.hu*P.u[1]+q*P.hw*P.n[1]).off;
+        W.cutIn=Math.max(W.cutIn,o-T.W/2);W.swing=Math.max(W.swing,-o-T.W/2);
+      }
+    }
+  }
+  return W;
+}
+// Create collides trains by the lines between wheels: each carriage's front and back wheels, and the gaps between carriages
+function crashRisk(T,g,mode){
+  if(mode!=='double')return null;
+  const ro=g.tracks[1],ri=g.tracks[0];
+  const [a,b]=poseRange(T,g,ro);let worst=-Infinity;
+  for(let sl=a;sl<=b;sl+=0.25){
+    const pts=[];for(const P of poseTrain(T,g,ro,sl))pts.push(P.wheelF,P.wheelB);
+    for(let i=0;i+1<pts.length;i++)for(let k=0;k<=12;k++){
+      const A=pts[i],B=pts[i+1],t=k/12;
+      worst=Math.max(worst,trOff(ri,g.th,A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])).off);
+    }
+  }
+  return{gap:-worst,crash:worst>=-EPS};
+}
+function safeFor(s,L){
+  const t={...s,L};if(t.bog==='two'&&L-1-2*t.k<1)return null;
+  const T=trainOf(t),g=geo(t);let any=false;
+  for(const r of g.tracks){const w=simulate(T,g,r,0.5);
+    if(w.canStand){any=true;if(w.stand<-EPS)return false}
+    if(w.hasSeat){any=true;if(w.seat<-EPS)return false}}
+  return any?true:null;
+}
+function longest(s){
+  if(s.preset!=='custom')return null;
+  const minL=s.bog==='two'?2*s.k+2:2;
+  let lo=minL-1,hi=Math.min(200,Math.max(minL,8));
+  while(safeFor(s,hi)===true&&hi<200){lo=hi;hi=Math.min(200,hi*2)}
+  if(safeFor(s,hi)===true)return hi;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(safeFor(s,m)===true)lo=m;else hi=m}
+  return lo>=minL?lo:0;
+}
+
+// ---------- drawing ----------
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function draw(s,T,g,poses,checks){
+  const svg=$('pic');svg.textContent='';
+  const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim();
+  let minx,maxx,miny,maxy;
+  if(s.view==='whole'){
+    const ext=Math.max(T.length,10)+4,m=g.h+g.X+2,pts=[];
+    for(const tr of g.tracks)for(const dr of[-m,m]){const t2={...tr,r:Math.max(0.5,tr.r+dr)};
+      for(let f=-ext;f<=t2.r*g.th+ext;f+=Math.max(1,(t2.r*g.th+2*ext)/40))pts.push(pathPt(t2,g.th,f));}
+    minx=Math.min(...pts.map(p=>p[0]));maxx=Math.max(...pts.map(p=>p[0]));miny=Math.min(...pts.map(p=>p[1]));maxy=Math.max(...pts.map(p=>p[1]));
+  }else{
+    const xs=[],ys=[];for(const P of poses)for(const a of[1,-1])for(const b of[1,-1]){xs.push(P.c[0]+a*P.hu*P.u[0]+b*P.hw*P.n[0]);ys.push(P.c[1]+a*P.hu*P.u[1]+b*P.hw*P.n[1])}
+    const pad=Math.max(3,g.h+1-T.W/2+2);
+    minx=Math.min(...xs)-pad;maxx=Math.max(...xs)+pad;miny=Math.min(...ys)-pad;maxy=Math.max(...ys)+pad;
+  }
+  let w=maxx-minx,h=maxy-miny;
+  if(w/h<4/3){const nw=h*4/3;minx-=(nw-w)/2;w=nw}else{const nh=w*3/4;miny-=(nh-h)/2;h=nh}
+  svg.setAttribute('viewBox',`${minx} ${-(miny+h)} ${w} ${h}`);
+  const G=el('g',{transform:'scale(1,-1)'},svg);
+  const big=w>110;
+  let d='';
+  for(let i=Math.floor(minx);i<=Math.ceil(minx+w);i++)for(let j=Math.floor(miny);j<=Math.ceil(miny+h);j++){
+    if(!solid(g,i,j))continue;
+    if(big&&solid(g,i+1,j)&&solid(g,i-1,j)&&solid(g,i,j+1)&&solid(g,i,j-1))continue;
+    d+=`M${i} ${j}h1v1h-1z`;
+  }
+  el('path',{d,fill:col('--stone'),stroke:big?'none':col('--stone2'),'stroke-width':0.05},G);
+  for(const tr of g.tracks){
+    const q=f=>pathPt(tr,g.th,f).join(' ');
+    let p=`M${q(-1000)}L${q(0)}`;
+    for(let k=1;k<=90;k++)p+=`L${q(k/90*tr.r*g.th)}`;
+    p+=`L${q(tr.r*g.th+1000)}`;
+    el('path',{d:p,fill:'none',stroke:col('--iron'),'stroke-width':big?0.5:0.16,'stroke-dasharray':big?'none':'0.5 0.25',opacity:.7},G);
+  }
+  const mark=(list,fill)=>{let p='';const seen=new Set();for(const[i,j]of list){const k=i+','+j;if(seen.has(k))continue;seen.add(k);p+=`M${i} ${j}h1v1h-1z`}if(p)el('path',{d:p,fill},G)};
+  for(const k of checks)mark(k.hits.body,col('--warn'));
+  for(const k of checks){mark(k.hits.seat,col('--hit'));mark(k.hits.stand,col('--hit'))}
+  poses.forEach((P,idx)=>{
+    const k=checks[idx];
+    const at=(a,b)=>[P.c[0]+a*P.u[0]+b*P.n[0],P.c[1]+a*P.u[1]+b*P.n[1]];
+    const box=(hu,hw)=>[[1,1],[1,-1],[-1,-1],[-1,1]].map(([a,b])=>at(a*hu,b*hw).join(',')).join(' ');
+    el('polygon',{points:box(P.hu,P.hw),fill:col('--car'),'fill-opacity':.6,stroke:col('--car'),'stroke-width':big?0.4:0.12},G);
+    if(T.wall>0&&P.hu>T.wall&&P.hw>T.wall)el('polygon',{points:box(P.hu-T.wall,P.hw-T.wall),fill:'none',stroke:'#1a1205','stroke-width':big?0.15:0.06,'stroke-opacity':.55},G);
+    if(k.canStand)el('polygon',{points:box(Math.max(k.shu,0.03),Math.max(k.shw,0.03)),fill:col('--blue'),'fill-opacity':.6,stroke:col('--blue'),'stroke-width':big?0.15:0.05},G);
+    if(P.seats&&!big)for(const[a,b]of k.seatPts){const q=at(a,b);el('rect',{x:q[0]-.3,y:q[1]-.3,width:.6,height:.6,rx:.12,fill:'#1a1205','fill-opacity':.45},G)}
+    for(const B of P.bog)el('circle',{cx:B[0],cy:B[1],r:big?0.8:0.3,fill:col('--iron')},G);
+  });
+}
+
+// ---------- UI ----------
+const pairs=['R','T','X','S','N','L','gap','k','W','wall','lim'];
+function bind(){
+  for(const id of pairs){
+    const n=$(id),r=$(id+'r');
+    const set=v=>{v=parseFloat(v);if(!isFinite(v))return;st[id]=v;if(id!=='lim')st.pose=-1;render()};
+    n.addEventListener('change',()=>set(n.value));
+    r.addEventListener('input',()=>set(r.value));
+  }
+  for(const g of['mode','outer','ang','bog','view','preset'])$(g).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[g]=g==='ang'?+b.dataset.v:b.dataset.v;if(g!=='view')st.pose=-1;render()});
+  $('pose').addEventListener('input',e=>{st.pose=+e.target.value;render(true)});
+  $('worst').addEventListener('click',()=>{st.pose=-1;render()});
+  $('reset').addEventListener('click',()=>{st={...DEF,lim:st.lim};render()});
+}
+function clampState(){
+  if(!(st.preset in PRESETS)&&st.preset!=='custom')st.preset='m1';if(st.outer!=='parallel')st.outer='same';
+  st.R=Math.max(3,Math.min(1000,+st.R));st.L=Math.max(2,Math.min(512,Math.round(st.L)));
+  st.N=Math.max(1,Math.min(40,Math.round(st.N)));st.gap=Math.max(0,Math.round(st.gap));
+  st.W=Math.max(1,Math.round(st.W));st.wall=Math.max(0,Math.round(st.wall));st.k=Math.max(0,Math.round(st.k));
+  st.T=Math.max(1,Math.round(st.T));st.X=Math.max(0,Math.round(st.X));st.S=Math.max(1,Math.round(st.S));
+  st.lim=Math.max(16,Math.min(128,Math.round(st.lim)));
+  if(st.bog==='two'&&st.L-1-2*st.k<1)st.k=Math.max(0,Math.floor((st.L-2)/2));
+}
+let cache=null;
+function render(poseOnly){
+  clampState();save();
+  for(const id of pairs){$(id).value=st[id];$(id+'r').value=st[id]}
+  for(const g of['mode','outer','ang','bog','view','preset'])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===String(st[g])));
+  const custom=st.preset==='custom';
+  $('custom').hidden=!custom;$('Sbox').hidden=st.mode!=='double';$('kbox').hidden=st.bog!=='two';$('gapbox').hidden=st.N<2;
+  $('presetInfo').textContent=custom?'Cars all the same, one after the other.':PRESETS[st.preset].info+' From the published 1.21.1 schematic.';
+  $('Rlab').textContent=st.mode==='double'?'Curve radius, inner track':'Curve radius';
+  const g=geo(st),T=trainOf(st);
+  const gk=[st.mode,st.outer,st.ang,st.R,st.T,st.X,st.S].join('|');if(gk!==sgkey){sgkey=gk;scache=new Map()}
+  $('Rhint').textContent=`Every bend in the BUOK 2023 junction schematics is radius ${NORMAL90}, Create's normal-click curve.`;
+  $('outerHint').textContent=st.outer==='same'?`Each track is its own radius-${fmt(st.R)} curve, as in the BUOK 2023 junctions, so the tracks spread apart in the bend (${fmt(st.S*Math.SQRT2,1)} blocks apart at the middle of a 90° turn).`:`The outer track is radius ${fmt(st.R+st.S)} around the same centre, so the tracks stay ${st.S} apart all the way round. Needs sprint held while placing it.`;
+  const side=g.h-T.W/2;
+  $('Thint').textContent=side>=0?`${fmt(side)} ${side===1?'block':'blocks'} between a ${T.W}-wide train and the wall on straight track.`:`A ${T.W}-wide train is ${fmt(-side)} ${-side===1?'block':'blocks'} into the wall even on straight track.`;
+  const key=JSON.stringify({...st,pose:0,view:0,lim:0});
+  if(!cache||cache.key!==key){
+    const sims=g.tracks.map(r=>simulate(T,g,r,0.25));
+    cache={key,sims,crash:crashRisk(T,g,st.mode),longest:longest(st)};
+  }
+  const {sims}=cache;
+  const score=w=>Math.min(w.canStand?w.stand:Infinity,w.hasSeat?w.seat:Infinity,w.body+2);
+  let wi=0;for(let i=1;i<sims.length;i++)if(score(sims[i])<score(sims[wi]))wi=i;
+  const ws=sims[wi];
+  if(st.pose<0){
+    const sl=ws.canStand&&ws.stand<=(ws.hasSeat?ws.seat:Infinity)?ws.sl:ws.hasSeat?ws.slSeat:ws.slBody;
+    st.pose=Math.round((sl-ws.range[0])/(ws.range[1]-ws.range[0])*1000);save();
+  }
+  $('pose').value=st.pose;
+  const f=st.pose/1000;
+  const poses=g.tracks.flatMap((r,i)=>poseTrain(T,g,r,sims[i].range[0]+f*(sims[i].range[1]-sims[i].range[0])));
+  const checks=poses.map(P=>checkCar(T,g,P,true));
+  draw(st,T,g,poses,checks);
+  if(!poseOnly)results(T,sims);
+  limits();
+}
+function results(T,sims){
+  const names=st.mode==='double'?['inner track','outer track']:[''];
+  const tag=i=>names[i]?` (${names[i]})`:'';
+  const items=[];let bad=false;
+  sims.forEach((w,i)=>{
+    if(!w.canStand)return;
+    if(w.stand<-EPS){bad=true;items.push(['bad',`Standing passengers get pushed out${tag(i)}`,`The tunnel wall reaches ${fmt(-w.stand,2)} blocks into where someone could stand.`])}
+    else items.push(['ok',`Standing passengers stay in${tag(i)}`,`At least ${room(w.stand)} between a standing passenger and the wall at the tightest spot.`]);
+  });
+  if(sims.every(w=>!w.canStand))items.push(['info','Nowhere to stand','The space inside the walls is narrower than a player (0.6 blocks), at least on the curve.']);
+  sims.forEach((w,i)=>{
+    if(!w.hasSeat)return;
+    if(w.seat<-EPS){bad=true;items.push(['bad',`Seated passengers' heads go into the wall${tag(i)}`,'They stay seated but take suffocation damage while it lasts.'])}
+    else items.push(['ok',`Seated passengers' heads stay clear${tag(i)}`,`At least ${room(w.seat)} of room at the closest seat.`]);
+  });
+  sims.forEach((w,i)=>{
+    if(w.body<-EPS)items.push(['warn',`The train goes into the wall${tag(i)}`,`Up to ${fmt(-w.body,2)} blocks. Create lets it pass through, so on its own it only looks wrong.`]);
+    else items.push(['ok',`The train stays clear of the wall${tag(i)}`,`At least ${room(w.body)} to spare.`]);
+  });
+  const c=cache.crash;
+  if(c){
+    if(c.crash){bad=true;items.push(['bad','Trains on the two tracks can crash','The line between the outer train\'s wheels cuts across the inner track. Create counts that as a collision.'])}
+    else items.push(['ok','Trains on the two tracks can pass',`Create collides trains only by the lines between their wheels, which stay ${fmt(c.gap,2)} blocks outside the inner track. Train bodies overlapping would only look wrong.`]);
+  }
+  sims.forEach((w,i)=>items.push(['info',`Middle cuts in ${fmt(w.cutIn,2)}, corners swing out ${fmt(Math.max(0,w.swing),2)}${tag(i)}`,'Blocks beyond where the cars would be on straight track; the worst car.']));
+  const lg=cache.longest;
+  if(lg!==null)items.push(['info',lg?`Longest safe car here: ${lg} blocks`:'No car length is safe here',`With ${st.N} ${st.N===1?'car':'cars'} and the same curve, tunnel, width, walls and bogey layout; safe for standing and seated passengers${st.mode==='double'?' on both tracks':''}.`]);
+  else items.push(['info',`${T.cars.length} ${T.cars.length===1?'car':'cars'}, ${T.length} blocks long`,'Choose Custom to change the cars and find the longest safe car.']);
+  $('verdict').className='verdict '+(bad?'bad':'ok');
+  $('verdict').textContent=bad?'Passengers get hurt or pushed out':'Passengers stay safe';
+  const ul=$('res');ul.textContent='';
+  for(const[cl,b,sub]of items){const li=document.createElement('li');li.className=cl;const bb=document.createElement('b');bb.textContent=b;const sp=document.createElement('span');sp.textContent=sub;li.append(bb,sp);ul.append(li)}
+}
+let limKey='';
+function limits(){
+  const k=st.lim+'|'+st.mode+'|'+st.outer+'|'+st.S;if(k===limKey)return;limKey=k;
+  const dbl=st.mode==='double'&&st.outer==='parallel',d=dbl?st.S:0,w90=widest90(st.lim),w45=widest45(st.lim);
+  const two45=Math.floor((w45-d)*2)/2;
+  const cards=[
+    ['Normal click, 90°',NORMAL90,`Always radius ${NORMAL90} on flat ground, however far apart you click: Create picks the tightest curve and fills the rest with straight track.`,NORMAL90],
+    ['Normal click, 45°','about '+NORMAL45,'The same way, for a turn onto a diagonal.',null],
+    ['Sprint held, one 90° piece',w90-d,dbl?`Inner track of a parallel pair. The outer track, at radius ${fmt(w90)}, is the one that hits the limit.`:'The widest 90° turn in one go.',w90-d],
+    ['Sprint held, two 45° pieces','about '+fmt(two45),dbl?`Inner track of a parallel pair. The outer track, at about radius ${fmt(w45,1)}, hits the limit.`:'Two 45° curves joined directly make one wide 90° turn.',two45],
+  ];
+  const box=$('limits');box.textContent='';
+  for(const[t,v,sub,apply]of cards){
+    const c=document.createElement('div');c.className='lim';
+    const a=document.createElement('span');a.className='t';a.textContent=t;
+    const b=document.createElement('b');b.textContent='radius '+(typeof v==='number'?fmt(v):v);
+    const s2=document.createElement('span');s2.textContent=sub;c.append(a,b,s2);
+    if(apply){const bt=document.createElement('button');bt.type='button';bt.className='btn';bt.textContent='Use this curve';bt.addEventListener('click',()=>{st.R=apply;st.ang=90;if(st.mode==='double'&&apply===NORMAL90)st.outer='same';st.pose=-1;render();$('pic').scrollIntoView({behavior:'smooth',block:'start'})});c.append(bt)}
+    box.append(c);
+  }
+}
+bind();render();
+</script>
+<section class="band dark"><div class="wrap">
+<h2>Sources</h2>
+<ul class="src">
+<li>Curves: <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/trains/track/TrackPlacement.java">TrackPlacement.java</a> (placement limit, radius 7.5, sprint for the widest curve) and <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/trains/track/BezierConnection.java">BezierConnection.java</a> (circle-arc curves).</li>
+<li>Bogeys and carriages: <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/trains/entity/Carriage.java">Carriage.java</a>, <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/trains/entity/Train.java">Train.java</a> (spacing between bogeys and carriages, train collisions), <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/trains/bogey/StandardBogeyBlock.java">StandardBogeyBlock.java</a> (wheels 2 blocks apart).</li>
+<li>Passengers: <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/contraptions/ContraptionCollider.java">ContraptionCollider.java</a> (standing players against world blocks) and <a href="https://github.com/Creators-of-Create/Create/blob/mc1.21.1-6.0.10/src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java">AbstractContraptionEntity.java</a> (seated players).</li>
+<li>BUOK 2023 trains and bends: the 1.21.1 schematics in <a href="https://github.com/ardyln/buokmetro/tree/main/schematics/1.21.1">schematics/1.21.1</a>; see <a href="https://github.com/ardyln/buokmetro/blob/main/docs/trains.md">Trains</a> and <a href="https://github.com/ardyln/buokmetro/blob/main/docs/signalling.md">Signalling &amp; Junctions</a>.</li>
+</ul>
+<p class="lede" style="margin-top:14px">Part of <a href="https://github.com/ardyln/buokmetro">BUOK Metro</a>. Free software under the <a href="https://github.com/ardyln/buokmetro/blob/main/LICENSE">GNU GPL v3</a>: the whole calculator is this one page, so you can save it and run it offline. Fonts: Inter and Pixelify Sans, under the SIL Open Font License (<a href="fonts/OFL-Inter.txt">Inter</a>, <a href="fonts/OFL-PixelifySans.txt">Pixelify Sans</a>).</p>
+</div></section>
+</body>
+</html>
