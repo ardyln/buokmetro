@@ -88,7 +88,7 @@ a{color:inherit;text-decoration-color:var(--car);text-underline-offset:2px}
 <div class="f"><span class="lab">Turn</span>
 <div class="seg" id="ang"><button type="button" data-v="90">90°</button><button type="button" data-v="45">45°</button></div></div>
 <div class="f"><label for="R"><span id="Rlab">Curve radius</span><span>blocks</span></label>
-<div class="row"><input type="range" id="Rr" min="3.5" max="170" step="0.5"><input type="number" id="R" min="3" max="1000" step="0.5"></div>
+<div class="row"><input type="range" id="Rr" min="0" max="1" step="1" aria-describedby="Rhint"><input type="number" id="R" min="7.5" max="166" step="any"></div>
 <small id="Rhint"></small></div>
 <div class="f"><label for="T">Tunnel width<span>blocks</span></label>
 <div class="row"><input type="range" id="Tr" min="3" max="21" step="1"><input type="number" id="T" min="1" max="60" step="1"></div>
@@ -132,10 +132,20 @@ a{color:inherit;text-decoration-color:var(--car);text-underline-offset:2px}
 </div></section>
 
 <section class="band dark"><div class="wrap">
-<h2>Curves Create actually places</h2>
-<p>Create keeps a curve's two clicked track blocks within the server's <code>maxTrackPlacementLength</code> (default 32). The radius you get depends on whether you hold <b>sprint</b> (Ctrl by default) while placing.</p>
-<div class="f" style="max-width:520px"><label for="lim">Server's maxTrackPlacementLength<span>16–128</span></label>
-<div class="row"><input type="range" id="limr" min="16" max="128" step="1"><input type="number" id="lim" min="16" max="128" step="1"></div></div>
+<h2>Create's limits on this server</h2>
+<p>Everything above stays inside what Create 6 allows. These three server settings (in <code>create-server.toml</code>) set the limits; the ranges are the ones Create accepts. Tunnel width and track spacing are how you dig, not Create settings, so Create doesn't limit them.</p>
+<div class="limits" style="margin-bottom:16px">
+<div class="f"><label for="lim">maxTrackPlacementLength<span>16–128, default 32</span></label>
+<div class="row"><input type="range" id="limr" min="16" max="128" step="1"><input type="number" id="lim" min="16" max="128" step="1"></div>
+<small>How far apart the two clicks of one curve may be. Sets the widest radius.</small></div>
+<div class="f"><label for="asm">maxAssemblyLength<span>5–512, default 128</span></label>
+<div class="row"><input type="range" id="asmr" min="5" max="512" step="1"><input type="number" id="asm" min="5" max="512" step="1"></div>
+<small>How far along the track a station looks for a train's bogeys.</small></div>
+<div class="f"><label for="bogmax">maxBogeyCount<span>1–200, default 20</span></label>
+<div class="row"><input type="range" id="bogmaxr" min="1" max="200" step="1"><input type="number" id="bogmax" min="1" max="200" step="1"></div>
+<small>How many bogeys one train may have.</small></div>
+</div>
+<p>The radius you get depends on whether you hold <b>sprint</b> (Ctrl by default) while placing:</p>
 <div class="limits" id="limits"></div>
 </div></section>
 
@@ -178,7 +188,7 @@ const PRESETS={
   fab:{name:'BUOK 2023 Fabrika',W:5,wall:1,gaps:[],cars:[{len:13,b:[3,9],seats:[1,4,5,7,8,11]}],
     info:'(M2) Fabrika – Penbeköy: 1 car, 13 blocks long, 5 wide, bogeys 3 blocks in from each end (one small, one large).'},
 };
-const DEF={mode:'double',outer:'same',ang:90,R:7.5,T:9,X:0,S:4,preset:'m1',N:1,L:20,gap:1,bog:'two',k:0,W:5,wall:1,lim:32,view:'close',pose:-1};
+const DEF={mode:'double',outer:'same',ang:90,R:7.5,T:9,X:0,S:4,preset:'m1',N:1,L:20,gap:1,bog:'two',k:0,W:5,wall:1,lim:32,asm:128,bogmax:20,view:'close',pose:-1};
 let st;
 try{st={...DEF,...JSON.parse(localStorage.getItem('wagon-curve-4')||'{}')}}catch(_){st={...DEF}}
 const save=()=>{try{localStorage.setItem('wagon-curve-4',JSON.stringify(st))}catch(_){}};
@@ -200,6 +210,40 @@ function widest45(lim){
     if(R>best)best=R;
   }return best}
 const NORMAL90=7.5, NORMAL45=8.5;
+// every radius Create can place for a 45° turn (both with and without sprint) within the placement limit
+const r45cache={};
+function radii45(lim){
+  if(r45cache[lim])return r45cache[lim];
+  const r2=Math.SQRT2,k=Math.tan(Math.PI/8),set=new Set();
+  for(let a=1;a<=lim;a++)for(let b=1;b<=lim;b++){
+    if(a*a+b*b>lim*lim)continue;
+    const t=a-b-0.5,u=(b-0.5)*r2;if(t<0||u<0)continue;
+    for(const maxi of[true,false]){
+      let e1=0,e2=0;if(t>u)e1=t-u;if(u>t)e2=(u-t)/r2;
+      const ts=Math.min(t,u)-0.1;if(ts<3.25)continue;
+      if(!maxi){e1+=ts-3.25;e2+=(ts-3.25)/r2}
+      set.add(Math.round(Math.min(t-Math.floor(e1),u-Math.floor(e2)*r2)/k*100)/100);
+    }
+  }
+  return r45cache[lim]=[...set].sort((x,y)=>x-y);
+}
+// radii allowed for the current turn: 90° = one 90° piece (7.5, 8, … up to the limit) or two 45° pieces
+function allowedRadii(s){
+  let a=radii45(s.lim);
+  if(s.ang===90){const o=[];for(let r=7.5;r<=widest90(s.lim)+1e-9;r+=0.5)o.push(r);a=[...new Set([...o,...a])].sort((x,y)=>x-y)}
+  if(s.mode==='double'&&s.outer==='parallel'){const top=a[a.length-1];a=a.filter(r=>r+s.S<=top+1e-9)}
+  return a.length?a:[NORMAL90];
+}
+const nearest=(a,v)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b,a[0]);
+// what Create's station refuses when assembling (StationBlockEntity)
+function assemblyIssues(T,s){
+  const out=[],B=T.bogeys;
+  for(let i=1;i<B.length;i++){const d=B[i]-B[i-1];if(d<3-EPS){out.push(`Bogeys ${i} and ${i+1} are ${fmt(d)} ${d===1?'block':'blocks'} apart. Create needs at least 3.`);break}}
+  if(B.length>s.bogmax)out.push(`It has ${B.length} bogeys. This server allows ${s.bogmax} (maxBogeyCount).`);
+  const span=B[B.length-1]-B[0];
+  if(span>s.asm-2+EPS)out.push(`Its bogeys span ${fmt(span)} blocks, but the station only looks ${s.asm-2} blocks along the track for them (maxAssemblyLength ${s.asm}).`);
+  return out;
+}
 
 // ---------- geometry ----------
 // tracks: radius r around centre (cx,cy). Double track: the outer track is either its own normal-click curve of the same
@@ -362,8 +406,8 @@ function crashRisk(T,g,mode){
   return{gap:-worst,crash:worst>=-EPS};
 }
 function safeFor(s,L){
-  const t={...s,L};if(t.bog==='two'&&L-1-2*t.k<1)return null;
-  const T=trainOf(t),g=geo(t);let any=false;
+  const t={...s,L};const T=trainOf(t);if(assemblyIssues(T,t).length)return null;
+  const g=geo(t);let any=false;
   for(const r of g.tracks){const w=simulate(T,g,r,0.5);
     if(w.canStand){any=true;if(w.stand<-EPS)return false}
     if(w.hasSeat){any=true;if(w.seat<-EPS)return false}}
@@ -371,9 +415,10 @@ function safeFor(s,L){
 }
 function longest(s){
   if(s.preset!=='custom')return null;
-  const minL=s.bog==='two'?2*s.k+2:2;
-  let lo=minL-1,hi=Math.min(200,Math.max(minL,8));
-  while(safeFor(s,hi)===true&&hi<200){lo=hi;hi=Math.min(200,hi*2)}
+  let minL=2;while(minL<=512&&assemblyIssues(trainOf({...s,L:minL}),s).length)minL++;
+  if(minL>512)return 0;
+  let lo=minL-1,hi=Math.min(512,Math.max(minL,8));
+  while(safeFor(s,hi)===true&&hi<512){lo=hi;hi=Math.min(512,hi*2)}
   if(safeFor(s,hi)===true)return hi;
   while(hi-lo>1){const m=(lo+hi)>>1;if(safeFor(s,m)===true)lo=m;else hi=m}
   return lo>=minL?lo:0;
@@ -431,7 +476,7 @@ function draw(s,T,g,poses,checks){
 }
 
 // ---------- UI ----------
-const pairs=['R','T','X','S','N','L','gap','k','W','wall','lim'];
+const pairs=['T','X','S','N','L','gap','k','W','wall','lim','asm','bogmax'];
 function bind(){
   for(const id of pairs){
     const n=$(id),r=$(id+'r');
@@ -440,22 +485,30 @@ function bind(){
     r.addEventListener('input',()=>set(r.value));
   }
   for(const g of['mode','outer','ang','bog','view','preset'])$(g).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[g]=g==='ang'?+b.dataset.v:b.dataset.v;if(g!=='view')st.pose=-1;render()});
+  $('Rr').addEventListener('input',e=>{const a=allowedRadii(st);st.R=a[Math.max(0,Math.min(a.length-1,+e.target.value))];st.pose=-1;render()});
+  $('R').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(isFinite(v)){st.R=v;st.pose=-1}render()});
   $('pose').addEventListener('input',e=>{st.pose=+e.target.value;render(true)});
   $('worst').addEventListener('click',()=>{st.pose=-1;render()});
   $('reset').addEventListener('click',()=>{st={...DEF,lim:st.lim};render()});
 }
 function clampState(){
   if(!(st.preset in PRESETS)&&st.preset!=='custom')st.preset='m1';if(st.outer!=='parallel')st.outer='same';
-  st.R=Math.max(3,Math.min(1000,+st.R));st.L=Math.max(2,Math.min(512,Math.round(st.L)));
-  st.N=Math.max(1,Math.min(40,Math.round(st.N)));st.gap=Math.max(0,Math.round(st.gap));
+  st.lim=Math.max(16,Math.min(128,Math.round(st.lim)));st.asm=Math.max(5,Math.min(512,Math.round(st.asm)));st.bogmax=Math.max(1,Math.min(200,Math.round(st.bogmax)));
+  st.ang=st.ang===45?45:90;st.S=Math.max(1,Math.round(st.S));
+  st.R=nearest(allowedRadii(st),+st.R||NORMAL90);
+  st.L=Math.max(2,Math.min(512,Math.round(st.L)));
+  st.N=Math.max(1,Math.min(st.bog==='two'?Math.max(1,Math.floor(st.bogmax/2)):st.bogmax,Math.round(st.N)));st.gap=Math.max(0,Math.min(20,Math.round(st.gap)));
   st.W=Math.max(1,Math.round(st.W));st.wall=Math.max(0,Math.round(st.wall));st.k=Math.max(0,Math.round(st.k));
-  st.T=Math.max(1,Math.round(st.T));st.X=Math.max(0,Math.round(st.X));st.S=Math.max(1,Math.round(st.S));
-  st.lim=Math.max(16,Math.min(128,Math.round(st.lim)));
-  if(st.bog==='two'&&st.L-1-2*st.k<1)st.k=Math.max(0,Math.floor((st.L-2)/2));
+  st.T=Math.max(1,Math.round(st.T));st.X=Math.max(0,Math.round(st.X));
+  if(st.bog==='two')st.k=Math.min(st.k,Math.max(0,Math.floor((st.L-4)/2)));
 }
 let cache=null;
 function render(poseOnly){
   clampState();save();
+  const RA=allowedRadii(st);
+  $('Rr').max=RA.length-1;$('Rr').value=RA.indexOf(st.R);$('R').value=st.R;$('R').min=RA[0];$('R').max=RA[RA.length-1];
+  const nmax=st.bog==='two'?Math.max(1,Math.floor(st.bogmax/2)):st.bogmax;$('N').max=nmax;$('Nr').max=Math.min(nmax,40);
+  const kmax=Math.max(0,Math.floor((st.L-4)/2));$('k').max=kmax;$('kr').max=Math.max(1,Math.min(kmax,20));
   for(const id of pairs){$(id).value=st[id];$(id+'r').value=st[id]}
   for(const g of['mode','outer','ang','bog','view','preset'])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===String(st[g])));
   const custom=st.preset==='custom';
@@ -464,10 +517,19 @@ function render(poseOnly){
   $('Rlab').textContent=st.mode==='double'?'Curve radius, inner track':'Curve radius';
   const g=geo(st),T=trainOf(st);
   const gk=[st.mode,st.outer,st.ang,st.R,st.T,st.X,st.S].join('|');if(gk!==sgkey){sgkey=gk;scache=new Map()}
-  $('Rhint').textContent=`Every bend in the BUOK 2023 junction schematics is radius ${NORMAL90}, Create's normal-click curve.`;
+  $('Rhint').textContent=`Create can place ${RA.length} radii for this turn here, from ${fmt(RA[0],2)} to ${fmt(RA[RA.length-1],2)}${st.ang===90?' (one 90° piece, or two 45° pieces)':''}; the slider steps through them. The BUOK 2023 junction bends are radius ${NORMAL90}, the normal-click curve.`;
   $('outerHint').textContent=st.outer==='same'?`Each track is its own radius-${fmt(st.R)} curve, as in the BUOK 2023 junctions, so the tracks spread apart in the bend (${fmt(st.S*Math.SQRT2,1)} blocks apart at the middle of a 90° turn).`:`The outer track is radius ${fmt(st.R+st.S)} around the same centre, so the tracks stay ${st.S} apart all the way round. Needs sprint held while placing it.`;
   const side=g.h-T.W/2;
   $('Thint').textContent=side>=0?`${fmt(side)} ${side===1?'block':'blocks'} between a ${T.W}-wide train and the wall on straight track.`:`A ${T.W}-wide train is ${fmt(-side)} ${-side===1?'block':'blocks'} into the wall even on straight track.`;
+  const issues=assemblyIssues(T,st);
+  $('pose').disabled=$('worst').disabled=!!issues.length;
+  if(issues.length){
+    draw({...st,view:'whole'},{...T,length:12},g,[],[]);
+    $('verdict').className='verdict bad';$('verdict').textContent="Create won't assemble this train";
+    const ul=$('res');ul.textContent='';
+    for(const m of issues){const li=document.createElement('li');li.className='bad';const b=document.createElement('b');b.textContent=m;li.append(b);ul.append(li)}
+    limits();return;
+  }
   const key=JSON.stringify({...st,pose:0,view:0,lim:0});
   if(!cache||cache.key!==key){
     const sims=g.tracks.map(r=>simulate(T,g,r,0.25));
@@ -539,7 +601,7 @@ function limits(){
     const a=document.createElement('span');a.className='t';a.textContent=t;
     const b=document.createElement('b');b.textContent='radius '+(typeof v==='number'?fmt(v):v);
     const s2=document.createElement('span');s2.textContent=sub;c.append(a,b,s2);
-    if(apply){const bt=document.createElement('button');bt.type='button';bt.className='btn';bt.textContent='Use this curve';bt.addEventListener('click',()=>{st.R=apply;st.ang=90;if(st.mode==='double'&&apply===NORMAL90)st.outer='same';st.pose=-1;render();$('pic').scrollIntoView({behavior:'smooth',block:'start'})});c.append(bt)}
+    if(apply){const bt=document.createElement('button');bt.type='button';bt.className='btn';bt.textContent='Use this curve';bt.addEventListener('click',()=>{st.ang=90;st.R=apply;if(st.mode==='double'&&apply===NORMAL90)st.outer='same';st.pose=-1;render();$('pic').scrollIntoView({behavior:'smooth',block:'start'})});c.append(bt)}
     box.append(c);
   }
 }
