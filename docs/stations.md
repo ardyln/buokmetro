@@ -31,6 +31,8 @@ Two platforms on parallel tracks, each set up like the west-facing station: 2 Tr
 
 An island platform between two tracks: `Sanayi Mahallesi [B]` on one side and `Sanayi Mahallesi [D]` on the other. The tracks split around the platform and join again at both ends, with signals at both ends. Each side is set up like the west-facing station: a Train Station, Display Links, platform doors, CC:Tweaked monitors, a computer and a speaker, a CCCBridge target and Immersive Engineering connectors. Stairs lead from the platform to an upper hall, and from there up to the exit.
 
+Door wiring: on each side, 16 Immersive Engineering redstone connectors (channels `0–15`, output) are wired to the bundled connector under that side's computer, which `startup.lua` drives through `bottom`. Channel `0` is at the west end on the `[B]` side and at the east end on the `[D]` side. The wires are not in the file, so string them again after placing (see [Placing a Schematic](building.md#placing-a-schematic)).
+
 The file holds only the station's own blocks. The rock around it, the farm above it and leftover sponges are left out, and so are the track pieces that lead away to the rest of the line: two curves at the east end and a straight rail with its signal at the west end. At both ends only the track, the signals and the floor are kept, without the tunnel walls and ceiling. The curves were laid on rock, so a deepslate brick bed has been added under them. The air inside the station is saved, so placing it clears the hall.
 
 ![Sanayi Mahallesi station](../renders/sanayi.png)

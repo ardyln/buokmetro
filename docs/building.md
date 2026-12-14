@@ -10,7 +10,7 @@
    - In Creative, the bogeys are placed with the rest.
    - In Survival with a Schematicannon, place the bogeys yourself first with Train Casings: bogeys aren't items the cannon can use.
 4. Assemble the train at the Train Station. If your stations run `startup.lua`, keep the number in brackets at the end of the train's name: it tells the station which doors to open.
-5. **Stations and other buildings:** CC:Tweaked computers keep only their `ComputerId`, so copy the right Lua script onto each one as `startup.lua`. Immersive Engineering redstone connectors keep their channel (`redstoneChannel`, `0–15`) and mode (`ioMode`, `2` = output), but you have to string the Redstone Wire Coils between them again.
+5. **Stations and other buildings:** CC:Tweaked computers keep only their `ComputerId`, so copy the right Lua script onto each one as `startup.lua`. Immersive Engineering redstone connectors keep their channel (`redstoneChannel`, `0–15`) and mode (`ioMode`, `2` = output), but you have to string the Redstone Wire Coils between them again. Train Stations come back named `Track Station`, because Create keeps station names in the world, not in the block: give them their names again (for example `Sanayi Mahallesi [B]`), so the train schedules and the station screens find them.
 
 ## Required Mods
 
