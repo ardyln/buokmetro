@@ -21,7 +21,7 @@ Everything needs Minecraft and Create. Some schematics use blocks from other mod
 | Sample track pieces (`track_straight`, `track_crossover`, `track_wye`, `track_4way`, `track_slope`) | none |
 | Trains | Chipped, Macaw's Trapdoors, Macaw's Roofs (`AGARAY` only). `bakim_araci.nbt` needs none. |
 | West-facing station (`west_facing_station`) | Chipped, CC:Tweaked, CCCBridge, Immersive Engineering, Macaw's Doors, Macaw's Trapdoors |
-| North–south station (`northsouth`) | The same as the west-facing station. The rock around it also has ores from AllTheOres, Mekanism and Mystical Agriculture, and two more that are swapped in 1.21.1 (see below). |
+| North–south station (`northsouth`) | The same as the west-facing station. |
 | Sanayi Mahallesi station (`sanayi`) | The same as the west-facing station. |
 | Sanayi ferry pier (`vapur`) | Biomes O' Plenty\*, CC:Tweaked, Little Logistics, Macaw's Furniture, Quark\* |
 | Spawn – Belediye elevator (`asansor`) | Chipped, CC:Tweaked, Biomes O' Plenty\*, Forbidden & Arcanus\* |
@@ -53,8 +53,6 @@ The files in [`schematics/1.21.1/`](../schematics/1.21.1) differ from the 1.18.2
 - `biomesoplenty:stripped_redwood_wood` → `minecraft:stripped_mangrove_wood`
 - `forbidden_arcanus:cherrywood_fence` → `minecraft:cherry_fence`
 - `quark:oak_chest` → `minecraft:chest` (`quark:variant_chest` → `minecraft:chest`)
-- `thermal:nickel_ore` → `alltheores:nickel_ore` (`northsouth.nbt` underground filler)
-- `elementalcraft:inert_crystal_ore` → `minecraft:stone` (`northsouth.nbt` underground filler)
 
 `computercraft:*`, `cccbridge:target_block` and `littlelogistics:*` blocks are kept as they are, for packs that have those mods. Packs without them, such as `ATM10AERO`, skip those blocks when placing.
 
