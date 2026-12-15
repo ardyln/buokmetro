@@ -15,7 +15,7 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 | [Placing, Mods & Versions](docs/building.md) | How to place the schematics, which mods they need, 1.21.1 notes |
 | [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts |
 | [Wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/) | Interactive: does a train fit a curved tunnel without pushing passengers out? Source: [`calculator/`](calculator) |
-| [Metro dependency tree](https://ardyln.github.io/buokmetro/tree/) | Interactive: everything a metro needs, from farms to trains, with recipes. Tick off what's finished, see what to do next, and calculate how much you need for a set rate. Source: [`tree/`](tree) |
+| [Metro dependency tree](https://ardyln.github.io/buokmetro/tree/) | Interactive: everything a metro needs, from farms to trains, with recipes. Tick off what's finished, see what to do next, which of the five farm templates to print, and calculate how much you need for a set rate. Source: [`tree/`](tree) |
 
 ## Downloads
 

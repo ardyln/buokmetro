@@ -50,6 +50,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:flex;fle
 .go .rate{white-space:nowrap}.go .rate small{display:inline;font-weight:400}
 details{margin-top:18px}summary{font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;cursor:pointer}summary::before{content:"+";width:18px}details[open] summary::before{content:"−"}
 ul{list-style:none;margin:0;padding:0}
+.how li{display:list-item;margin:0 0 5px 18px;list-style:disc;font-size:15px}.how.in{margin-left:18px}
 li{display:flex;align-items:center}
 .go{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 6px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
 .go:hover{background:var(--bg)}
@@ -122,7 +123,16 @@ footer{display:none}}
 <script>
 (async()=>{
 const $=i=>document.getElementById(i),LS='buokmetro-tree';
-const KIND={farm:['Farm','#4b8b3b'],crop:['Crop','#b08a12'],create:['Machine','#4a6fa5'],craft:['Crafting','#7d5ba6'],hand:['By hand','#c0432b'],goal:['Goal','#2b3036']};
+const KIND={farm:['Farm','#4b8b3b'],crop:['Crop','#b08a12'],create:['Machine','#4a6fa5'],craft:['Crafting','#7d5ba6'],hand:['By hand','#c0432b'],tpl:['Template','#0f7f86'],goal:['Goal','#2b3036']};
+// templates (n.p): built once, saved as a schematic, then printed again and again
+const TPL={io:['A','One in, one out'],gen:['B','Block Generator'],asm:['C','Assembly belt'],crop:['D','Crop plot'],mix:['E','Mixer']};
+const HOW={ // what the panel says about each template
+ io:['The exporter fills the first chest. A belt carries the items through the machine into the second chest. The importer empties that one.','Furnace: no belt, put the exporter and importer right on it.','Crushing wheels are bigger. Save that copy as a second schematic.'],
+ gen:['Water and lava on opposite sides, the sample block below, the chest on top. The importer empties the chest.'],
+ asm:['The exporter fills the first chest. The items go round the belt until they are finished, then into the second chest. The importer empties that one.','Deployers that use up items need their own exporter.'],
+ crop:['Harvesters and a chest spin on the bearing. One Portable Storage Interface spins with them and hands the crops to the other one. The importer empties that one.'],
+ mix:['The exporter fills the basin. The result goes into a chest and the importer empties it.','Brass needs the blaze burner, so leave it in.']};
+const JOIN=['The cable runs straight through, from edge to edge. A copy next to it joins the storage by itself.','The detector turns the copy off when the storage has enough.','Build it once, test it, then save it as a schematic.','Printed storage blocks come out without their settings. Set one copy, then copy its settings to the others with a Configuration Card.'];
 const NEXT='#ffa51f',DONE='#b5dfa6';
 const el=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.filter(x=>x!=null));return e};
 let D;const img=new Image();
@@ -161,6 +171,7 @@ function slot(x,y,c,s){
 }
 function check(x,y,z,on){box(x,y,z,z,z*.18);g.fillStyle=on?'#1f7a3a':'#fff';g.fill();g.lineWidth=z*.08;g.strokeStyle=on?'#1f7a3a':'#555';g.stroke();
   if(on){g.beginPath();g.moveTo(x+z*.22,y+z*.52);g.lineTo(x+z*.43,y+z*.73);g.lineTo(x+z*.8,y+z*.27);g.lineWidth=z*.14;g.strokeStyle='#fff';g.lineCap='round';g.lineJoin='round';g.stroke();g.lineCap='butt'}}
+const badge=(n,x,y,h)=>{const t=TPL[n.p];if(!t||n.k==='tpl')return;box(x,y,h,h,h*.2);g.fillStyle=KIND.tpl[1];g.fill();txt(t[0],x+h/2,y+h*.77,h*.76,800,'#fff','center')};
 const TICK=n=>n.k==='goal'?[n.x+n.w-38,n.y+12,26]:[n.x+n.w-34,n.y+61,25];
 function wrap(s){const w=s.split(' ');let a='';while(w.length&&(a+' '+w[0]).length<=21)a=(a+' '+w.shift()).trim();return w.length?[a,w.join(' ')]:[a]}
 function node(i){
@@ -171,7 +182,7 @@ function node(i){
     box(x,y,w,h,8);g.fillStyle=d?DONE:kc;g.fill();if(goal){g.lineWidth=Math.max(3,1/V.s);g.strokeStyle='#8b9199';g.stroke()}
     if(goal){const ws=n.t.split(' '),L=n.t.length>12&&ws.length>1?[ws.slice(0,Math.ceil(ws.length/2)).join(' '),ws.slice(Math.ceil(ws.length/2)).join(' ')]:[n.t];
       const z=Math.min(L.length>1?h*.42:h*.6,(w-20)/Math.max(...L.map(s=>s.length))*1.45);L.forEach((s,j)=>txt(s,x+w/2,y+h/2+z*.36+(j-(L.length-1)/2)*z*1.05,z,800,d?'#12351c':'#fff','center'))}
-    else spr(n.i,x+(w-150)/2,y+11,150);
+    else{spr(n.i,x+(w-150)/2,y+11,150);if(n.k==='tpl'&&TPL[n.p]){box(x+w-86,y+8,78,78,14);g.fillStyle='#fff';g.fill();txt(TPL[n.p][0],x+w-47,y+70,62,800,KIND.tpl[1],'center')}else badge(n,x+w-54,y+10,44)}
     if(d)check(x+w-62,y+h-62,54,true);
     return}
   if(goal){
@@ -183,7 +194,7 @@ function node(i){
   g.beginPath();g.roundRect(x,y,w,42,[6,6,0,0]);g.fillStyle=kc;g.fill();
   spr(n.i,x+6,y+5,32);
   const L=wrap(n.t);L.forEach((s,j)=>txt(s,x+44,y+(L.length<2?26:18+j*16),14,700,'#fff'));
-  txt(n.m,x+8,y+56,11.5,600,'#33383d');
+  txt(n.m,x+8,y+56,11.5,600,'#33383d');badge(n,x+w-21,y+44.5,15);
   const gy=y+62,G=90;
   if(n.g){const c=G/n.n;for(let j=0;j<n.n*n.n;j++)slot(x+8+j%n.n*c,gy+(j/n.n|0)*c,c,n.s[j])}
   else{const q=n.s,c=q.length<=4?34:30,p=q.length<=4?2:3,r=Math.ceil(q.length/p);q.forEach((s,j)=>{const m=Math.min(p,q.length-(j/p|0)*p);slot(x+8+(G-m*c)/2+j%p*c,gy+(G-r*c)/2+(j/p|0)*c,c,s)})}
@@ -258,7 +269,7 @@ function list(){
   $('clear').hidden=!(tab==='done'&&!q&&a.length);
 }
 function detail(){
-  const n=N[sel],d=isD(sel),missing=[...below(sel)].filter(i=>!have(i)),byI=new Map(N.map((m,i)=>[m.i,i]));if(n.id.startsWith('start:'))for(const j of n.d)byI.set(N[j].i,j);
+  const n=N[sel],d=isD(sel),missing=[...below(sel)].filter(i=>!have(i)),byI=new Map(N.flatMap((m,i)=>m.id.includes(':TPL_')?[]:[[m.i,i]]));if(n.id.startsWith('start:'))for(const j of n.d)byI.set(N[j].i,j);
   const S=s=>{if(!s)return el('span',{className:'slot'});const j=byI.get(s[0]),nm=D.names[s[0]],go=j!==undefined&&j!==sel;
     const e=el(go?'button':'span',{className:'slot',title:nm+(s[1]?' × '+s[1]:'')},sp(s[0],n.n===5?28:36),s[1]?el('em',{textContent:s[1]}):null);if(go){e.type='button';e.setAttribute('aria-label',nm);e.onclick=()=>pick(j,true)}return e};
   const b=el('button',{type:'button',className:'btn '+(d?'':'main'),textContent:d?'Mark as not finished':'Mark as finished',id:'mk'});b.onclick=()=>toggle(sel);
@@ -270,10 +281,25 @@ function detail(){
     const gr=el('div',{className:'grid'+(n.n===5&&n.g?' five':'')},...sl.map(S));gr.style.gridTemplateColumns=`repeat(${c},max-content)`;
     rec=n.k==='goal'?gr:el('div',{className:'rec'},gr,el('span',{className:'arrow'},n.q.length?el('span',{},...n.q.map(m=>Object.assign(sp(m,26),{title:D.names[m]}))):null,'→'),S([n.i,n.c>1?''+n.c:'']))}
   const sec=(t,a)=>a.length?[el('h3',{textContent:t}),el('ul',{},...a.map(row))]:[];
+  const isT=i=>N[i].k==='tpl';
   $('is').replaceChildren(el('div',{className:'head'},n.i>=0?sp(n.i,56):null,el('div',{},el('h2',{textContent:nice(n)}),el('p',{textContent:n.k==='goal'?n.m||'':KIND[n.k][0]+(n.m!=='Crafting'?': '+n.m:'')}))),...[rec].filter(Boolean),
     ...(n.o?[Object.assign(el('p',{className:'note',textContent:n.o}),{style:'margin-top:8px'})]:[]),
-    el('div',{className:'act'},b,all,ask),...sec('Needs machine',n.r.filter(i=>N[i].k!=='goal')),...sec('Needs',[...n.r.filter(i=>N[i].k==='goal'),...n.d]),...sec('Used for',up[sel]));
+    ...how(n),
+    el('div',{className:'act'},b,all,ask),...sec('Print this template',n.r.filter(i=>isT(i)&&n.k!=='goal')),...sec('Needs machine',n.r.filter(i=>n.k!=='goal'&&N[i].k!=='goal'&&!isT(i))),...sec('Needs',[...n.r.filter(i=>n.k==='goal'||N[i].k==='goal'),...n.d]),...sec('Used for',up[sel]));
 }
+function how(n){ // how to build it and plug it into the storage
+  const P=(h,a)=>[el('h3',{textContent:h}),el('ul',{className:'how'},...a.map(t=>el('li',{textContent:t})))],nm=n.t,late=n.z===2;
+  if(n.k==='tpl')return[...P('How it works',HOW[n.p]),...P('How it joins the storage',JOIN)];
+  if(n.p==='plug')return P('How to do it',['Go back to every farm and machine from parts 2 and 3.','Run the storage cable to each one and add the exporter, importer and detector.','From here on every copy comes with them.']);
+  const t=TPL[n.p];
+  if(t){const ins=[...new Set(n.s.filter(s=>s&&s[0]!==D.ids.indexOf('minecraft:water_bucket')).map(s=>D.names[s[0]]))],grow=n.p==='crop'&&!!n.e,farm=n.p==='gen'||n.p==='crop',
+    set=[...(farm?[]:['Exporter: '+(n.p==='asm'?ins[0]:ins.join(', '))+'. Redstone mode: High.',...(n.p==='asm'?[`${n.m.startsWith('Spout')?'The spout gets':'The deployers get'}: ${ins.slice(1).join(', ')}.`]:[])]),'Importer: '+(farm?'redstone mode High.':'no setting needed, it takes everything.'),'Detector: '+(grow?ins[0]:nm)+', signal when under the amount you want to keep.',...(grow?[`Autocrafter: 1 pattern, ${ins[0]} into ${nm}.`]:[]),...(nm==='Obsidian'?['Obsidian uses up lava, so pipe lava to this one.']:[])],
+    ch={io:'Machine: '+n.m+'.',gen:'Sample block: '+nm+'.',asm:'Steps: '+n.m+'.',crop:'Crop: '+nm+'.',mix:'Machine: '+n.m+'.'}[n.p];
+    if(nm==='Cobblestone'&&n.p==='gen')set.unshift('No sample block.');else set.unshift(ch);
+    return late?P(`Template ${t[0]}: what to change`,set):[...P('Template '+t[0]+': '+t[1],['Build it in the same shape as template '+t[0]+', with room for the storage blocks.','Plug it in once the storage runs. Then set:']),el('ul',{className:'how in'},...set.map(x=>el('li',{textContent:x})))]}
+  if(n.p==='auto')return P('Storage',[(late?'':'By hand at first. Once the storage runs: ')+'1 pattern in an autocrafter. The storage crafts it when something needs it.']);
+  if(n.p==='own')return P('Storage',[(late?'':'Once the storage runs: ')+(n.id==='minecraft:lava_bucket'?'pump the lava into a tank and put an importer on the tank.':'importer on its output chest, and a detector to stop it when there is enough.')]);
+  return[]}
 function pick(i,move){sel=i;chain=i<0?null:{dn:below(i),up:above(i)};$('item').hidden=i<0;$('list').hidden=i>=0||calcOn;$('calc').hidden=i>=0||!calcOn;$('back').textContent=calcOn?'Back to calculator':'Back to list';
   if(i>=0){if(document.body.classList.contains('folded'))$('fold').click();detail();$('is').scrollTop=0;if(move){focusN(i);$('back').focus({preventScroll:true})}}else list();draw()}
 function toggle(i){const id=N[i].id;done.has(id)?done.delete(id):done.add(id);changed()}
