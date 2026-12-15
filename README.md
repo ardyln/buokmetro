@@ -15,6 +15,7 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 | [Placing, Mods & Versions](docs/building.md) | How to place the schematics, which mods they need, 1.21.1 notes |
 | [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts |
 | [Wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/) | Interactive: does a train fit a curved tunnel without pushing passengers out? Source: [`calculator/`](calculator) |
+| [Metro dependency tree](https://ardyln.github.io/buokmetro/tree/) | Interactive: everything a metro needs, from farms to trains, with recipes. Tick off what's finished and see what to do next. Source: [`tree/`](tree) |
 
 ## Downloads
 
@@ -24,4 +25,4 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 
 ## License
 
-GNU General Public License v3.0, see [`LICENSE`](LICENSE).
+GNU General Public License v3.0, see [`LICENSE`](LICENSE). The item pictures in [`tree/items.png`](tree/items.png) come from Minecraft and the mods, and belong to Mojang and the mod authors.
