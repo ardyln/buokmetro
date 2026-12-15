@@ -127,13 +127,13 @@ const KIND={farm:['Farm','#4b8b3b'],crop:['Crop','#b08a12'],create:['Machine','#
 // templates (n.p): built once, saved as a schematic, then printed again and again
 const TPL={io:['A','One in, one out'],gen:['B','Block Generator'],asm:['C','Assembly belt'],crop:['D','Crop plot'],mix:['E','Mixer']};
 const HOW={ // what the panel says about each template
- io:['The exporter fills the first chest. A belt carries the items through the machine into the second chest. The importer empties that one.','Furnace: no belt, put the exporter and importer right on it.','Crushing wheels are bigger. Save that copy as a second schematic.'],
+ io:['The exporter fills the first chest. A belt carries the items through the machine into the second chest. The importer empties that one.','Fan: the belt runs past it. Water in front washes, lava smelts and a campfire dries kelp. None of them need fuel.','Crushing wheels are bigger. Save that copy as a second schematic.'],
  gen:['Water and lava on opposite sides, the sample block below, the chest on top. The importer empties the chest.'],
  asm:['The exporter fills the first chest. The items go round the belt until they are finished, then into the second chest. The importer empties that one.','Deployers that use up items need their own exporter.'],
  crop:['Harvesters and a chest spin on the bearing. One Portable Storage Interface spins with them and hands the crops to the other one. The importer empties that one.'],
- mix:['The exporter fills the basin. The result goes into a chest and the importer empties it.','Brass needs the blaze burner, so leave it in.']};
+ mix:['The exporter fills the basin. The result goes into a chest and the importer empties it.','The mixer needs 30 rpm. A water wheel gives 8, so gear it up twice with a large and a small cogwheel.','Only brass needs heat: a deployer feeds logs to the blaze burner, with its own exporter.']};
 const JOIN=['The cable runs straight through, from edge to edge. A copy next to it joins the storage by itself.','The detector turns the copy off when the storage has enough.','Printed storage blocks come out without their settings. Set one copy, then copy its settings to the others with a Configuration Card.'];
-const MAKE=['Build it complete, storage blocks included, in a creative test world with the same mods. Save it there as a schematic.','Print it on the server with the cannon set to "Skip missing Blocks". It leaves out what you don\'t have yet.','When you have the missing parts, print it again in the same spot. Use "Don\'t Replace Solid Blocks" and "Protect Block Entities", so it only fills the gaps.'];
+const MAKE=['Build it complete, storage blocks included, in a creative test world with the same mods. Save it there as a schematic.','Print it on the server with the cannon set to "Skip missing Blocks". It leaves out what you don\'t have yet.','Before you press: the last module works, the blueprint sits on its plot, and the chest holds everything except the storage blocks. The turtle can check the chest.','After it prints: set the few things the box names, then watch it make its first items.','When you have the missing parts, print it again in the same spot. Use "Don\'t Replace Solid Blocks" and "Protect Block Entities", so it only fills the gaps.'];
 const NEXT='#ffa51f',DONE='#b5dfa6';
 const el=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.filter(x=>x!=null));return e};
 let D;const img=new Image();
@@ -198,7 +198,7 @@ function node(i){
   txt(n.m,x+8,y+56,11.5,600,'#33383d');badge(n,x+w-21,y+44.5,15);
   const gy=y+62,G=90;
   if(n.g){const c=G/n.n;for(let j=0;j<n.n*n.n;j++)slot(x+8+j%n.n*c,gy+(j/n.n|0)*c,c,n.s[j])}
-  else{const q=n.s,c=q.length<=4?34:30,p=q.length<=4?2:3,r=Math.ceil(q.length/p);q.forEach((s,j)=>{const m=Math.min(p,q.length-(j/p|0)*p);slot(x+8+(G-m*c)/2+j%p*c,gy+(G-r*c)/2+(j/p|0)*c,c,s)})}
+  else{const q=n.s,c=q.length<=4?34:q.length<=9?30:22,p=q.length<=4?2:q.length<=9?3:4,r=Math.ceil(q.length/p);q.forEach((s,j)=>{const m=Math.min(p,q.length-(j/p|0)*p);slot(x+8+(G-m*c)/2+j%p*c,gy+(G-r*c)/2+(j/p|0)*c,c,s)})}
   const ax=x+104,ay=gy+G/2+10;
   if(n.s.length||n.q.length){g.fillStyle='#4a4a4a';g.fillRect(ax,ay-2,26,4);g.beginPath();g.moveTo(ax+25,ay-7);g.lineTo(ax+35,ay);g.lineTo(ax+25,ay+7);g.fill();
     const b=n.q.length<3,z=b?24:17,st=b?23:16;n.q.forEach((m,j)=>spr(m,ax+(b?17:14)-z/2+(j-(n.q.length-1)/2)*st,ay-11-z,z))}
@@ -289,12 +289,12 @@ function detail(){
     el('div',{className:'act'},b,all,ask),...sec('Print this template',n.r.filter(i=>isT(i)&&n.k!=='goal')),...sec('Needs machine',n.r.filter(i=>n.k!=='goal'&&N[i].k!=='goal'&&!isT(i))),...sec('Needs',[...n.r.filter(i=>n.k==='goal'||N[i].k==='goal'),...n.d]),...sec('Used for',up[sel]));
 }
 function how(n){ // how to build it and plug it into the storage
-  const P=(h,a)=>[el('h3',{textContent:h}),el('ul',{className:'how'},...a.map(t=>el('li',{textContent:t})))],nm=n.t,late=n.z===3;
+  const P=(h,a)=>[el('h3',{textContent:h}),el('ul',{className:'how'},...a.map(t=>el('li',{textContent:t})))],nm=n.t,late=n.z>=4;
   if(n.p==='plug')return P('How to do it',['Print every template again in the same spot. The cannon adds the storage cable, exporter, importer and detector that were missing.','Use "Don\'t Replace Solid Blocks" and "Protect Block Entities", so it only fills the gaps.','Add them by hand to what you built before the cannon.','Then set the exporters and detectors.']);
   if(n.k==='tpl')return[...P('How it works',HOW[n.p]),...P('How to make it',MAKE),...P('How it joins the storage',JOIN)];
   const t=TPL[n.p];
-  if(t){const ins=[...new Set(n.s.filter(s=>s&&s[0]!==D.ids.indexOf('minecraft:water_bucket')).map(s=>D.names[s[0]]))],grow=n.p==='crop'&&!!n.e,farm=n.p==='gen'||n.p==='crop',
-    set=[...(farm?[]:['Exporter: '+(n.p==='asm'?ins[0]:ins.join(', '))+'. Redstone mode: High.',...(n.p==='asm'?[`${n.m.startsWith('Spout')?'The spout gets':'The deployers get'}: ${ins.slice(1).join(', ')}.`]:[])]),'Importer: '+(farm?'redstone mode High.':'no setting needed, it takes everything.'),'Detector: '+(grow?ins[0]:nm)+', signal when under the amount you want to keep.',...(grow?[`Autocrafter: 1 pattern, ${ins[0]} into ${nm}.`]:[]),...(nm==='Obsidian'?['Obsidian uses up lava, so pipe lava to this one.']:[])],
+  if(t){const ins=[...new Set(n.s.filter(s=>s&&!['minecraft:water_bucket','minecraft:lava_bucket','minecraft:campfire'].includes(D.ids[s[0]])||s&&n.p==='asm').map(s=>D.names[s[0]]))],grow=n.p==='crop'&&!!n.e,made=ins.filter(x=>N.some(m=>m.t===x&&m.p==='auto')),farm=n.p==='gen'||n.p==='crop',
+    set=[...(farm?[]:['Exporter: '+(n.p==='asm'?ins[0]:n.m.includes('heated')?ins.slice(0,-1).join(', '):ins.join(', '))+'. Redstone mode: High.',...(n.m.includes('heated')?[`A second exporter gives ${ins.at(-1)} to the deployer at the burner.`]:[]),...(made.length?[`Put an Autocrafting Upgrade in the exporter. The storage has to craft the ${made.join(' and ')} first.`]:[]),...(n.p==='asm'?[`${n.m.startsWith('Spout')?'The spout gets':'The deployers get'}: ${ins.slice(1).join(', ')}.`]:[])]),'Importer: '+(farm?'redstone mode High.':'no setting needed, it takes everything.'),'Detector: '+(grow?ins[0]:nm)+', signal when under the amount you want to keep.',...(grow?[`Autocrafter: 1 pattern, ${ins[0]} into ${nm}.`]:[]),...(nm==='Obsidian'?['Obsidian uses up lava, so pipe lava to this one.']:[])],
     ch={io:'Machine: '+n.m+'.',gen:'Sample block: '+nm+'.',asm:'Steps: '+n.m+'.',crop:'Crop: '+nm+'.',mix:'Machine: '+n.m+'.'}[n.p];
     if(nm==='Cobblestone'&&n.p==='gen')set.unshift('No sample block.');else set.unshift(ch);
     return late?P(`Template ${t[0]}: what to change`,set):[...P('Template '+t[0]+': '+t[1],[n.z?'Print template '+t[0]+'. The cannon skips the storage blocks you don\'t have yet.':'Build it by hand in the same shape as template '+t[0]+', with room for the storage blocks.','Until the storage runs, carry the items between chests yourself.','Plug it in once the storage runs. Then set:']),el('ul',{className:'how in'},...set.map(x=>el('li',{textContent:x})))]}
