@@ -116,13 +116,13 @@ footer{display:none}}
 <div class="ask"><label>Make<input type="number" id="cn" min="0" step="any" inputmode="decimal"></label><label>Every<select id="cu"><option value="1">second</option><option value="60">minute</option><option value="3600">hour</option></select></label><label class="full">Item<select id="ci"></select></label></div>
 <div id="cr" aria-live="polite"></div></div>
 </section>
-<footer>Recipes: ATM10 (Create 6.0.10, CobbleGen Galore 0.2.9), CC:Tweaked 1.122.0, CCCBridge 1.7.3. Item pictures belong to Mojang and the mod authors. <a href="https://github.com/ardyln/buokmetro/tree/main/tree">Source</a></footer>
+<footer>Recipes: ATM10 (Create 6.0.10, CobbleGen Galore 0.2.9, Mystical Agriculture 8.0.29), CC:Tweaked 1.122.0, CCCBridge 1.7.3. Item pictures belong to Mojang and the mod authors. <a href="https://github.com/ardyln/buokmetro/tree/main/tree">Source</a></footer>
 </aside>
 <div id="bar" role="status" hidden></div>
 <script>
 (async()=>{
 const $=i=>document.getElementById(i),LS='buokmetro-tree';
-const KIND={farm:['Farm','#4b8b3b'],create:['Machine','#4a6fa5'],craft:['Crafting','#7d5ba6'],hand:['By hand','#c0432b'],goal:['Goal','#2b3036']};
+const KIND={farm:['Farm','#4b8b3b'],crop:['Crop','#b08a12'],create:['Machine','#4a6fa5'],craft:['Crafting','#7d5ba6'],hand:['By hand','#c0432b'],goal:['Goal','#2b3036']};
 const NEXT='#ffa51f',DONE='#b5dfa6';
 const el=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.filter(x=>x!=null));return e};
 let D;const img=new Image();
@@ -322,14 +322,14 @@ function calcShow(){
   const A=amounts(want),per={1:' /s',60:' /min',3600:' /h'}[C.u],ids=[...N.keys()].filter(i=>A[i]>0&&N[i].u);
   const line=(i,sub)=>{const n=N[i],b=el('button',{type:'button',className:'go'},icon(n),el('span',{style:'flex:1'},el('b',{textContent:n.t}),sub?el('small',{textContent:sub}):null),el('span',{className:'rate'},num(A[i]),el('small',{textContent:per})));b.onclick=()=>pick(i,true);return el('li',{},b)};
   const sec=(t,a,f=()=>'' )=>a.length?[el('h3',{textContent:t}),el('ul',{},...a.map(i=>line(i,f(i))))]:[];
-  const desc=(a,b)=>A[b]-A[a],gen=ids.filter(i=>N[i].v).sort(desc),farm=ids.filter(i=>N[i].k==='farm'&&!N[i].v).sort(desc),hand=ids.filter(i=>N[i].k==='hand'&&!N[i].d.length).sort(desc),base=new Set([...gen,...farm,...hand]);
+  const desc=(a,b)=>A[b]-A[a],gen=ids.filter(i=>N[i].v).sort(desc),farm=ids.filter(i=>(N[i].k==='farm'||N[i].e)&&!N[i].v).sort(desc),hand=ids.filter(i=>N[i].k==='hand'&&!N[i].d.length).sort(desc),base=new Set([...gen,...farm,...hand]);
   const gens=i=>Math.ceil(A[i]/C.u/Math.min(64,N[i].v*C.t)-1e-9),total=gen.reduce((s,i)=>s+gens(i),0);
   const tier=el('select',{},...TIER.map(([t,v])=>el('option',{value:v,textContent:`${t}: ${Math.min(64,2*v)} blocks a second`})));tier.value=C.t;tier.onchange=()=>{C.t=+tier.value;calcShow();$('cr').querySelector('select').focus()};
   const rest=ids.filter(i=>!base.has(i)&&!want.has(i)).sort((a,b)=>N[a].t.localeCompare(N[b].t)),open=R.querySelector('details')?.open;
   const more=rest.length?el('details',{open:!!open},el('summary',{textContent:`Made on the way (${rest.length})`}),el('ul',{},...rest.map(i=>line(i,N[i].m==='Crafting'?'':N[i].m)))):null;
   R.replaceChildren(...sec('Block Generators',gen,i=>`${gens(i)} generator${gens(i)>1?'s':''}`),
     ...(gen.length?[el('label',{className:'tier'},'Generator type',tier),el('p',{className:'note',textContent:`${total} generator${total>1?'s':''} in total. Stone, obsidian and deepslate come out at half speed.`})]:[]),
-    ...sec('Farms',farm,i=>N[i].id==='minecraft:lava_bucket'?`Buckets. About ${num(Math.ceil(A[i]/C.u*CAULDRON))} cauldrons, or pump a Nether lava lake`:N[i].m),
+    ...sec('Farms and crops',farm,i=>N[i].id==='minecraft:lava_bucket'?`Buckets. About ${num(Math.ceil(A[i]/C.u*CAULDRON))} ${Math.ceil(A[i]/C.u*CAULDRON)>1?'cauldrons':'cauldron'}, or pump a Nether lava lake`:N[i].e?`Crop: ${num(A[i]*N[i].e)} essence${per}`:N[i].m),
     ...sec('By hand',hand,i=>N[i].m),...(blank?[el('p',{className:'note',style:'margin-top:12px',textContent:'Parts without a number in the tree count as 1.'})]:[]),...(more?[more]:[]))}
 function openCalc(id){if(id)C.i=id;calcOn=true;calcMenu();pick(-1);$('cs').scrollTop=0;$('cback').focus({preventScroll:true})}
 $('calcb').onclick=()=>openCalc();$('cback').onclick=()=>{calcOn=false;pick(-1);$('calcb').focus({preventScroll:true})};
