@@ -35,11 +35,20 @@ canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}canvas:focus-visible{outli
 .key{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 230px);font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
 .key i{outline:1px solid light-dark(transparent,#8b919966);display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
-#list,#item{display:flex;flex-direction:column;flex:1;overflow:hidden}
+#list,#item,#calc{display:flex;flex-direction:column;flex:1;overflow:hidden}
 .top{padding:12px 14px 10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
 #q{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
 .scroll{overflow:auto;flex:1;padding:6px 8px 16px;overscroll-behavior:contain}
-#item .scroll{padding:14px}
+#item .scroll,#calc .scroll{padding:14px}
+.find{display:flex;gap:8px}.find .btn{flex:none}
+.ask{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;margin:12px 0 4px}
+.ask label,.tier{display:grid;gap:3px;font-size:13px;color:var(--soft)}
+.ask .full{grid-column:1/-1}
+.ask input,.ask select,.tier select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.tier{margin:6px 0 2px}
+.rate{flex:none;text-align:right;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.go .rate{white-space:nowrap}.go .rate small{display:inline;font-weight:400}
+details{margin-top:18px}summary{font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center;cursor:pointer}summary::before{content:"+";width:18px}details[open] summary::before{content:"−"}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center}
 .go{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 6px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}
@@ -93,7 +102,7 @@ footer{display:none}}
 </div>
 <aside>
 <section id="list" aria-label="Items">
-<div class="top"><input type="search" id="q" placeholder="Search items" aria-label="Search items" autocomplete="off">
+<div class="top"><div class="find"><input type="search" id="q" placeholder="Search items" aria-label="Search items" autocomplete="off"><button type="button" class="btn" id="calcb">Calculator</button></div>
 <div class="seg" id="tab" role="group" aria-label="Show"><button type="button" data-v="next">Do next</button><button type="button" data-v="all">All</button><button type="button" data-v="done">Finished</button></div></div>
 <div class="scroll" id="ls"><ul id="ul"></ul><p class="empty" id="none" hidden></p><button type="button" class="btn" id="clear" hidden>Clear all ticks</button></div>
 </section>
@@ -101,13 +110,19 @@ footer{display:none}}
 <div class="top"><button type="button" class="btn" id="back" style="justify-self:start">Back to list</button></div>
 <div class="scroll" id="is"></div>
 </section>
-<footer>Recipes: ATM10 (Create 6.0.10), CC:Tweaked 1.122.0, CCCBridge 1.7.3. Item pictures belong to Mojang and the mod authors. <a href="https://github.com/ardyln/buokmetro/tree/main/tree">Source</a></footer>
+<section id="calc" aria-label="Calculator" hidden>
+<div class="top"><button type="button" class="btn" id="cback" style="justify-self:start">Back to list</button></div>
+<div class="scroll" id="cs"><h2>How much do I need?</h2>
+<div class="ask"><label>Make<input type="number" id="cn" min="0" step="any" inputmode="decimal"></label><label>Every<select id="cu"><option value="1">second</option><option value="60">minute</option><option value="3600">hour</option></select></label><label class="full">Item<select id="ci"></select></label></div>
+<div id="cr" aria-live="polite"></div></div>
+</section>
+<footer>Recipes: ATM10 (Create 6.0.10, CobbleGen Galore 0.2.9), CC:Tweaked 1.122.0, CCCBridge 1.7.3. Item pictures belong to Mojang and the mod authors. <a href="https://github.com/ardyln/buokmetro/tree/main/tree">Source</a></footer>
 </aside>
 <div id="bar" role="status" hidden></div>
 <script>
 (async()=>{
 const $=i=>document.getElementById(i),LS='buokmetro-tree';
-const KIND={farm:['Farm','#4b8b3b'],crop:['Crop','#b08a12'],create:['Machine','#4a6fa5'],craft:['Crafting','#7d5ba6'],hand:['By hand','#c0432b'],goal:['Goal','#2b3036']};
+const KIND={farm:['Farm','#4b8b3b'],create:['Machine','#4a6fa5'],craft:['Crafting','#7d5ba6'],hand:['By hand','#c0432b'],goal:['Goal','#2b3036']};
 const NEXT='#ffa51f',DONE='#b5dfa6';
 const el=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k in e&&k!=='list'?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.filter(x=>x!=null));return e};
 let D;const img=new Image();
@@ -118,6 +133,7 @@ try{
 // ---- saved state
 let done=new Set(),tree='any',tab='next',sel=-1,T,N,up,chain=null;
 try{const s=JSON.parse(localStorage.getItem(LS)||'{}');done=new Set((s.done||[]).filter(i=>D.order.includes(i)));if(D.trees[s.tree])tree=s.tree}catch(e){}
+const LIVE=new Set(Object.values(D.trees).flatMap(t=>t.nodes.map(n=>n.id)));done=new Set([...done].filter(i=>LIVE.has(i)));
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify({tree,done:[...done]}))}catch(e){}};
 addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{done=new Set(JSON.parse(e.newValue).done)}catch(x){}render()}});
 const isD=i=>done.has(N[i].id);
@@ -248,6 +264,7 @@ function detail(){
   const b=el('button',{type:'button',className:'btn '+(d?'':'main'),textContent:d?'Mark as not finished':'Mark as finished',id:'mk'});b.onclick=()=>toggle(sel);
   const all=missing.length?el('button',{type:'button',className:'btn',textContent:`Also finish the ${missing.length} item${missing.length>1?'s':''} it needs`}):null;
   if(all)all.onclick=()=>{const u=new Set(done);for(const i of[sel,...missing])done.add(N[i].id);changed();bar(`${done.size-u.size} items marked as finished.`,['Undo',()=>{done=u;changed()}])};
+  const ask=canCalc(n)?el('button',{type:'button',className:'btn',textContent:'How much do I need?'}):null;if(ask)ask.onclick=()=>openCalc(n.id);
   let rec=null;
   if(n.s&&n.s.length){const c=n.k==='goal'?6:n.g?n.n:Math.min(3,n.s.length),sl=n.g?Array.from({length:n.n*n.n},(_,j)=>n.s[j]||0):n.s;
     const gr=el('div',{className:'grid'+(n.n===5&&n.g?' five':'')},...sl.map(S));gr.style.gridTemplateColumns=`repeat(${c},max-content)`;
@@ -255,9 +272,9 @@ function detail(){
   const sec=(t,a)=>a.length?[el('h3',{textContent:t}),el('ul',{},...a.map(row))]:[];
   $('is').replaceChildren(el('div',{className:'head'},n.i>=0?sp(n.i,56):null,el('div',{},el('h2',{textContent:nice(n)}),el('p',{textContent:n.k==='goal'?n.m||'':KIND[n.k][0]+(n.m!=='Crafting'?': '+n.m:'')}))),...[rec].filter(Boolean),
     ...(n.o?[Object.assign(el('p',{className:'note',textContent:n.o}),{style:'margin-top:8px'})]:[]),
-    el('div',{className:'act'},b,all),...sec('Needs machine',n.r.filter(i=>N[i].k!=='goal')),...sec('Needs',[...n.r.filter(i=>N[i].k==='goal'),...n.d]),...sec('Used for',up[sel]));
+    el('div',{className:'act'},b,all,ask),...sec('Needs machine',n.r.filter(i=>N[i].k!=='goal')),...sec('Needs',[...n.r.filter(i=>N[i].k==='goal'),...n.d]),...sec('Used for',up[sel]));
 }
-function pick(i,move){sel=i;chain=i<0?null:{dn:below(i),up:above(i)};$('item').hidden=i<0;$('list').hidden=i>=0;
+function pick(i,move){sel=i;chain=i<0?null:{dn:below(i),up:above(i)};$('item').hidden=i<0;$('list').hidden=i>=0||calcOn;$('calc').hidden=i>=0||!calcOn;$('back').textContent=calcOn?'Back to calculator':'Back to list';
   if(i>=0){if(document.body.classList.contains('folded'))$('fold').click();detail();$('is').scrollTop=0;if(move){focusN(i);$('back').focus({preventScroll:true})}}else list();draw()}
 function toggle(i){const id=N[i].id;done.has(id)?done.delete(id):done.add(id);changed()}
 function changed(){save();render()}
@@ -268,25 +285,68 @@ function render(){
   if(inL&&$('ul').children.length)$('ul').children[Math.min(k,$('ul').children.length-1)].querySelector('input').focus({preventScroll:true});
   else if(sub>=0)$('is').querySelectorAll('li')[sub]?.querySelector('input').focus({preventScroll:true});else if(id==='mk')$('mk')?.focus({preventScroll:true});
   draw()}
-$('back').onclick=()=>{pick(-1);$('q').focus({preventScroll:true})};
+$('back').onclick=()=>{pick(-1);$(calcOn?'cback':'q').focus({preventScroll:true})};
 $('q').oninput=()=>{list();$('ls').scrollTop=0};
 $('tab').onclick=e=>{const v=e.target.dataset.v;if(v){tab=v;$('q').value='';list();$('ls').scrollTop=0}};
-$('which').onclick=e=>{const v=e.target.dataset.v;if(v&&v!==tree){load(v);save();$('q').value='';pick(-1);render();V=fitV();draw()}};
+$('which').onclick=e=>{const v=e.target.dataset.v;if(v&&v!==tree){load(v);save();$('q').value='';pick(-1);render();calcMenu();V=fitV();draw()}};
 $('clear').onclick=()=>{const u=new Set(done);for(const n of N)done.delete(n.id);changed();bar('All ticks cleared.',['Undo',()=>{done=u;changed()}])};
 $('key').append(...Object.values(KIND).map(([t,c])=>el('span',{},Object.assign(el('i'),{style:'background:'+c}),t)),el('span',{},Object.assign(el('i'),{style:'border:3px solid '+NEXT}),'Do next'),el('span',{},Object.assign(el('i'),{style:'background:'+DONE}),'Finished'));
+// ---- calculator
+// n.u = how much of each thing in n.d one item takes (chances and breakage included). n.j = shares one machine run with the others that use the same input, so only the largest counts.
+const CS='buokmetro-calc',PARTS=['railway_casing','controls','track','track_signal','track_station','schedule'].map(x=>'create:'+x);
+const TIER=[['Stone',1],['Copper',2],['Iron',4],['Gold',8],['Emerald',16],['Diamond',32],['Netherite',64]],CAULDRON=1165; // seconds dripstone takes to fill one cauldron with lava, on average
+let calcOn=false,C={n:1,u:1,i:PARTS[0],t:1};
+try{const s=JSON.parse(localStorage.getItem(CS)||'{}');if(s.n>0)C.n=s.n;if([1,60,3600].includes(s.u))C.u=s.u;if(typeof s.i==='string')C.i=s.i;if(TIER.some(t=>t[1]===s.t))C.t=s.t}catch(e){}
+const canCalc=n=>!!n.u||(n.k==='goal'&&!!n.s&&n.s.some(s=>s[1])&&!/FACTORY|STORAGE/.test(n.id));
+function calcMenu(){
+  const o=(v,t)=>el('option',{value:v,textContent:t}),at=id=>N.find(n=>n.id===id),G=(t,a)=>a.length?[el('optgroup',{label:t},...a)]:[];
+  const goals=N.filter(n=>n.k==='goal'&&canCalc(n)),parts=PARTS.filter(at);
+  $('ci').replaceChildren(...G('Train parts',[o('all',`All ${parts.length} train parts`),...parts.map(p=>o(p,at(p).t))]),...G('Whole builds',goals.map(n=>o(n.id,nice(n)))),
+    ...G('Everything else',N.filter(n=>n.u&&!PARTS.includes(n.id)).sort((a,b)=>a.t.localeCompare(b.t)).map(n=>o(n.id,n.t))));
+  if(C.i!=='all'&&!N.some(n=>n.id===C.i&&canCalc(n)))C.i=PARTS[0];
+  $('ci').value=C.i;$('cn').value=C.n;$('cu').value=C.u;calcShow()}
+function amounts(want){ // want: Map of box -> amount; returns the amount of every box
+  const sum=N.map(()=>0),big=N.map(()=>0),seen=new Set(),ord=[];
+  const go=i=>{if(seen.has(i))return;seen.add(i);N[i].d.forEach(go);ord.push(i)};
+  for(const[i,q]of want){sum[i]+=q;go(i)}
+  for(const i of ord.reverse()){const n=N[i],q=sum[i]+=big[i];n.d.forEach((j,k)=>{if(n.j)big[j]=Math.max(big[j],q*n.u[k]);else sum[j]+=q*n.u[k]})}
+  return sum}
+const num=x=>x>=1000?Math.round(x).toLocaleString('en'):x>=.001?String(+x.toPrecision(3)):x>0?'<0.001':'0';
+function calcShow(){
+  try{localStorage.setItem(CS,JSON.stringify(C))}catch(e){}
+  const R=$('cr');if(!(C.n>0)||!isFinite(C.n))return R.replaceChildren(el('p',{className:'empty',textContent:'Enter a number above 0.'}));
+  const byI=new Map();N.forEach((n,i)=>{if(n.u)byI.set(n.i,i)});const want=new Map(),goal=N.find(n=>n.id===C.i);let blank=false;
+  if(C.i==='all')N.forEach((n,i)=>{if(PARTS.includes(n.id))want.set(i,C.n)});
+  else if(goal.k==='goal')for(const[s,q]of goal.s){const i=byI.get(s);if(!q)blank=true;want.set(i,(want.get(i)||0)+C.n*(+q||1))}
+  else want.set(N.indexOf(goal),C.n);
+  const A=amounts(want),per={1:' /s',60:' /min',3600:' /h'}[C.u],ids=[...N.keys()].filter(i=>A[i]>0&&N[i].u);
+  const line=(i,sub)=>{const n=N[i],b=el('button',{type:'button',className:'go'},icon(n),el('span',{style:'flex:1'},el('b',{textContent:n.t}),sub?el('small',{textContent:sub}):null),el('span',{className:'rate'},num(A[i]),el('small',{textContent:per})));b.onclick=()=>pick(i,true);return el('li',{},b)};
+  const sec=(t,a,f=()=>'' )=>a.length?[el('h3',{textContent:t}),el('ul',{},...a.map(i=>line(i,f(i))))]:[];
+  const desc=(a,b)=>A[b]-A[a],gen=ids.filter(i=>N[i].v).sort(desc),farm=ids.filter(i=>N[i].k==='farm'&&!N[i].v).sort(desc),hand=ids.filter(i=>N[i].k==='hand'&&!N[i].d.length).sort(desc),base=new Set([...gen,...farm,...hand]);
+  const gens=i=>Math.ceil(A[i]/C.u/Math.min(64,N[i].v*C.t)-1e-9),total=gen.reduce((s,i)=>s+gens(i),0);
+  const tier=el('select',{},...TIER.map(([t,v])=>el('option',{value:v,textContent:`${t}: ${Math.min(64,2*v)} blocks a second`})));tier.value=C.t;tier.onchange=()=>{C.t=+tier.value;calcShow();$('cr').querySelector('select').focus()};
+  const rest=ids.filter(i=>!base.has(i)&&!want.has(i)).sort((a,b)=>N[a].t.localeCompare(N[b].t)),open=R.querySelector('details')?.open;
+  const more=rest.length?el('details',{open:!!open},el('summary',{textContent:`Made on the way (${rest.length})`}),el('ul',{},...rest.map(i=>line(i,N[i].m==='Crafting'?'':N[i].m)))):null;
+  R.replaceChildren(...sec('Block Generators',gen,i=>`${gens(i)} generator${gens(i)>1?'s':''}`),
+    ...(gen.length?[el('label',{className:'tier'},'Generator type',tier),el('p',{className:'note',textContent:`${total} generator${total>1?'s':''} in total. Stone, obsidian and deepslate come out at half speed.`})]:[]),
+    ...sec('Farms',farm,i=>N[i].id==='minecraft:lava_bucket'?`Buckets. About ${num(Math.ceil(A[i]/C.u*CAULDRON))} cauldrons, or pump a Nether lava lake`:N[i].m),
+    ...sec('By hand',hand,i=>N[i].m),...(blank?[el('p',{className:'note',style:'margin-top:12px',textContent:'Parts without a number in the tree count as 1.'})]:[]),...(more?[more]:[]))}
+function openCalc(id){if(id)C.i=id;calcOn=true;calcMenu();pick(-1);$('cs').scrollTop=0;$('cback').focus({preventScroll:true})}
+$('calcb').onclick=()=>openCalc();$('cback').onclick=()=>{calcOn=false;pick(-1);$('calcb').focus({preventScroll:true})};
+$('cn').oninput=()=>{C.n=+$('cn').value;calcShow()};$('cu').onchange=()=>{C.u=+$('cu').value;calcShow()};$('ci').onchange=()=>{C.i=$('ci').value;calcShow()};
 // ---- message bar and progress links
 let bt;function bar(m,...b){clearTimeout(bt);$('bar').replaceChildren(typeof m==='string'?el('span',{textContent:m}):m,...b.map(([t,f])=>{const x=el('button',{type:'button',className:'btn',textContent:t});x.onclick=()=>{$('bar').hidden=true;f()};return x}));$('bar').hidden=false;if(b.length<2)bt=setTimeout(()=>$('bar').hidden=true,8000)}
 const enc=()=>{const b=new Uint8Array(Math.ceil(D.order.length/8));D.order.forEach((id,i)=>{if(done.has(id))b[i>>3]|=1<<(i&7)});return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
-const dec=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return new Set(D.order.filter((_,i)=>b.charCodeAt(i>>3)>>(i&7)&1))};
+const dec=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return new Set(D.order.filter((id,i)=>LIVE.has(id)&&b.charCodeAt(i>>3)>>(i&7)&1))};
 $('share').onclick=async()=>{const u=location.href.split('#')[0]+'#'+tree+'.'+enc();
   try{await navigator.clipboard.writeText(u);bar('Link copied. Open it on your other device to bring your ticks over.')}catch(e){const i=el('input',{value:u,readOnly:true,ariaLabel:'Progress link'});bar(i,['Close',()=>{}]);clearTimeout(bt);i.focus();i.select()}};
 function fromLink(){
   const m=location.hash.match(/^#(any|buok)\.([\w-]+)$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
   let s;try{s=dec(m[2])}catch(e){return bar("That progress link is broken. Copy it again.")}
-  const go=x=>{done=x;if(m[1]!==tree){load(m[1]);V=fitV();pick(-1)}changed()};
+  const go=x=>{done=x;if(m[1]!==tree){load(m[1]);V=fitV();pick(-1);calcMenu()}changed()};
   const same=s.size===done.size&&[...s].every(i=>done.has(i));
   if(!done.size||same)go(s);else bar(`This link has ${s.size} finished items. You have ${done.size} here.`,['Combine them',()=>go(new Set([...done,...s]))],['Use the link',()=>go(s)],['Keep mine',()=>{}])}
-load(tree);render();fromLink();addEventListener('hashchange',fromLink);
+load(tree);render();calcMenu();fromLink();addEventListener('hashchange',fromLink);
 })();
 </script>
 </body>
