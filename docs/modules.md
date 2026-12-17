@@ -209,6 +209,32 @@ The order in the floor plan was printed part by part in the game. Power used and
 
 To check a new order, go through it brick by brick with four questions: can every block in it be made by now, is it connected, is there enough power, and does its ingredient already exist?
 
+### Upgrades, measured
+
+Measured on the test server (CobbleGen Galore 0.2.9, Mystical Agriculture 8.0.29), one block at a time.
+
+| Block Generator | Made of (6 of it, 2 glass) | Blocks a second | A minute |
+|---|---|---|---|
+| Stone | Smooth stone | 2 | 120 |
+| Copper | Copper ingots | 4 | 240 |
+| Iron | Iron ingots | 8 | 480 |
+| Gold | Gold ingots | 16 | 960 |
+| Emerald | Emeralds | 32 | 1,920 |
+| Diamond | Diamonds | 64 | 3,840 |
+| Netherite | Netherite ingots | 64 | 3,840 |
+
+Each tier doubles the speed, except that emerald is slower than diamond and netherite is no faster than diamond. A plot with four stone generators makes about 480 a minute. Most plots stop at 4096 anyway, so a faster generator only helps where its blocks run out. In the test none did: the Crimsite plot was full while the iron waited for the crusher, so a faster crusher helps the iron more than a faster generator.
+
+| Farmland under an Inferium crop | Inferium Essence a harvest |
+|---|---|
+| Farmland or Inferium Farmland | 1 |
+| Prudentium Farmland | about 1.5 |
+| Tertium Farmland | 2 |
+| Imperium Farmland | about 2.5 |
+| Supremium Farmland | 3 |
+
+Farmland and an essence make that essence's farmland, so the plot can be upgraded tile by tile. 4 essence and an Infusion Crystal make 1 of the next tier. The crystal needs prosperity shards, which only come from mining, and a diamond.
+
 ## 4. Still open
 
 - Red wool, and so string, is slow too, with three sheep.
