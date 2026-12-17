@@ -1,6 +1,6 @@
 # Signalling & Junctions
 
-[Home](../README.md) · [Transit Map](map.md) · **Signalling & Junctions** · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md)
+[Home](../README.md) · [Transit Map](map.md) · **Signalling & Junctions** · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md)
 
 This page explains how BUOK Metro keeps its trains apart. It starts with a bare track and adds one idea per step, ending with the junctions. After the steps come the real numbers from the world and the sample track pieces you can paste into your own world.
 

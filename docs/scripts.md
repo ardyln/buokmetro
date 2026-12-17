@@ -1,6 +1,6 @@
 # CC:Tweaked Scripts
 
-[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · **CC:Tweaked Scripts**
+[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · **CC:Tweaked Scripts** · [Building a Factory Module](modules.md)
 
 ## Station Controller ([`startup.lua`](../startup.lua), `v0.0.9`)
 

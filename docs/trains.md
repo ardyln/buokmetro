@@ -1,6 +1,6 @@
 # Trains
 
-[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · **Trains** · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md)
+[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · **Trains** · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md)
 
 ![BUOK Metro trains](../renders/fleet_lineup.png)
 

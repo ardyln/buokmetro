@@ -1,6 +1,6 @@
 # Stations & Infrastructure
 
-[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · **Stations & Infrastructure** · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md)
+[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · **Stations & Infrastructure** · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md)
 
 | Structure | Size (W×H×L) | Blocks | 1.18.2 | 1.21.1 |
 |---|---|---:|---|---|

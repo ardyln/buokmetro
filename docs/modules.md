@@ -1,0 +1,207 @@
+# Building a Factory Module
+
+[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md) · **Building a Factory Module**
+
+How to add a machine to the [factory floor plan](https://ardyln.github.io/buokmetro/floors/), and every problem that came up while the factory was cut into modules, with its cause and the fix. All of it was found by printing the modules with a real Schematicannon on a test server (Create 6.0.10, Refined Storage 2.0.9, CC:Tweaked 1.120.2, CobbleGen Galore).
+
+1. [What a module is](#1-what-a-module-is)
+2. [A new module, step by step](#2-a-new-module-step-by-step)
+3. [Problems and fixes](#3-problems-and-fixes): [bricks and lines](#bricks-and-lines) · [power](#power) · [belts and machines](#belts-and-machines) · [printing](#printing) · [storage](#storage) · [autocrafting](#autocrafting) · [farms](#farms) · [the computer](#the-computer) · [supply](#supply) · [growth order](#growth-order)
+4. [Still open](#4-still-open)
+
+## 1. What a module is
+
+One machine with everything around it, saved as one schematic and printed as one brick. It clicks onto the brick beside it, and it can be printed again later to add what was missing.
+
+| | |
+|---|---|
+| **Size** | 8 blocks wide and 14 deep inside, or 17 wide for farms and rooms. With its right wall, back wall and piece of the street the brick is 9 (or 18) × 16, and 10 high |
+| **Level 0** | The floor. The **power shaft** lies in it, in the second row from the street, as an Andesite Encased Shaft |
+| **Level −1** | The **storage cable**, in the fourth row |
+| **Level −2** | The **computer cable**, in the third row |
+| **Levels 1 to 7** | The machine. Level 7 is the highest you may use: the floor of the brick above is the ceiling |
+| **Every brick has** | Its own floor, walls, windows and lamps, and all three lines from its left edge to its right edge |
+| **Most modules have** | Input chest, machine, output chest, an Exporter that brings the ingredients, an Importer that takes the result, a Detector that says when there is enough, and a Clutch with a Redstone Relay and a Speedometer for the computer |
+
+The spine in the middle of each floor is a brick too. It takes the three lines to all four rows. Rows 1 and 3 have their street on the other side, so their bricks are turned by 180°.
+
+Only the machine in the middle should be new. 66 of the 74 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
+
+## 2. A new module, step by step
+
+**Design**
+
+- [ ] Start from the closest template and change only the machine and the filters.
+- [ ] Keep the three lines where they are, from edge to edge, below the floor. Nothing may stick out of the brick.
+- [ ] Stay at level 7 or below.
+- [ ] Take the power from the line with a chain drive or cogwheels, never with a gearbox *in* the line.
+- [ ] Give the machine a clutch, so the computer can switch it off.
+- [ ] Put a light in every room, and a light of 9 or more over anything that grows.
+
+**Save it**
+
+- [ ] Save it complete, with the storage and computer parts.
+- [ ] Put the block under every torch, lantern and plant into the blueprint too.
+- [ ] Save a second file for the turned rows, and check its Refined Storage parts one by one.
+
+**Test it alone**, with its own storage and real water wheels, not attached to a factory that already runs
+
+- [ ] Print it with the cannon. Does every block appear, and only those?
+- [ ] Does the line go on at 64 rpm, in the same direction, on the far side of the brick?
+- [ ] Does the module beside it still run?
+- [ ] Put in a lot of ingredients at once, at least 64. A module that works with 16 can still jam.
+- [ ] Count what goes in and what comes out.
+- [ ] Does it stop when the storage has enough, and start again when something is taken out?
+- [ ] Cut the power and switch it on again. Does it pick up where it was?
+- [ ] Switch it off and on from the computer.
+- [ ] Print it again over the running machine. Nothing may be lost.
+- [ ] Do the same with the turned file.
+
+**Put it into the plan**
+
+- [ ] Which part of the growth order is it? Everything in its recipe, its blocks and its power has to exist by then.
+- [ ] Is every brick between it and the spine from the same part or an earlier one?
+- [ ] Who supplies it, and is that enough? What else uses the same ingredient?
+- [ ] Add it to the machine list of `scripts/factory.lua`, then connect it on the computer.
+
+## 3. Problems and fixes
+
+### Bricks and lines
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| The building was one big shell, printed at once | Walls and floor were drawn per floor and not per machine | Every module brings its own floor, right wall, back wall and piece of the street. Empty slots get a brick as well |
+| Shafts and cables hung out of the walls and lay on the floor | The lines ran at level 1 | Lines lie at levels 0, −1 and −2, under the floor and under the walls. Use an encased shaft: it is a full block, so you can walk on it |
+| The spine stood outside the 64 × 64 blocks | It was added at the end, beside the rows | Draw the spine first, inside the plot. Everything else goes around it |
+| Chain drives on both sides of a border didn't join | Chain drives only connect when they are placed as one piece | A row of chain drives has to be inside one brick. Cross a border with shafts only |
+| The power stopped at a brick | A brick in the same row was missing | Print a row outwards from the spine. A slot without a machine gets the empty brick, which has the lines |
+| Three rows fit on a floor, four were wanted | Streets on both sides of every row | Two rows share one street, and the rows across the street are turned by 180° |
+
+### Power
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| Belts ran backwards in half of the rows | A gearbox in the line turns the direction around | All lines turn the same way. The rows across the street take their power through two encased cogwheels, which turn it back |
+| Shafts broke when a motor was turned around | The line was still moving | Take the line apart first, then rebuild it |
+| Fans did almost nothing | The belt was too fast for the wind | Fan at 32 rpm, belt at 16 rpm. An item has to be in the wind for about 7.5 seconds |
+| Mixer stood still | A mixer needs 30 rpm, a water wheel gives 8 | Gear the line up to 64 rpm once, at the wheels |
+| Steam engines gave a quarter of their power | One pump is not enough for 4 engines, or there was no charcoal | Two pumps at 64 rpm, and about 3 charcoal a minute |
+| Steam could not start again after a blackout | The pumps need power themselves, and the line was overloaded | Every big load needs a clutch. The two fast alternators alone take 32,768 SU |
+| The power use never went down | A Detector stops the ingredients, not the machine | The computer switches off machines that have nothing to do |
+| Test looked fine, the real line did not carry it | A creative motor was in the line | Test with water wheels: 512 SU each, 24 in the room |
+
+### Belts and machines
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| A mixer stopped with a full basin | The belt filled it with the first ingredient | Bring the second ingredient with its own Exporter, straight into the basin |
+| The precision mechanism loop jammed | New sheets came in while the loop was full | Unfinished pieces go back through a return chest. While that chest holds anything, a comparator with a repeater stops the funnel for new ones |
+| Half-finished mechanisms ended up in the storage | The funnel at the exit let everything out | Brass funnel with a filter set to *deny* the half-finished item |
+| A saw made a mix of things | One ingredient has several saw recipes | Put a filter in the saw |
+| The second crusher got nothing | A chute remembers one half of a double chest | Two single chests that face different ways |
+| Deployers did nothing after the print | They were saved in the wrong mode | Save them set to *Use* |
+| A deployer didn't dig clay | With an empty hand it never breaks blocks | Give it a stick, and filter the stick so nothing takes it away |
+| Crafter waited forever | Empty slots | Crafter Slot Covers, or a redstone pulse. The infusion altar also starts with a pulse |
+| Open pipes closed themselves | Pipes beside each other always join | Glass pipes, or one block between them |
+| Doubled stone generators ran dry | Two rows drank from the same pool | One long row instead of two short ones |
+
+### Printing
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| Cables and shafts in the floor were missing | "Don't Replace Solid" skips them, because there is ground | "Replace Solid with Any" together with "Protect Block Entities". The second one keeps full chests alive when you print again |
+| The cannon stood still on an early print | A part of the blueprint can't be made yet | "Skip missing blocks", and print the same brick again later |
+| No water and no lava, and no warning | The cannon can't place liquids | Pour by hand. Lids over the liquid come in the second print |
+| Plants were missing | A seed goes in only where there is light and water | Print, pour, print again |
+| Torches were missing | The block under them wasn't in the blueprint | Save the block with it |
+| An arm lost its saws or harvesters | It started to turn while the cannon was still printing | The blueprint has a block of redstone beside the clutch. Break it when everything stands |
+| An arm fell apart after a power cut | The bearing put it down | Set the bearing to "Only Place when Anchor Destroyed" |
+| Refined Storage parts looked the wrong way | The cannon turns them by one step, and doesn't turn them with the blueprint | Save them one step back, and make an extra file for turned rows. Only use 0° and 180° |
+| The computer cable was refused | The cannon asks for a Wired Modem for every cable block | Have enough modems in the chest |
+| Building started inside a village | The ground wasn't checked | Look at the ground first. The brick starts 2 blocks below the surface |
+
+### Storage
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| Everything worked, until the old factory was cut off | The new modules had been living on the old storage | Test from an empty storage |
+| A chest swallowed hundreds of items before the Detector said stop | The Exporter is fast, the machine is slow | Regulator Upgrade in the Exporter, set to 8 |
+| Some modules got nothing | Detectors were set to a huge number, so the first module took all the wood | Start every Detector at 256. Raise them later, one at a time |
+| Exporters stopped for no reason | They were all set to redstone mode *High* | Only the one beside the Detector gets *High* |
+| A farm switched itself off | Its Detector sits on the clutch, where the signal means the opposite | There the Detector is set to *above*, and the Importer to *High* |
+| Gunpowder never came out | Washing makes many by-products and the Importer was too slow | Stack Upgrade in the Importer of washing plots and of the planks |
+| The disk drive wasn't connected | It doesn't connect through its front | Cable on another side. Check it in the turned file as well |
+| The storage was dark after the print | The slow alternator alone is too weak | All three alternators: 90 FE at 64 rpm, 360 FE each at 256 rpm |
+
+### Autocrafting
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| A machine waited for something only the storage can craft | Its Exporter didn't order it | Autocrafting Upgrade in the Exporter |
+| Brass had no zinc | Gunpowder takes the crushed zinc and returns nuggets, 9 from each | Pattern for 9 nuggets → 1 ingot. The same for copper and gold |
+| Andesite Alloy had no iron nuggets | Iron rods and sheets had turned them all into ingots | Lower the Detectors of the greedy ones |
+| Jobs hung and never finished | Patterns were replaced while jobs were running | Wait until the list is empty, then change patterns |
+
+### Farms
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| Some trees were never cut | At 64 rpm the arm jumps past them | 16 rpm for the tree arm |
+| Crops popped off once the next floor was built | The ceiling took the light | Torches or lanterns in the field, with light 9 or more everywhere |
+| Farms gave almost nothing | Plants are slow | A growth accelerator under every plant, about 8 times as fast. The trees first |
+| Wood was short everywhere | Trees give 9 logs a minute, even with accelerators | Wood Essence: 3 make 16 logs, about 5 times the trees |
+| No slimes came | They only appear in a slime chunk | Look for one first. Only the smallest slimes drop slime balls |
+| Slimes got stuck on the crushing wheels | They are wider than the gap | A water ditch and drills |
+| Nothing grew while nobody was there | The chunks have to be kept loaded | Force-load the 4 × 4 chunks |
+| Aluminum, glowstone, dye or diamond needed the plant to pay for its own seeds | There are no extra seeds in this pack. A full field takes 51 | Plant about 8 with "Skip missing blocks", then print again |
+
+### The computer
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| The computer saw nothing | Wired modems are off after a print | Right-click each one until it is red |
+| Cables in one line didn't join | They were placed all at once by command | Let the cannon print them, or place them one after another |
+| A relay switched off the wrong side | It faces the clutch on the left, and on the right in fan plots | The side is in the machine list |
+| Machines were connected one place off | A farm's interface logs out and in when its arm comes by | The program waits for the arm and ignores interfaces that come back |
+| Harvests were counted twice | The arm still held the rest when it came back | The program counts only what is new |
+| "Chest full" on farms that were fine | Interfaces aren't chests | They are left out of that check |
+| A machine was "not found" after a reprint | A new block gets a new name | Connect it again |
+| A relay forgot that it was on | It was reloaded with its chunk | The program sends the signal again |
+
+### Supply
+
+What one module makes in a minute, and what usually runs out first:
+
+| | |
+|---|---|
+| **Plenty** | Cobblestone and the ores 450 · Stone 210 · Oak Planks 280 · Iron Nugget 160 to 210 · Shaft 87 |
+| **Enough** | Stone Bricks 43 · Zinc and Copper Ingot 34 · Brass Sheet 30 · Andesite Alloy 23 · Glass and Copper Sheet 20 |
+| **Short** | Oak Log 9 · Gunpowder 8 · Processors 4 · Lava about 0.6 buckets, shared by obsidian and sturdy sheets · Red Wool 1 to 2, and with it String |
+
+- Look at what *else* uses the ingredient. Oak logs go into charcoal, planks, casings and the brass burner at the same time.
+- The building itself is the largest customer: about 53,000 stone bricks. The module makes 43 a minute, but the Stone plot makes 210, so craft the rest from stone.
+- If a module is too slow, print its second lane before you build a second module.
+
+### Growth order
+
+The factory builds itself, so the order matters as much as the machines.
+
+| What went wrong | Why | Do this |
+|---|---|---|
+| The order worked as a list of recipes, not as a building | A brick has power and storage only when every brick between it and the spine stands. 8 bricks had a later one in front of them | In every row, the parts count up from the spine outwards |
+| Modules of an early part stood on a floor that comes later | The floors were sorted by theme | One floor, one or two parts: floor 1 is part 2, floor 2 is parts 3 and 4, floor 3 is parts 4 and 5, floor 4 is part 7 |
+| The power ran out in the middle of part 4 | 24 water wheels give 12,288 SU. Up to the gold ingots the machines take 11,968, and one more is too much | Steam comes exactly there. Add up the SU in building order, not per floor |
+| Steam stopped the whole factory the moment it was connected | Its own pumps and deployers need 1,536 SU before the engines give anything. Together that was 13,504 of 12,288 | Make room first: a lever on the clutch of the two gold machines. With 12,096 SU the engines start, then take the levers off |
+| Steam had no fuel | Charcoal stood on the last floor | What a machine burns belongs to the same part as the machine |
+| A module needed itself | The press needs iron sheets, which a press makes | The first few are made by hand, once. Count them: they are the real cost of the start |
+
+The order in the floor plan was printed part by part in the game. Power used and available at the end of each step: part 2 4,992 of 12,288 SU · part 3 8,640 · gold ingots 11,968 · steam running 13,504 of 77,824 · part 4 21,312 · part 5, with the alternators, 62,272 · everything about 72,000.
+
+To check a new order, go through it brick by brick with four questions: can every block in it be made by now, is it connected, is there enough power, and does its ingredient already exist?
+
+## 4. Still open
+
+- Red wool, and so string and processors, is the slowest chain. A crop for string would help, as it did for wood.
+- Aluminum plates and wire were never run, because Immersive Engineering wasn't on the test server.
+- Slimes were put in by hand.
+- The program has not been through a full server restart.
