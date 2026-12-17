@@ -73,6 +73,107 @@ Runs at the end of every loop. Once the computer has been up for an hour (`os.cl
 - [`scripts/vapur_startup.lua`](../scripts/vapur_startup.lua): Sanayi ferry pier (`vapur`, computer `#11`). Turns `top` on for 30 seconds (prints "stop"), then off for 5 (prints "start"), over and over, for the tug dock.
 - [`scripts/asansor_startup.lua`](../scripts/asansor_startup.lua): Spawn – Belediye elevator (`asansor`, computer `#49`). Turns `left` on for 1 second, then waits 10, over and over. The pulse starts the sequenced gearshift.
 
+## Block Generator Turtle ([`scripts/blockgen_turtle.lua`](../scripts/blockgen_turtle.lua), `v0.2.0`)
+
+Builds the first farm of the [dependency tree](https://ardyln.github.io/buokmetro/tree/) from a chest of materials: a row of Block Generators (CobbleGen Galore), one for each kind of block you want. Then it carries the blocks they make to a second chest. Tested in the game (Create 6.0.10, CobbleGen Galore 0.2.9, CC:Tweaked 1.120.2): building, collecting, and going on after the turtle was taken away halfway.
+
+### Setting up
+
+1. Clear a flat plot, 5 wide and as long as the number of generators plus 2. The turtle never breaks blocks.
+2. Put the turtle on the ground in front of the plot's **left** corner, facing the plot. The plot starts 1 block ahead and goes to the right.
+3. Put a chest **behind** the turtle for the materials, and one on its **left** for the finished blocks. Leave one slot of the materials chest free.
+4. Put the script on the turtle as `blockgen`: drag the file onto its screen, or
+
+   ```
+   wget https://raw.githubusercontent.com/ardyln/buokmetro/main/scripts/blockgen_turtle.lua blockgen
+   ```
+
+### Using it
+
+Type `blockgen` to open the menu. Arrow keys move, Enter chooses, Q goes back. On an advanced turtle the mouse works too.
+
+- **Build generators:** choose the blocks and how many generators each gets. The next screen lists what the chest needs and what is missing, and updates while you fill it.
+- **Collect blocks:** carries the finished blocks to the second chest every minute and counts them. Q stops after the round, with the turtle back on its spot.
+- **Test the generators:** checks again that each one makes the right block.
+- **Start after a restart:** collects again by itself when the server restarts.
+- **Forget this plot:** to build something else. Clear the plot yourself first.
+
+The same without the menu:
+
+| Command | What it does |
+|---|---|
+| `blockgen plan andesite crimsite` | Lists what the chest needs, and what is missing |
+| `blockgen build andesite crimsite` | Builds it and tests it |
+| `blockgen run` | Collects the blocks |
+| `blockgen auto` | Turns starting after a restart on or off |
+| `blockgen reset` | Forgets the plot |
+
+It can make cobblestone, andesite, diorite, granite, tuff, calcite, end_stone, asurine, crimsite, limestone, ochrum, scoria and veridium, up to 14 generators in a row. Stone and obsidian are left out because they use up the water or the lava.
+
+### Materials for 4 generators
+
+52 cobblestone, 4 Block Generators, 4 water buckets, 4 lava buckets, 4 barrels, 1 of each block you want to make, and about 5 coal (charcoal or logs work too). Cobblestone needs no sample of its own, only 1 more from the same stack. The empty buckets come back.
+
+### What it builds
+
+From left to right: wall, water, generator, lava, wall. The sample block goes under the generator and a barrel on top. The lava gets a lid, because open lava can start a fire next to a wooden barrel. One generator makes 2 blocks per second (calcite and end stone: 1) and stops when its barrel is full.
+
+### If it stops halfway
+
+After a server restart or an unloaded chunk, put the turtle back on its start spot, facing the plot, and choose **Go on building** (or give the same command again). It goes on where it stopped. Turtles only work in loaded chunks, and in claimed land the claim has to allow them.
+
+The wall block, the barrel and the waiting time can be changed at the top of the script.
+
+## Factory Control
+
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.2.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It shows all machines of the four floors on one monitor with what each one makes per minute, switches them on and off, and keeps the power from being overloaded. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9).
+
+### Setting up
+
+1. Print part 7 of the floor plan: the computer, the monitors, and wired modems in every plot, with a Redstone Relay where there is a clutch.
+2. Right-click the modems in the storage room until they light up red: the one under the computer, the one next to the Stressometer, and the one on the Item Vault. Leave the one above the relay for step 4.
+3. Put the script on the computer as `factory`: drag the file onto its screen, or
+
+   ```
+   wget https://raw.githubusercontent.com/ardyln/buokmetro/main/scripts/factory.lua factory
+   ```
+
+4. Type `factory`. The first time it opens **Connect machines**. Go to the machine it marks and right-click its modems. Start with the modem next to the relay. The program notes which relay, speedometer and chests came in, measures how much power the machine takes, and marks the next one. The order is the one you walk in: floor by floor, row by row, from left to right. Click another machine in the list to connect that one instead. A farm with a Portable Storage Interface shows `wait for the arm` until its arm comes by: you can walk on, the program gives it to the right farm.
+5. Open the menu and turn on **Start after a restart**.
+
+You don't have to connect everything at once. A machine without a connection shows `-` and runs all the time.
+
+### The screen
+
+The bar at the top is the power in use out of the power there is. Tap a machine to switch it off or on. Block Generators have no clutch, so those can't be switched off.
+
+The number below a name is what the machine really makes per minute. The program counts the items that arrive in the output chest, so a machine that runs without making anything shows 0. It counts 12 machines at a time for 15 seconds, so after a change it takes a few minutes before every number is right. Farms that give an essence show the essence, and lava is in thousandths of a bucket (mB).
+
+| Sign | What it means |
+|---|---|
+| `►` | Running |
+| `o` | No ingredients: the storage is out of what this machine needs. Make more of that, or double the plot that makes it |
+| `z` | Asleep: no ingredients for 2 minutes. It starts again when they arrive |
+| `!` | Waits for power |
+| `x` | You switched it off |
+| `‼` | Its output chest is full |
+| `?` | Stuck: it doesn't turn |
+| `#` | Not found. Either its floor isn't loaded, or you printed the plot again. In that case open **Connect machines**, choose the machine, press **Disconnect this one** and right-click its modems again |
+
+- **Stop all:** stops every machine except the two fast alternators, because the storage needs them.
+- **Guard:** when the machines need more power than there is, everything in the network stops, also the pumps of the steam engines. The guard switches off what doesn't fit and brings it back one by one when there is power again. The alternators, the logs and the charcoal come first, then floor 1, floor 2 and so on.
+- **Sleep:** switches off machines that have nothing to do.
+
+Guard and Sleep can both be turned off. On the computer's own screen, the arrow keys show the other floors and Q opens the menu.
+
+### When the steam engines go out
+
+The guard leaves on what the water wheels can carry, so the pumps keep turning. The engines start again by themselves as long as the deployers next to the burners have charcoal. The storage is too weak to bring them new charcoal without the fast alternators, so if they are empty, put some in by hand.
+
+### Changing it
+
+At the top of the script: the text size, how long a machine waits before it sleeps, how many machines it counts at a time and for how long, which machines get power first, which ones **Stop all** leaves on, and the list of machines. Change the list if your floors are different from the plan. `.factory` on the computer holds the connections. Delete it to start over.
+
 ---
 
 [Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · **CC:Tweaked Scripts**

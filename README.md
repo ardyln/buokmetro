@@ -13,15 +13,16 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 | [Trains](docs/trains.md) | The 5 trains as schematics, with pictures |
 | [Stations & Infrastructure](docs/stations.md) | Metro stations, the ferry pier and the elevator |
 | [Placing, Mods & Versions](docs/building.md) | How to place the schematics, which mods they need, 1.21.1 notes |
-| [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts |
+| [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts, a turtle that builds Block Generators, the factory's control screen |
 | [Wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/) | Interactive: does a train fit a curved tunnel without pushing passengers out? Source: [`calculator/`](calculator) |
 | [Metro dependency tree](https://ardyln.github.io/buokmetro/tree/) | Interactive: everything a metro needs, from farms to trains, with recipes. Tick off what's finished, see what to do next, which of the five farm templates to print, and calculate how much you need for a set rate. Source: [`tree/`](tree) |
+| [Factory floor plan](https://ardyln.github.io/buokmetro/floors/) | Interactive: a sample layout for the whole factory, 4 floors on 4 × 4 chunks, built from bricks: every machine comes with its own floor, walls, windows and lamps, and clicks onto the one beside it. Zoom in to see every block, level by level, with one or two machines in each plot. Tap a plot to see what it makes, what it needs and where that is. Ticks are shared with the dependency tree. Source: [`floors/`](floors) |
 
 ## Downloads
 
 - **Schematics:** [`schematics/1.18.2/`](schematics/1.18.2) (Create 0.5) · [`schematics/1.21.1/`](schematics/1.21.1) (Create 6.0). How to place them: [Placing, Mods & Versions](docs/building.md).
 - **Map:** [PNG](renders/metro_map.png) · [SVG](renders/metro_map.svg)
-- **Scripts:** [`startup.lua`](startup.lua) (stations) · [`scripts/`](scripts) (ferry and elevator)
+- **Scripts:** [`startup.lua`](startup.lua) (stations) · [`scripts/`](scripts) (ferry, elevator, Block Generator turtle, factory control)
 
 ## License
 
