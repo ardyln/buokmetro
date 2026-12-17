@@ -1,7 +1,7 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
 -- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
-local version = "0.5.0"
+local version = "0.6.0"
 
 -- Settings you can change
 local SCALE = 1            -- text size on the main monitor
@@ -22,7 +22,7 @@ local SIGNS = true         -- true: drive per-slot and wayfinding signs; false: 
 local AUTO_DETECT = true   -- true: identify modules from slot inventories when unambiguous
 local TOP_INFO = true      -- true: show static overview at the top and push clickable slots down into player reach
 local RS_BRIDGE = true     -- true: use Advanced Peripherals RS Bridge when connected for live stock & Keep/Cap limits
-local DOCTOR = {           -- Storage Doctor defaults (all editable live in the Doctor -> Cfg panel and saved in .factory)
+local DOCTOR = {           -- Storage Doctor, Overflow Valve, Pattern Verifier & Auto-Stock defaults (editable live & saved in .factory)
   mode = "auto",           -- "auto" (pause hogs before overages), "advise" (inspect + manual toggle), "off"
   high = 0.80,             -- RS2 fill fraction where Doctor starts pausing top hogs
   low = 0.65,              -- RS2 fill fraction where Doctor releases auto-paused hogs (hysteresis)
@@ -30,6 +30,31 @@ local DOCTOR = {           -- Storage Doctor defaults (all editable live in the 
   share = 0.15,            -- max share of RS2 capacity for one farmed item before pausing its module (0 = off)
   minFree = 16384,         -- minimum free RS2 item slots to preserve before pausing hogs (0 = off)
   keepSafe = true,         -- true: leave Keep / 64k-disk modules running unless critical
+  -- Overflow Valve & Toggleable Incinerator
+  valveEnabled = true,     -- true: allow exporting excess items into valve barrel -> Smart Chute drop pit
+  valveBarrel = "",        -- wired peripheral name of valve barrel ("" = auto-discover unlinked barrel)
+  valveRelay = "",         -- wired peripheral name of incinerator relay ("" = auto-discover unlinked relay)
+  valveSide = "front",     -- relay output side wired to the incinerator piston-torch block
+  valveBatch = 256,        -- default items per manual or auto overflow dump
+  valveAutoDump = 0,       -- RS2 fill fraction to auto-dump top non-keep hog (0 = manual dump only)
+  valveKeep = 4096,        -- minimum RS2 count kept in storage when dumping excess
+  valveIncin = false,      -- true: retract floor to burn drops in lava; false: safe solid floor pickup
+  -- Live Pattern Craft Verifier
+  verifyEnabled = true,    -- true: enable live pattern craft verification via RS Bridge
+  verifyMode = "craft",    -- "craft" = live test-craft via rs_bridge.craftItem, "check" = isCraftable pattern check only
+  verifyCount = 1,         -- item count requested per craft test
+  verifyTimeout = 20,      -- seconds before an unfinished craft test times out
+  verifySkipCrystals = true, -- true: skip infusion_crystal essence-tier recipes (prudentium..supremium)
+  verifyAutoCancel = true, -- true: cancel timed-out / stopped RS2 test craft jobs automatically
+  -- Configurable Auto-Stock (keeps Scaffolding and optional targets stocked in RS2)
+  stockEnabled = true,     -- true: periodically top up configured Auto-Stock items via RS2 autocrafting
+  stockInterval = 30,      -- seconds between auto-stock checks
+  stockScaffolding = 256,  -- target stock for minecraft:scaffolding (0 = off)
+  stockBambooBlock = 0,    -- target stock for minecraft:bamboo_block (0 = off)
+  stockList = {
+    { id = "minecraft:scaffolding", key = "stockScaffolding", label = "Scaffolding" },
+    { id = "minecraft:bamboo_block", key = "stockBambooBlock", label = "Bamboo Block" },
+  },
 }
 
 -- Upgrade tier tables used in drop-downs and slot signs (looked up by module type, never by slot)
@@ -164,6 +189,7 @@ local MODULES = {
   ["Andesite Alloy"] = { name = "Andesite Alloy", kind = "mix", item = "minecraft:andesite", makes = "create:andesite_alloy", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
   ["Andesite Casing"] = { name = "Andesite Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:andesite_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Asurine"] = { name = "Asurine", kind = "gen", item = nil, makes = "create:asurine", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "create:asurine" } },
+  ["Bamboo"] = { name = "Bamboo", kind = "crop", item = nil, makes = "minecraft:bamboo", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false },
   ["Basic Processor"] = { name = "Basic Processor", kind = "io", item = "refinedstorage:raw_basic_processor", makes = "refinedstorage:basic_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
   ["Brass Casing"] = { name = "Brass Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:brass_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Brass Ingot"] = { name = "Brass Ingot", kind = "mix", item = "minecraft:copper_ingot", makes = "create:brass_ingot", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
@@ -228,7 +254,7 @@ local MODULES = {
   ["Sturdy Sheet"] = { name = "Sturdy Sheet", kind = "asm", item = "create:powdered_obsidian", makes = "create:sturdy_sheet", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:unprocessed_obsidian_sheet" } },
   ["Sugar Cane"] = { name = "Sugar Cane", kind = "crop", item = nil, makes = "minecraft:sugar_cane", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false },
   ["Terracotta"] = { name = "Terracotta", kind = "io", item = "minecraft:clay", makes = "minecraft:terracotta", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
-  ["Train Casing"] = { name = "Train Casing", kind = "asm", item = "create:brass_casing", makes = "create:railway_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Train Casing"] = { name = "Train Casing", kind = "asm", item = "create:brass_casing", makes = "create:railway_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Train Track"] = { name = "Train Track", kind = "asm", item = "minecraft:stone_slab", makes = "create:track", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:incomplete_track" } },
   ["Veridium"] = { name = "Veridium", kind = "gen", item = nil, makes = "create:veridium", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "create:veridium" } },
   ["Wood Essence"] = { name = "Wood Essence", kind = "crop", item = nil, makes = "mysticalagriculture:wood_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:wood_seeds" } },
@@ -238,7 +264,7 @@ local MODULES = {
 
 local MODULE_NAMES = {
 -- BEGIN MODULE_NAMES
-  "Advanced Proc.", "Aluminium Ingot", "Aluminium Plate", "Aluminium Wire", "Andesite", "Andesite Alloy", "Andesite Casing", "Asurine", "Basic Processor", "Brass Casing", "Brass Ingot", "Brass Sheet", "Brick Stairs", "Charcoal", "Clay", "Cobblestone", "Copper Casing", "Copper Ingot", "Copper Sheet", "Copper Wire", "Crimsite", "Crushed Copper", "Crushed Gold", "Crushed Iron", "Crushed Zinc", "Cut Asurine", "Diamond", "Diorite", "Dried Kelp", "Fast Alternators", "Glass", "Glowstone Dust", "Gold Ingot", "Golden Sheet", "Gravel", "Gunpowder", "Improved Proc.", "Inferium Essence", "Iron Nugget", "Iron Rod", "Iron Sheet", "Kelp", "Lava", "Light Blue Dye", "Mech. Crafter", "Mud", "Nether Quartz", "Netherrack", "Oak Log", "Oak Planks", "Obsidian", "Ochrum", "Paper", "Powdered Obsidian", "Precision Mech.", "Red Wool", "Redstone Essence", "Rose Quartz", "Sand", "Shaft", "Silicon", "Slime Essence", "Slimeball", "Smooth Stone", "Stone", "Stone Bricks", "Stone Slab", "String", "Stripped Oak Log", "Sturdy Sheet", "Sugar Cane", "Terracotta", "Train Casing", "Train Track", "Veridium", "Wood Essence", "Zinc Ingot"
+  "Advanced Proc.", "Aluminium Ingot", "Aluminium Plate", "Aluminium Wire", "Andesite", "Andesite Alloy", "Andesite Casing", "Asurine", "Bamboo", "Basic Processor", "Brass Casing", "Brass Ingot", "Brass Sheet", "Brick Stairs", "Charcoal", "Clay", "Cobblestone", "Copper Casing", "Copper Ingot", "Copper Sheet", "Copper Wire", "Crimsite", "Crushed Copper", "Crushed Gold", "Crushed Iron", "Crushed Zinc", "Cut Asurine", "Diamond", "Diorite", "Dried Kelp", "Fast Alternators", "Glass", "Glowstone Dust", "Gold Ingot", "Golden Sheet", "Gravel", "Gunpowder", "Improved Proc.", "Inferium Essence", "Iron Nugget", "Iron Rod", "Iron Sheet", "Kelp", "Lava", "Light Blue Dye", "Mech. Crafter", "Mud", "Nether Quartz", "Netherrack", "Oak Log", "Oak Planks", "Obsidian", "Ochrum", "Paper", "Powdered Obsidian", "Precision Mech.", "Red Wool", "Redstone Essence", "Rose Quartz", "Sand", "Shaft", "Silicon", "Slime Essence", "Slimeball", "Smooth Stone", "Stone", "Stone Bricks", "Stone Slab", "String", "Stripped Oak Log", "Sturdy Sheet", "Sugar Cane", "Terracotta", "Train Casing", "Train Track", "Veridium", "Wood Essence", "Zinc Ingot"
 -- END MODULE_NAMES
 }
 
@@ -264,6 +290,14 @@ local CFG_DEF = {
   autoDetect = AUTO_DETECT, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN, rsBridge = RS_BRIDGE,
   docMode = DOCTOR.mode, docHigh = DOCTOR.high, docLow = DOCTOR.low, docCrit = DOCTOR.crit,
   docShare = DOCTOR.share, docMinFree = DOCTOR.minFree, docKeepSafe = DOCTOR.keepSafe,
+  valveEnabled = DOCTOR.valveEnabled, valveBarrel = DOCTOR.valveBarrel, valveRelay = DOCTOR.valveRelay,
+  valveSide = DOCTOR.valveSide, valveBatch = DOCTOR.valveBatch, valveAutoDump = DOCTOR.valveAutoDump,
+  valveKeep = DOCTOR.valveKeep, valveIncin = DOCTOR.valveIncin,
+  verifyEnabled = DOCTOR.verifyEnabled, verifyMode = DOCTOR.verifyMode, verifyCount = DOCTOR.verifyCount,
+  verifyTimeout = DOCTOR.verifyTimeout, verifySkipCrystals = DOCTOR.verifySkipCrystals,
+  verifyAutoCancel = DOCTOR.verifyAutoCancel,
+  stockEnabled = DOCTOR.stockEnabled, stockInterval = DOCTOR.stockInterval,
+  stockScaffolding = DOCTOR.stockScaffolding, stockBambooBlock = DOCTOR.stockBambooBlock,
 }
 local function cfg(k)
   local v = saved.cfg and saved.cfg[k]
@@ -281,6 +315,15 @@ local doctor = {
   fillPct = 0, fluidPct = 0, freeItems = 0, paused = 0,
   feStored = 0, feCap = 0, fluidUsed = 0, fluidCap = 0,
   hogs = {}, manualHold = {}, autoHold = {},
+  valve = { barrel = nil, relay = nil, brlItems = 0, incinActive = false, leverOn = false, lastMsg = "Ready", busy = false, lastAutoAt = 0, candsB = {}, candsR = {} },
+  verify = { running = false, stop = false, onlyFailed = false, done = 0, total = 0, pass = 0, fail = 0, skip = 0, cur = "", summary = "Not run yet", fails = {} },
+  stock = { items = {}, lastRun = 0, msg = "Idle" },
+  crystalSkip = {
+    ["mysticalagriculture:prudentium_essence"] = true,
+    ["mysticalagriculture:tertium_essence"] = true,
+    ["mysticalagriculture:imperium_essence"] = true,
+    ["mysticalagriculture:supremium_essence"] = true,
+  },
 }
 local tight, stuck = false, false
 local tightDisks, lastFill, lastVaultItems = 0, nil, nil
@@ -1027,6 +1070,320 @@ function doctor.run()
   doctor.paused = held
 end
 
+function doctor.findValve()
+  local used = {}
+  for _, l in pairs(saved.slots) do
+    if l.relay then used[l.relay] = true end
+    if l.meter then used[l.meter] = true end
+    if l.sign then used[l.sign] = true end
+    for _, ch in ipairs(l.chests or {}) do used[ch] = true end
+  end
+  local candsB, candsR = {}, {}
+  for _, name in ipairs(peripheral.getNames()) do
+    if not used[name] then
+      if peripheral.hasType(name, "redstone_relay") then
+        candsR[#candsR + 1] = name
+      elseif name:find("barrel") and peripheral.hasType(name, "inventory") then
+        candsB[#candsB + 1] = name
+      end
+    end
+  end
+  table.sort(candsB)
+  table.sort(candsR)
+  doctor.valve.candsB = candsB
+  doctor.valve.candsR = candsR
+  local bindB, bindR = cfg("valveBarrel"), cfg("valveRelay")
+  doctor.valve.barrel = (bindB ~= "" and peripheral.isPresent(bindB)) and bindB or candsB[1]
+  doctor.valve.relay = (bindR ~= "" and peripheral.isPresent(bindR)) and bindR or candsR[1]
+  return doctor.valve.barrel, doctor.valve.relay
+end
+
+function doctor.valveSync()
+  local v = doctor.valve
+  local barrel, relay = doctor.findValve()
+  local pcIncin = cfg("valveEnabled") and (cfg("valveIncin") == true)
+  local sideV = cfg("valveSide") or "front"
+  if relay then
+    ask(relay, "setOutput", sideV, pcIncin)
+    v.leverOn = (not pcIncin) and (ask(relay, "getInput", sideV) == true) or false
+  else
+    v.leverOn = false
+  end
+  v.incinActive = pcIncin or v.leverOn
+
+  local brlCnt = 0
+  if barrel then
+    local items = ask(barrel, "list")
+    if type(items) == "table" then
+      for _, it in pairs(items) do brlCnt = brlCnt + (it.count or 1) end
+    end
+  end
+  v.brlItems = brlCnt
+
+  local ad = cfg("valveAutoDump")
+  if cfg("valveEnabled") and ad > 0 and rsOnline and barrel and not v.busy and (now() - (v.lastAutoAt or 0) >= 10) then
+    local rsCap = (rsMaxDisk or 0) + (rsMaxExt or 0)
+    if rsCap > 0 and (rsUsedDisk / rsCap) >= ad then
+      local keep = cfg("valveKeep")
+      for _, h in ipairs(doctor.hogs) do
+        if h.count > math.max(64, keep) and not h.id:find("^refinedstorage:") and not h.id:find("crystal") then
+          local amt = math.min(cfg("valveBatch"), h.count - keep)
+          if amt > 0 then
+            v.lastAutoAt = now()
+            doctor.valveDump(h.id, amt)
+            break
+          end
+        end
+      end
+    end
+  end
+end
+
+function doctor.valveDump(itemId, amount)
+  local v = doctor.valve
+  if not cfg("valveEnabled") then v.lastMsg = "Valve disabled in config"; return false end
+  if not rsOnline or not rsName then v.lastMsg = "RS Bridge offline"; return false end
+  local barrel = doctor.findValve()
+  if not barrel then v.lastMsg = "No valve barrel wired"; return false end
+  local amt = math.floor(amount or 0)
+  if amt <= 0 then v.lastMsg = "Nothing above Keep limit"; return false end
+  local p = peripheral.wrap(rsName)
+  if not p or not p.exportItem then v.lastMsg = "RS Bridge lacks exportItem"; return false end
+  v.busy = true
+  local ok, moved, err = pcall(p.exportItem, { name = itemId, count = amt }, barrel)
+  v.busy = false
+  if ok and type(moved) == "number" and moved > 0 then
+    v.lastMsg = "Dumped " .. moved .. " " .. shortId(itemId) .. (v.incinActive and " -> LAVA" or " -> pit")
+    doctor.valveSync()
+    readRS()
+    doctor.run()
+    return true, moved
+  end
+  v.lastMsg = "Dump err: " .. tostring(err or moved or "0 moved"):sub(1, 32)
+  return false, err
+end
+
+function doctor.getPatternIds(p)
+  local seenIds, ids = {}, {}
+  local function addId(id)
+    if type(id) == "string" and id ~= "" and not seenIds[id] then
+      seenIds[id] = true
+      ids[#ids + 1] = id
+    end
+  end
+  if p.getCraftableItems then
+    local ok, items = pcall(p.getCraftableItems)
+    if ok and type(items) == "table" then
+      for _, it in ipairs(items) do
+        addId(type(it) == "string" and it or it.name or it.id or (it.item and it.item.name))
+      end
+    end
+  end
+  if #ids == 0 and p.getPatterns then
+    local ok, pats = pcall(p.getPatterns)
+    if ok and type(pats) == "table" then
+      for _, pat in ipairs(pats) do
+        for _, out in ipairs(pat.outputs or {}) do
+          addId(out.name or out.id or (out.item and out.item.name))
+        end
+      end
+    end
+  end
+  table.sort(ids)
+  return ids
+end
+
+function doctor.verifyOne(p, id)
+  if cfg("verifySkipCrystals") and doctor.crystalSkip[id] then
+    return "skip", "needs crystal"
+  end
+  if cfg("verifyMode") == "check" then
+    if not p.isCraftable then return "fail", "no isCraftable" end
+    local ok, yes = pcall(p.isCraftable, { name = id })
+    return (ok and yes == true) and "pass" or "fail", (ok and yes == true) and "craftable" or "not craftable"
+  end
+  if not p.craftItem then return "fail", "no craftItem" end
+  local function itemCount()
+    if not p.getItem then return nil end
+    local okG, it = pcall(p.getItem, { name = id })
+    if not okG then return nil end
+    if type(it) == "table" then return it.count or it.amount or 0 end
+    return 0
+  end
+  local before = itemCount()
+  local cnt = cfg("verifyCount")
+  local tLim = cfg("verifyTimeout")
+  local t0 = now()
+  local ok, job, err = pcall(p.craftItem, { name = id, count = cnt })
+  if not ok then return "fail", tostring(job):sub(1, 24) end
+  if not job then return "fail", tostring(err or "rejected"):sub(1, 24) end
+
+  if type(job) == "table" then
+    while running and not doctor.verify.stop do
+      if job.isCalculationNotSuccessful and job.isCalculationNotSuccessful() then
+        local miss = job.getMissingItems and job.getMissingItems() or nil
+        if type(miss) == "table" and #miss > 0 then
+          local m = miss[1]
+          local mName = m.name or (m.item and m.item.name) or "?"
+          return "fail", "miss: " .. shortId(mName) .. " x" .. tostring(m.count or "?")
+        end
+        return "fail", "calc failed"
+      end
+      if (job.isDone and job.isDone()) or (job.isJobDone and job.isJobDone()) then
+        return "pass", string.format("%.1fs", now() - t0)
+      end
+      if (job.isCanceled and job.isCanceled()) or (job.isJobCanceled and job.isJobCanceled()) then
+        -- AP 0.7.62b RSCraftJob reports canceled once fast 1-tick RS2 tasks leave getStatuses()
+        local hasErr = job.hasErrorOccurred and job.hasErrorOccurred()
+        local started = job.isCraftingStarted and job.isCraftingStarted()
+        local after = itemCount()
+        if not hasErr and before ~= nil and after ~= nil and after > before then
+          return "pass", string.format("%.1fs", now() - t0)
+        end
+        sleep(0.15)
+        after = itemCount()
+        if not hasErr and before ~= nil and after ~= nil and after > before then
+          return "pass", string.format("%.1fs", now() - t0)
+        end
+        if not hasErr and started and (not doctor.verify.stop) and (now() - t0) < 2.0 then
+          return "pass", string.format("%.1fs*", now() - t0)
+        end
+        return "fail", "canceled"
+      end
+      if now() - t0 >= tLim then break end
+      sleep(0.2)
+    end
+    if cfg("verifyAutoCancel") then
+      if job.cancel then pcall(job.cancel) end
+      if p.cancelCraftingTasks then pcall(p.cancelCraftingTasks, { name = id }) end
+    end
+    return "fail", doctor.verify.stop and "aborted" or ("timeout " .. tLim .. "s")
+  else
+    while running and not doctor.verify.stop and (now() - t0) < tLim do
+      local okC, busy = pcall(p.isCrafting, { name = id })
+      if okC and busy == false then return "pass", string.format("%.1fs", now() - t0) end
+      sleep(0.25)
+    end
+    if cfg("verifyAutoCancel") and p.cancelCraftingTasks then pcall(p.cancelCraftingTasks, { name = id }) end
+    return "fail", doctor.verify.stop and "aborted" or ("timeout " .. tLim .. "s")
+  end
+end
+
+function doctor.verifyRun()
+  local vr = doctor.verify
+  if not cfg("verifyEnabled") then
+    vr.running, vr.summary = false, "Verifier disabled"
+    return
+  end
+  if not rsOnline or not rsName then
+    vr.running, vr.summary = false, "RS Bridge offline"
+    return
+  end
+  local p = peripheral.wrap(rsName)
+  if not p then vr.running, vr.summary = false, "RS Bridge missing"; return end
+
+  local todo, rep = {}, {}
+  if vr.onlyFailed then
+    for _, f in ipairs(vr.fails) do
+      if f.kind == "fail" then todo[#todo + 1] = f.id end
+    end
+  else
+    for _, id in ipairs(doctor.getPatternIds(p)) do
+      if not vr.filter or id:find(vr.filter, 1, true) then
+        todo[#todo + 1] = id
+      end
+    end
+  end
+
+  vr.done, vr.total, vr.pass, vr.fail, vr.skip = 0, #todo, 0, 0, 0
+  vr.fails = {}
+  vr.cur = ""
+  for _, id in ipairs(todo) do
+    if not running or vr.stop then break end
+    vr.cur = shortId(id)
+    local res, msg = doctor.verifyOne(p, id)
+    vr.done = vr.done + 1
+    rep[#rep + 1] = res:upper() .. " " .. id .. " " .. (msg or "")
+    if res == "pass" then
+      vr.pass = vr.pass + 1
+    elseif res == "skip" then
+      vr.skip = vr.skip + 1
+      vr.fails[#vr.fails + 1] = { id = id, kind = "skip", msg = msg }
+    else
+      vr.fail = vr.fail + 1
+      vr.fails[#vr.fails + 1] = { id = id, kind = "fail", msg = msg }
+    end
+  end
+  vr.cur = ""
+  vr.running = false
+  vr.stop = false
+  vr.summary = vr.pass .. "/" .. vr.total .. " OK  " .. vr.fail .. " Fail  " .. vr.skip .. " Skip"
+  local f = fs.open("verify_report.txt", "w")
+  if f then
+    f.writeLine(string.format("SUMMARY total=%d done=%d pass=%d fail=%d skip=%d mode=%s", vr.total, vr.done, vr.pass, vr.fail, vr.skip, tostring(cfg("verifyMode"))))
+    for _, ln in ipairs(rep) do f.writeLine(ln) end
+    f.writeLine("DONE")
+    f.close()
+  end
+  readRS()
+  doctor.run()
+end
+
+function doctor.stockTick(force)
+  local st = doctor.stock
+  if not cfg("stockEnabled") then st.msg = "Off"; return end
+  if not rsOnline or not rsName then st.msg = "No RS2"; return end
+  if saved.stopped or tight or stuck or doctor.crit then st.msg = "Guarded"; return end
+  if doctor.verify.running then st.msg = "Verifying"; return end
+  if not force and (now() - (st.lastRun or 0) < cfg("stockInterval")) then return end
+  st.lastRun = now()
+  local p = peripheral.wrap(rsName)
+  if not p then st.msg = "No RS2"; return end
+  local ordered = 0
+  for _, entry in ipairs(DOCTOR.stockList) do
+    local goal = cfg(entry.key) or 0
+    local cur = rsStock[entry.id] or 0
+    local itemSt = "off"
+    if goal > 0 then
+      if cur >= goal then
+        itemSt = "ok"
+      elseif p.isCrafting and (select(2, pcall(p.isCrafting, { name = entry.id })) == true) then
+        itemSt = "craft"
+      elseif p.isCraftable and (select(2, pcall(p.isCraftable, { name = entry.id })) ~= true) then
+        itemSt = "nopat"
+      elseif p.craftItem then
+        local batch = math.min(goal - cur, 64)
+        local ok, job = pcall(p.craftItem, { name = entry.id, count = batch })
+        if ok and type(job) == "table" and job.isCalculationNotSuccessful and job.isCalculationNotSuccessful() and batch > 1 then
+          ok, job = pcall(p.craftItem, { name = entry.id, count = 1 })
+        end
+        if ok and type(job) == "table" and job.isCalculationNotSuccessful and job.isCalculationNotSuccessful() then
+          itemSt = "miss"
+        elseif ok and job then
+          itemSt = "craft"
+          ordered = ordered + 1
+        else
+          itemSt = "wait"
+        end
+      end
+    end
+    st.items[entry.id] = { cur = cur, goal = goal, state = itemSt }
+  end
+  st.msg = ordered > 0 and ("Crafting +" .. ordered) or "OK"
+end
+
+function doctor.loop()
+  while running do
+    doctor.valveSync()
+    if doctor.verify.running then
+      doctor.verifyRun()
+    else
+      doctor.stockTick(false)
+    end
+    sleep(1.5)
+  end
+end
+
 -- Returns count of target (if given) and records all seen IDs for auto-detection.
 local function amount(s, chest, what)
   local n = 0
@@ -1287,6 +1644,7 @@ local function addShow(name, target, signOverride)
     doctor = prev and prev.doctor or false,
     docTab = prev and prev.docTab or "inspect",
     docCtrlOnly = prev and prev.docCtrlOnly or false,
+    verPage = prev and prev.verPage or 1,
     pickPage = prev and prev.pickPage or 1,
     mode = prev and prev.mode or "card",
     isSign = (signOverride ~= nil) and signOverride or isSignMonitor(name, w),
@@ -1414,6 +1772,15 @@ local OPT = {
   docCrit = { 0.70, 0.80, 0.85, 0.90, 0.92, 0.95, 0.98 },
   docShare = { 0, 0.05, 0.08, 0.10, 0.12, 0.15, 0.20, 0.25, 0.35, 0.50 },
   docMinFree = { 0, 4096, 8192, 16384, 32768, 65536, 131072 },
+  valveSide = { "left", "right", "front", "back", "top", "bottom" },
+  valveBatch = { 64, 256, 1024, 4096 },
+  valveAutoDump = { 0, 0.75, 0.85, 0.90, 0.95 },
+  valveKeep = { 0, 256, 1024, 4096, 16384, 65536 },
+  verifyCount = { 1, 2, 4, 8 },
+  verifyTimeout = { 5, 10, 20, 30, 60 },
+  stockInterval = { 10, 15, 30, 60, 120 },
+  stockScaffolding = { 0, 64, 128, 256, 512, 1024, 2048, 4096 },
+  stockBambooBlock = { 0, 64, 128, 256, 512, 1024, 2048, 4096 },
 }
 local UI = {}
 
@@ -1726,6 +2093,258 @@ function UI.drawSettings(show, x, y, wide, maxY)
   return y - r0
 end
 
+function UI.drawDoctorCfg(show, x, y, inner, maxY, bg, mode)
+  local r0 = y
+  local function rowBg()
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+  end
+  local function stepRow(label, valTxt, key, valCol)
+    if y > maxY then return end
+    rowBg()
+    write(show, x + 2, y, string.format("%-18s %s", label, valTxt), valCol or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = key, delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "cfgStep", key = key, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local mCol = mode == "auto" and colors.lime or mode == "advise" and colors.yellow or colors.lightGray
+    write(show, x + 2, y, string.format("%-18s %s", "Doctor mode:", mode), mCol, bg)
+    button(show, x + inner - 8, y, mode:upper(), { cmd = "docCycleMode" }, mode == "auto", colors.black)
+    y = y + 1
+  end
+  stepRow("High fill pause:", math.floor(cfg("docHigh") * 100 + 0.5) .. "%", "docHigh", colors.orange)
+  stepRow("Low fill resume:", math.floor(cfg("docLow") * 100 + 0.5) .. "%", "docLow", colors.lime)
+  stepRow("Crit fill stop:", math.floor(cfg("docCrit") * 100 + 0.5) .. "%", "docCrit", colors.red)
+  local sh = cfg("docShare")
+  stepRow("Item share cap:", sh == 0 and "Off" or (math.floor(sh * 100 + 0.5) .. "%"), "docShare", sh == 0 and colors.lightGray or colors.cyan)
+  local mf = cfg("docMinFree")
+  stepRow("Min free room:", mf == 0 and "Off" or fmtCompact(mf), "docMinFree", mf == 0 and colors.lightGray or colors.lightBlue)
+  if y <= maxY then
+    local ks = cfg("docKeepSafe")
+    rowBg()
+    write(show, x + 2, y, string.format("%-18s %s", "Protect keep/64k:", ks and "On" or "Off"), ks and colors.lime or colors.orange, bg)
+    button(show, x + inner - 5, y, ks and "On" or "Off", { cmd = "cfgToggle", key = "docKeepSafe" }, ks, colors.black)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local bx = button(show, x + 2, y, "Inspect", { cmd = "docTab", tab = "inspect" }, false, colors.black)
+    bx = button(show, bx, y, "Reset", { cmd = "docReset" }, false, colors.black)
+    button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
+    y = y + 1
+  end
+  return y - r0
+end
+
+function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
+  local r0, v = y, doctor.valve
+  local function rowBg()
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+  end
+  if y <= maxY then
+    rowBg()
+    local bStr = v.barrel and ("Brl:OK(" .. v.brlItems .. ")") or ("Brl:NONE(" .. #v.candsB .. ")")
+    local rStr = v.relay and "Rel:OK" or ("Rel:NONE(" .. #v.candsR .. ")")
+    local iStr = v.incinActive and (v.leverOn and "Incin:LEVER!" or "Incin:ON!") or "Incin:OFF"
+    write(show, x + 2, y, (bStr .. "  " .. rStr .. "  "):sub(1, math.max(10, inner - 14)), (v.barrel and v.relay) and colors.lime or colors.orange, bg)
+    write(show, math.max(x + 2, x + inner - #iStr - 1), y, iStr, v.incinActive and colors.red or colors.lime, bg)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local shTxt = v.incinActive and "Floor: OPEN (LAVA!)" or "Floor: SAFE (closed)"
+    write(show, x + 2, y, shTxt:sub(1, inner - 13), v.incinActive and colors.red or colors.lime, bg)
+    local bTxt = cfg("valveIncin") and "Incin:ON " or "Incin:OFF"
+    button(show, x + inner - #bTxt - 2, y, bTxt, { cmd = "cfgToggle", key = "valveIncin" }, false, cfg("valveIncin") and colors.red or colors.black)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local en, ad = cfg("valveEnabled"), cfg("valveAutoDump")
+    write(show, x + 2, y, "Valve:", colors.white, bg)
+    local bx = button(show, x + 9, y, en and "On" or "Off", { cmd = "cfgToggle", key = "valveEnabled" }, en, colors.black)
+    local adTxt = "Auto:" .. (ad == 0 and "Off" or (math.floor(ad * 100 + 0.5) .. "%"))
+    write(show, bx + 1, y, adTxt, ad == 0 and colors.lightGray or colors.cyan, bg)
+    local sbx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "valveAutoDump", delta = -1 }, false, colors.black)
+    button(show, sbx, y, "+", { cmd = "cfgStep", key = "valveAutoDump", delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local bTxt = "Batch:" .. fmtCompact(cfg("valveBatch"))
+    write(show, x + 2, y, bTxt, colors.white, bg)
+    local bx = button(show, x + 13, y, "-", { cmd = "cfgStep", key = "valveBatch", delta = -1 }, false, colors.black)
+    bx = button(show, bx, y, "+", { cmd = "cfgStep", key = "valveBatch", delta = 1 }, false, colors.black)
+    local kTxt = "Keep:" .. fmtLimit(cfg("valveKeep"))
+    write(show, bx + 1, y, kTxt, colors.lightBlue, bg)
+    local kbx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "valveKeep", delta = -1 }, false, colors.black)
+    button(show, kbx, y, "+", { cmd = "cfgStep", key = "valveKeep", delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  local hogSlots = math.max(0, maxY - y - 1)
+  local shown = 0
+  for _, h in ipairs(doctor.hogs) do
+    if shown >= hogSlots or y > maxY - 2 then break end
+    if not h.id:find("crystal") then
+      rowBg()
+      local nameW = math.max(8, inner - 22)
+      write(show, x + 2, y, (h.name .. (" "):rep(nameW)):sub(1, nameW) .. string.format(" %5s", fmtCompact(h.count)), colors.white, bg)
+      local bx = button(show, x + inner - 12, y, "Dmp", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
+      button(show, bx, y, "Excs", { cmd = "valveDump", id = h.id, mode = "excess" }, h.count > cfg("valveKeep"), colors.black)
+      y = y + 1
+      shown = shown + 1
+    end
+  end
+  if shown == 0 and y <= maxY - 2 then
+    rowBg()
+    write(show, x + 2, y, rsOnline and "No items in RS2 to dump." or "RS Bridge offline.", colors.lightGray, bg)
+    y = y + 1
+  end
+  if y <= maxY - 1 then
+    rowBg()
+    write(show, x + 2, y, (v.lastMsg or "Ready"):sub(1, inner - 2), colors.yellow, bg)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local bx = button(show, x + 2, y, "AutoBnd", { cmd = "valveBindAuto" }, cfg("valveBarrel") == "" and cfg("valveRelay") == "", colors.black)
+    bx = button(show, bx, y, "Brl>", { cmd = "valveNextBarrel" }, cfg("valveBarrel") ~= "", colors.black)
+    bx = button(show, bx, y, "Rel>", { cmd = "valveNextRelay" }, cfg("valveRelay") ~= "", colors.black)
+    bx = button(show, bx, y, "Sd:" .. (cfg("valveSide") or "front"):sub(1, 3), { cmd = "cfgStep", key = "valveSide", delta = 1 }, false, colors.black)
+    if bx + 7 <= x + inner then button(show, bx, y, "Close", { cmd = "close" }, false, colors.black) end
+    y = y + 1
+  end
+  return y - r0
+end
+
+function UI.drawDoctorVerify(show, x, y, inner, maxY, bg)
+  local r0, vr = y, doctor.verify
+  local function rowBg()
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+  end
+  if y <= maxY then
+    rowBg()
+    if vr.running then
+      local pTxt = string.format("Test %d/%d: %s", vr.done, vr.total, vr.cur or "")
+      write(show, x + 2, y, pTxt:sub(1, inner - 2), colors.yellow, bg)
+    else
+      local col = vr.fail > 0 and colors.orange or vr.pass > 0 and colors.lime or colors.white
+      write(show, x + 2, y, ("Result: " .. (vr.summary or "Not run yet")):sub(1, inner - 2), col, bg)
+    end
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local en, md, sk = cfg("verifyEnabled"), cfg("verifyMode"), cfg("verifySkipCrystals")
+    write(show, x + 2, y, "Ver:", colors.white, bg)
+    local bx = button(show, x + 6, y, en and "On" or "Off", { cmd = "cfgToggle", key = "verifyEnabled" }, en, colors.black)
+    write(show, bx, y, "Md:", colors.white, bg)
+    bx = button(show, bx + 3, y, md:upper(), { cmd = "verifyMode" }, md == "craft", colors.black)
+    write(show, bx, y, "Crys:", colors.white, bg)
+    button(show, bx + 5, y, sk and "Skip" or "Test", { cmd = "cfgToggle", key = "verifySkipCrystals" }, sk, colors.black)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local tm, cn, ac = cfg("verifyTimeout"), cfg("verifyCount"), cfg("verifyAutoCancel")
+    write(show, x + 2, y, "Tmo:" .. tm .. "s", colors.white, bg)
+    local bx = button(show, x + 10, y, "-", { cmd = "cfgStep", key = "verifyTimeout", delta = -1 }, false, colors.black)
+    bx = button(show, bx, y, "+", { cmd = "cfgStep", key = "verifyTimeout", delta = 1 }, false, colors.black)
+    write(show, bx, y, "N:" .. cn, colors.white, bg)
+    bx = button(show, bx + 4, y, "-", { cmd = "cfgStep", key = "verifyCount", delta = -1 }, false, colors.black)
+    bx = button(show, bx, y, "+", { cmd = "cfgStep", key = "verifyCount", delta = 1 }, false, colors.black)
+    button(show, math.max(bx, x + inner - 9), y, ac and "CnclOn" or "CnclOf", { cmd = "cfgToggle", key = "verifyAutoCancel" }, ac, colors.black)
+    y = y + 1
+  end
+  local listRows = math.max(1, maxY - y)
+  local pages = math.max(1, math.ceil(#vr.fails / listRows))
+  show.verPage = math.max(1, math.min(pages, show.verPage or 1))
+  if #vr.fails == 0 then
+    if y <= maxY - 1 then
+      rowBg()
+      local msg = vr.running and "Testing patterns live in RS2..." or vr.pass > 0 and "All tested patterns passed cleanly!" or "Press RunAll to verify all RS2 patterns."
+      write(show, x + 2, y, msg:sub(1, inner - 2), colors.lime, bg)
+      y = y + 1
+    end
+  else
+    local from = (show.verPage - 1) * listRows + 1
+    for i = from, math.min(#vr.fails, from + listRows - 1) do
+      if y > maxY - 1 then break end
+      local f = vr.fails[i]
+      rowBg()
+      local ln = string.format("%s %s: %s", f.kind == "skip" and "SKIP" or "FAIL", shortId(f.id), f.msg or "")
+      write(show, x + 2, y, ln:sub(1, inner - 2), f.kind == "skip" and colors.lightBlue or colors.orange, bg)
+      y = y + 1
+    end
+  end
+  if y <= maxY then
+    rowBg()
+    local bx = button(show, x + 2, y, "RunAll", { cmd = "verifyStart", onlyFailed = false }, vr.running and not vr.onlyFailed, colors.black)
+    bx = button(show, bx, y, "Retry", { cmd = "verifyStart", onlyFailed = true }, vr.running and vr.onlyFailed, colors.black)
+    bx = button(show, bx, y, "Stop", { cmd = "verifyStop" }, false, colors.black)
+    if pages > 1 then
+      bx = button(show, bx, y, "<", { cmd = "verPrev" }, false, colors.black)
+      bx = button(show, bx, y, ">", { cmd = "verNext", pages = pages }, false, colors.black)
+    end
+    bx = button(show, bx, y, "Cncl", { cmd = "verifyCancelAll" }, false, colors.black)
+    if bx + 7 <= x + inner then button(show, bx, y, "Close", { cmd = "close" }, false, colors.black) end
+    y = y + 1
+  end
+  return y - r0
+end
+
+function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
+  local r0, st = y, doctor.stock
+  local function rowBg()
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+  end
+  if y <= maxY then
+    rowBg()
+    write(show, x + 2, y, ("RS2: " .. (rsOnline and "Online" or "Offline") .. "  Auto-Stock: " .. (st.msg or "Idle")):sub(1, inner - 2), rsOnline and colors.cyan or colors.orange, bg)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local en, iv = cfg("stockEnabled"), cfg("stockInterval")
+    write(show, x + 2, y, "Enabled:", colors.white, bg)
+    local bx = button(show, x + 11, y, en and "On" or "Off", { cmd = "cfgToggle", key = "stockEnabled" }, en, colors.black)
+    write(show, bx + 1, y, "Every:" .. iv .. "s", colors.white, bg)
+    bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "stockInterval", delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "cfgStep", key = "stockInterval", delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  for _, entry in ipairs(DOCTOR.stockList) do
+    if y > maxY - 2 then break end
+    rowBg()
+    local goal = cfg(entry.key) or 0
+    local cur = rsStock[entry.id] or 0
+    local info = st.items[entry.id]
+    local tag = goal == 0 and "off" or (info and info.state) or (cur >= goal and "ok" or "wait")
+    local col = goal == 0 and colors.lightGray or cur >= goal and colors.lime or tag == "miss" and colors.orange or colors.yellow
+    local nameW = math.max(10, inner - 29)
+    local txt = string.format("%-" .. nameW .. "s %4s/%-4s [%s]", entry.label:sub(1, nameW), fmtCompact(cur), goal == 0 and "Off" or fmtCompact(goal), tag)
+    write(show, x + 2, y, txt:sub(1, inner - 9), col, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = entry.key, delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "cfgStep", key = entry.key, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  if y <= maxY - 1 then
+    rowBg()
+    write(show, x + 2, y, "Keeps Scaffolding & targets stocked via RS2 craft.", colors.lightGray, bg)
+    y = y + 1
+  end
+  if y <= maxY then
+    rowBg()
+    local bx = button(show, x + 2, y, "TopUp", { cmd = "stockNow" }, false, colors.black)
+    bx = button(show, bx, y, "Valve", { cmd = "docTab", tab = "valve" }, false, colors.black)
+    bx = button(show, bx, y, "Insp", { cmd = "docTab", tab = "inspect" }, false, colors.black)
+    button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
+    y = y + 1
+  end
+  return y - r0
+end
+
 function UI.drawDoctor(show, x, y, wide, maxY)
   local inner = wide - 2
   local bg = colors.gray
@@ -1736,57 +2355,23 @@ function UI.drawDoctor(show, x, y, wide, maxY)
     write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
   end
   if y <= maxY then
-    write(show, x + 1, y, (" Storage Doctor [" .. mode .. "]" .. (" "):rep(inner)):sub(1, inner), colors.yellow, colors.purple)
-    local bx = x + inner - 24
-    if bx > x + 18 then
-      bx = button(show, bx, y, show.docCtrlOnly and "Ctrl" or "All", { cmd = "docFilter" }, show.docCtrlOnly, colors.black)
-      bx = button(show, bx, y, "Inspect", { cmd = "docTab", tab = "inspect" }, tab == "inspect", colors.black)
-      button(show, bx, y, "Cfg", { cmd = "docTab", tab = "cfg" }, tab == "cfg", colors.black)
-    end
+    local hdr = inner >= 56 and (" Doctor [" .. mode .. "]") or (" Doc[" .. mode:sub(1, 3) .. "]")
+    write(show, x + 1, y, (hdr .. (" "):rep(inner)):sub(1, inner), colors.yellow, colors.purple)
+    local bx = math.max(x + 12, x + inner - 36)
+    bx = button(show, bx, y, "Insp", { cmd = "docTab", tab = "inspect" }, tab == "inspect", colors.black)
+    bx = button(show, bx, y, "Valve", { cmd = "docTab", tab = "valve" }, tab == "valve", colors.black)
+    bx = button(show, bx, y, "Verif", { cmd = "docTab", tab = "verify" }, tab == "verify", colors.black)
+    bx = button(show, bx, y, "Stock", { cmd = "docTab", tab = "stock" }, tab == "stock", colors.black)
+    button(show, bx, y, "Cfg", { cmd = "docTab", tab = "cfg" }, tab == "cfg", colors.black)
     y = y + 1
   end
 
-  if tab == "cfg" then
-    local function stepRow(label, valTxt, key, valCol)
-      if y > maxY then return end
-      rowBg()
-      write(show, x + 2, y, string.format("%-18s %s", label, valTxt), valCol or colors.white, bg)
-      local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = key, delta = -1 }, false, colors.black)
-      button(show, bx, y, "+", { cmd = "cfgStep", key = key, delta = 1 }, false, colors.black)
-      y = y + 1
-    end
-    if y <= maxY then
-      rowBg()
-      local mCol = mode == "auto" and colors.lime or mode == "advise" and colors.yellow or colors.lightGray
-      write(show, x + 2, y, string.format("%-18s %s", "Doctor mode:", mode), mCol, bg)
-      button(show, x + inner - 8, y, mode:upper(), { cmd = "docCycleMode" }, mode == "auto", colors.black)
-      y = y + 1
-    end
-    stepRow("High fill pause:", math.floor(cfg("docHigh") * 100 + 0.5) .. "%", "docHigh", colors.orange)
-    stepRow("Low fill resume:", math.floor(cfg("docLow") * 100 + 0.5) .. "%", "docLow", colors.lime)
-    stepRow("Crit fill stop:", math.floor(cfg("docCrit") * 100 + 0.5) .. "%", "docCrit", colors.red)
-    local sh = cfg("docShare")
-    stepRow("Item share cap:", sh == 0 and "Off" or (math.floor(sh * 100 + 0.5) .. "%"), "docShare", sh == 0 and colors.lightGray or colors.cyan)
-    local mf = cfg("docMinFree")
-    stepRow("Min free room:", mf == 0 and "Off" or fmtCompact(mf), "docMinFree", mf == 0 and colors.lightGray or colors.lightBlue)
-    if y <= maxY then
-      local ks = cfg("docKeepSafe")
-      rowBg()
-      write(show, x + 2, y, string.format("%-18s %s", "Protect keep/64k:", ks and "On" or "Off"), ks and colors.lime or colors.orange, bg)
-      button(show, x + inner - 5, y, ks and "On" or "Off", { cmd = "cfgToggle", key = "docKeepSafe" }, ks, colors.black)
-      y = y + 1
-    end
-    if y <= maxY then
-      rowBg()
-      local bx = button(show, x + 2, y, "Inspect", { cmd = "docTab", tab = "inspect" }, false, colors.black)
-      bx = button(show, bx, y, "Reset", { cmd = "docReset" }, false, colors.black)
-      button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
-      y = y + 1
-    end
-    return y - r0
-  end
+  if tab == "cfg" then return (y - r0) + UI.drawDoctorCfg(show, x, y, inner, maxY, bg, mode) end
+  if tab == "valve" then return (y - r0) + UI.drawDoctorValve(show, x, y, inner, maxY, bg) end
+  if tab == "verify" then return (y - r0) + UI.drawDoctorVerify(show, x, y, inner, maxY, bg) end
+  if tab == "stock" then return (y - r0) + UI.drawDoctorStock(show, x, y, inner, maxY, bg) end
 
-  -- Inspect tab: health summary + top storage hogs with 1-click toggle
+  -- Inspect tab: health summary + top storage hogs with 1-click toggle & quick dump
   local rsCap = (rsMaxDisk or 0) + (rsMaxExt or 0)
   if y <= maxY then
     rowBg()
@@ -1817,10 +2402,12 @@ function UI.drawDoctor(show, x, y, wide, maxY)
 
   if y <= maxY then
     rowBg()
-    write(show, x + 2, y, "Top storage hogs (held: " .. doctor.paused .. "):", colors.yellow, bg)
+    write(show, x + 2, y, "Top hogs (held:" .. doctor.paused .. "):", colors.yellow, bg)
+    button(show, x + inner - 7, y, show.docCtrlOnly and "Ctrl" or "All ", { cmd = "docFilter" }, show.docCtrlOnly, colors.black)
     y = y + 1
   end
 
+  local canDmp = cfg("valveEnabled") and doctor.valve.barrel ~= nil
   local maxHogs = math.min(6, math.max(1, maxY - y - 1))
   local viewHogs = {}
   for _, h in ipairs(doctor.hogs) do
@@ -1844,18 +2431,25 @@ function UI.drawDoctor(show, x, y, wide, maxY)
       local cntStr = fmtCompact(h.count)
       local s = h.slot
       local hasBtn = s ~= nil and works(s)
-      local btnW = 9
+      local btnW = canDmp and 13 or 9
       local nameW = math.max(8, inner - 14 - btnW)
       local label = (h.name .. (" "):rep(nameW)):sub(1, nameW)
       local col = h.overShare and colors.orange or (s and s.docPaused) and colors.magenta or colors.white
       write(show, x + 2, y, label .. " " .. string.format("%5s %s", cntStr, pctStr), col, bg)
+      local bx = x + inner - (hasBtn and (s.docPaused or (link(s) and link(s).off) and 5 or 7) or 7) - 1
+      if canDmp and not h.id:find("crystal") then
+        local dbx = button(show, x + inner - 12, y, "D", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
+        bx = dbx
+      else
+        bx = x + inner - 8
+      end
       if hasBtn then
         local paused = s.docPaused or (link(s) and link(s).off)
         local bTxt = paused and "Run" or "Pause"
         button(show, x + inner - #bTxt - 2, y, bTxt, { cmd = "docToggleSlot", slot = s }, paused, colors.black)
       else
-        local tag = h.genOnly and "det-cap" or "unmngd"
-        write(show, x + inner - #tag, y, tag, colors.lightGray, bg)
+        local tag = h.genOnly and "det" or "unm"
+        write(show, x + inner - #tag - 1, y, tag, colors.lightGray, bg)
       end
       y = y + 1
     end
@@ -2112,6 +2706,11 @@ function UI.drawStaticTop(show, maxY, byFloor, freeCount)
     else
       gPiece(dMode == "auto" and "OK" or "ADV", dMode == "auto" and colors.lime or colors.yellow)
     end
+    if doctor.valve.incinActive then
+      gPiece(" INCIN!", colors.red)
+    elseif doctor.verify.running then
+      gPiece(" VER", colors.yellow)
+    end
     y = y + 6
   end
 
@@ -2343,10 +2942,10 @@ local function drawMain(show, isTerm)
     local used = UI.drawSettings(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
   elseif show.doctor and w >= 60 then
-    local panelW = 54
+    local panelW = math.min(w - 2, 62)
     local px = 1
     local minPy = top + 1
-    local py = math.max(minPy, h - 12)
+    local py = math.max(minPy, h - 15)
     local panelIdx = #show.zones + 1
     local used = UI.drawDoctor(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
@@ -2753,6 +3352,8 @@ local function learnKnown()
     if l.sign then known[l.sign] = sid end
     for _, chest in ipairs(l.chests or {}) do known[chest] = sid end
   end
+  if cfg("valveBarrel") ~= "" then known[cfg("valveBarrel")] = "VALVE" end
+  if cfg("valveRelay") ~= "" then known[cfg("valveRelay")] = "VALVE" end
 end
 
 local function nextFree(relay)
@@ -3124,6 +3725,8 @@ local function act(what, show)
         end
         if what.key == "full" or what.key == "room" or what.key == "stuck" then readStore() end
         if what.key:sub(1, 3) == "doc" then doctor.run() end
+        if what.key:sub(1, 5) == "valve" then doctor.valveSync() end
+        if what.key:sub(1, 5) == "stock" then doctor.stockTick(true) end
         save()
       end
     elseif cmd == "cfgToggle" then
@@ -3133,12 +3736,69 @@ local function act(what, show)
       if what.key == "dropdown" and not nxt then show.open, show.pick, show.tune = nil, nil, nil end
       if what.key == "rsBridge" then readRS() end
       if what.key:sub(1, 3) == "doc" or what.key == "rsBridge" then doctor.run() end
+      if what.key:sub(1, 5) == "valve" then doctor.valveSync() end
+      if what.key:sub(1, 5) == "stock" then doctor.stockTick(true) end
       save()
+    elseif cmd == "valveDump" then
+      if what.mode == "excess" then
+        local cur = rsStock[what.id] or 0
+        local amt = math.min(4096, cur - cfg("valveKeep"))
+        doctor.valveDump(what.id, amt)
+      else
+        doctor.valveDump(what.id, cfg("valveBatch"))
+      end
+    elseif cmd == "valveBindAuto" then
+      saved.cfg = saved.cfg or {}
+      saved.cfg.valveBarrel, saved.cfg.valveRelay = nil, nil
+      learnKnown()
+      doctor.valveSync()
+      save()
+    elseif cmd == "valveNextBarrel" or cmd == "valveNextRelay" then
+      doctor.findValve()
+      local isB = (cmd == "valveNextBarrel")
+      local key = isB and "valveBarrel" or "valveRelay"
+      local cands = isB and doctor.valve.candsB or doctor.valve.candsR
+      saved.cfg = saved.cfg or {}
+      if #cands == 0 then
+        saved.cfg[key] = nil
+      else
+        local opts = { "" }
+        for _, n in ipairs(cands) do opts[#opts + 1] = n end
+        local nxt = stepIn(opts, cfg(key), 1, true)
+        saved.cfg[key] = (nxt ~= "") and nxt or nil
+      end
+      learnKnown()
+      doctor.valveSync()
+      save()
+    elseif cmd == "verifyStart" then
+      doctor.verify.onlyFailed = (what.onlyFailed == true)
+      doctor.verify.stop = false
+      doctor.verify.running = true
+      show.verPage = 1
+    elseif cmd == "verifyStop" then
+      doctor.verify.stop = true
+    elseif cmd == "verifyMode" then
+      saved.cfg = saved.cfg or {}
+      local nxt = (cfg("verifyMode") == "craft") and "check" or "craft"
+      saved.cfg.verifyMode = (nxt ~= CFG_DEF.verifyMode) and nxt or nil
+      save()
+    elseif cmd == "verifyCancelAll" then
+      local p = rsName and peripheral.wrap(rsName) or nil
+      if p and p.cancelCraftingTasks then pcall(p.cancelCraftingTasks, {}) end
+      doctor.verify.stop = true
+    elseif cmd == "verPrev" then
+      show.verPage = math.max(1, (show.verPage or 1) - 1)
+    elseif cmd == "verNext" then
+      show.verPage = math.min(what.pages or 1, (show.verPage or 1) + 1)
+    elseif cmd == "stockNow" then
+      doctor.stockTick(true)
     elseif cmd == "cfgReset" then
       saved.cfg = {}
+      learnKnown()
       readStore()
       readRS()
       doctor.run()
+      doctor.valveSync()
       save()
     elseif cmd == "pickPrev" then
       show.pickPage = math.max(1, show.pickPage - 1)
@@ -3303,6 +3963,42 @@ local function listen()
       redraw = shows[a] ~= nil
       if event == "peripheral_detach" then left[a] = now() end
       if shows[a] then findScreens() end
+    elseif event == "verify_run" then
+      local opts = type(a) == "table" and a or {}
+      saved.cfg = saved.cfg or {}
+      if opts.mode ~= nil then saved.cfg.verifyMode = (opts.mode ~= CFG_DEF.verifyMode) and opts.mode or nil end
+      if opts.timeout ~= nil then saved.cfg.verifyTimeout = (opts.timeout ~= CFG_DEF.verifyTimeout) and opts.timeout or nil end
+      if opts.count ~= nil then saved.cfg.verifyCount = (opts.count ~= CFG_DEF.verifyCount) and opts.count or nil end
+      if opts.skipCrystals ~= nil then saved.cfg.verifySkipCrystals = (opts.skipCrystals ~= CFG_DEF.verifySkipCrystals) and opts.skipCrystals or nil end
+      save()
+      if fs.exists("verify_report.txt") then fs.delete("verify_report.txt") end
+      doctor.verify.onlyFailed = (opts.onlyFailed == true)
+      doctor.verify.filter = (opts.filter and opts.filter ~= "") and opts.filter or nil
+      doctor.verify.stop = false
+      doctor.verify.running = true
+    elseif event == "valve_cmd" then
+      local opts = type(a) == "table" and a or {}
+      if opts.op == "incin" then
+        saved.cfg = saved.cfg or {}
+        saved.cfg.valveIncin = (opts.on == true) or nil
+        save()
+        doctor.valveSync()
+      elseif opts.op == "dump" then
+        doctor.valveDump(opts.id or "minecraft:cobblestone", opts.count or cfg("valveBatch"))
+      elseif opts.op == "stockNow" then
+        doctor.stockTick(true)
+      elseif opts.op == "status" then
+        local f = fs.open("valve_status.txt", "w")
+        if f then
+          f.write(textutils.serialize({
+            barrel = doctor.valve.barrel, relay = doctor.valve.relay,
+            brlItems = doctor.valve.brlItems, incinActive = doctor.valve.incinActive,
+            leverOn = doctor.valve.leverOn, lastMsg = doctor.valve.lastMsg,
+            stock = doctor.stock, candsB = doctor.valve.candsB, candsR = doctor.valve.candsR,
+          }))
+          f.close()
+        end
+      end
     else
       redraw = false
     end
@@ -3318,6 +4014,7 @@ findScreens()
 readPower()
 readRS()
 doctor.run()
+doctor.valveSync()
 do
   local jobs = {}
   for _, s in ipairs(list) do
@@ -3327,7 +4024,7 @@ do
 end
 if next(saved.slots) == nil then act("connect") end
 
-local ok, problem = pcall(parallel.waitForAny, listen, UI.refresh, control, watch, counting, measuring)
+local ok, problem = pcall(parallel.waitForAny, listen, UI.refresh, control, watch, counting, measuring, doctor.loop)
 save()
 local jobs, waiting = {}, 0
 for _, s in ipairs(list) do

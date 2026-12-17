@@ -25,7 +25,7 @@ One machine with everything around it, saved as one schematic and printed as one
 
 The spine in the middle of each floor is a brick too. It takes the three lines to all four rows. Rows 1 and 3 have their street on the other side, so their bricks are turned by 180°.
 
-Only the machine in the middle should be new. 69 of the 77 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
+Only the machine in the middle should be new. 70 of the 78 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
 
 ## 2. A new module, step by step
 
@@ -252,10 +252,12 @@ After Part 7 (Diamond crop and Infusion Altar running), upgrade the factory to m
      - `Cobblestone`, `Crimsite`, `Asurine`, `Andesite`, `Veridium`, `Diorite`, `Netherrack`, `Ochrum` (`speed: 2`, no fluid consumed) run at full `64/s`; `Mud` (`speed: 1`, no fluid consumed) runs at `32/s`.
      - `Stone` (`consumeLeft: true`) consumes adjacent water per cycle, but the plot's 2-wide water pool (`wet = [3, 4]`) regenerates indefinitely without draining (`WATER_STILL_PRESENT` verified live).
      - `Obsidian` (`consumeRight: true`) consumes adjacent lava per cycle, supplied by the fluid pipe from Floor 4 Lava.
-5. **Free bonus autocrafting patterns (`168` total in `setup/patterns.py 3 max` — `162/162` base + `6` Part 8 storage/management patterns):**
+5. **Free bonus & utility autocrafting patterns (`170` total in `setup/patterns.py 3 max` — `162/162` base + `8` Part 8 patterns):**
    - **Part 8 & RS2:** `sugar`, `speed_upgrade`, `stack_upgrade`, `external_storage`, `interface`, `redstone_block`, `iron_bars`, `peripheral_casing`, `rs_bridge`, `block_gen_diamond`, `wired_modem_full`, `redstone_relay`.
    - **Create tools & logistics:** `encased_chain_drive`, `speedometer`, `stressometer`, `wrench`, `goggles`, `filter`, `redstone_link`, `content_observer`, `rotation_speed_controller`, `adjustable_chain_gearshift`, `smart_chute`.
-   - **Vanilla redstone, building & tools:** `stone_brick_slab`, `repeater`, `observer`, `piston`, `sticky_piston`, `firework_rocket`, `diamond_pickaxe`.
+   - **Vanilla redstone, building & tools:** `stone_brick_slab`, `repeater`, `observer`, `piston`, `sticky_piston`, `firework_rocket`, `diamond_pickaxe`, `scaffolding`, `bamboo_block`.
+6. **Floor 1 Bamboo plot (`[1,32]`, `17` wide, Part 7, `F1-R3-S1`):** Waterless plot (`66` `minecraft:bamboo` shoots on `minecraft:dirt` over `66` `inferium_growth_accelerator`). Because Create's Mechanical Harvester does not cut bamboo stalks in 1.21.1, the arm uses **8 horizontal `create:mechanical_saw` blocks** at `l = 2` (glued to the oak plank arm and geared down via a 2-stage cog reduction to **16 RPM**, matching the tree arm) to harvest at level 2 while leaving the bottom shoot intact to regrow. Feeds the `scaffolding` and `bamboo_block` patterns.
+7. **Storage Overflow Valve + Toggleable Incinerator (inside `Storage and control`):** A buffer barrel at `(28,12,1)` connected to the CC wired network receives bulk exports from `rs_bridge.exportItem` and drops 64-stacks through a `create:smart_chute` into a pickup pit bordered by a waist-high `stone_brick_slab` curb (`(28,9,2)`). Underneath sits a **failsafe inverter**: a `redstone_wall_torch` (`(31,9,1)`) keeps a `sticky_piston` extended with a cobblestone floor sealing the `lava` source below by default (`SAFE` pickup mode). Powering that inverter block via either the manual `lever` (`(32,9,2)`) or the CC `redstone_relay` (`(32,9,0)`, `"front"`) extinguishes the torch, retracts the floor to burn dropped items in lava, and lights the `redstone_lamp` indicator (`(32,10,1)`).
 
 ## 4. Still open
 
