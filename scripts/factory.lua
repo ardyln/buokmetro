@@ -1273,7 +1273,7 @@ local function isSignMonitor(name, w)
   return false
 end
 
-local function addShow(name, target)
+local function addShow(name, target, signOverride)
   local w, h = target.getSize()
   local prev = shows[name]
   shows[name] = {
@@ -1284,9 +1284,12 @@ local function addShow(name, target)
     pick = prev and prev.pick or nil,
     tune = prev and prev.tune or nil,
     settings = prev and prev.settings or false,
+    doctor = prev and prev.doctor or false,
+    docTab = prev and prev.docTab or "inspect",
+    docCtrlOnly = prev and prev.docCtrlOnly or false,
     pickPage = prev and prev.pickPage or 1,
     mode = prev and prev.mode or "card",
-    isSign = isSignMonitor(name, w),
+    isSign = (signOverride ~= nil) and signOverride or isSignMonitor(name, w),
     lastKey = nil,
   }
 end
@@ -1300,10 +1303,15 @@ local function findScreens()
     if peripheral.hasType(name, "monitor") then
       local monitor = peripheral.wrap(name)
       local w0, _ = monitor.getSize()
-      local sign = signOwner[name] ~= nil or saved.wayfind[name] ~= nil or (not DIRECT[name] and w0 < 40)
-      monitor.setTextScale(sign and SIGN_SCALE or SCALE)
+      local scale = (monitor.getTextScale and monitor.getTextScale()) or SCALE
+      local w1 = w0 * scale
+      local sign = signOwner[name] ~= nil or saved.wayfind[name] ~= nil or (not DIRECT[name] and w1 < 25)
+      local wantScale = sign and SIGN_SCALE or SCALE
+      if not monitor.getTextScale or math.abs(scale - wantScale) > 0.01 then
+        monitor.setTextScale(wantScale)
+      end
       shows[name] = prevs[name]
-      addShow(name, monitor)
+      addShow(name, monitor, sign)
     end
   end
 end
@@ -2698,33 +2706,39 @@ local function drawConnect(show)
 end
 
 local function draw(forceSigns)
-  for name, show in pairs(shows) do
-    if show.isSign then
-      local key = signContentKey(name, show)
-      if forceSigns or key ~= show.lastKey then
-        show.lastKey = key
+  if UI.drawing then return end
+  UI.drawing = true
+  local ok, err = pcall(function()
+    for name, show in pairs(shows) do
+      if show.isSign then
+        local key = signContentKey(name, show)
+        if forceSigns or key ~= show.lastKey then
+          show.lastKey = key
+          show.win.setVisible(false)
+          show.win.setBackgroundColour(colors.black)
+          show.win.clear()
+          show.zones = {}
+          drawSign(name, show)
+          show.win.setVisible(true)
+        end
+      else
         show.win.setVisible(false)
         show.win.setBackgroundColour(colors.black)
         show.win.clear()
         show.zones = {}
-        drawSign(name, show)
+        if name == "term" and screen == "menu" then
+          drawMenu(show)
+        elseif name == "term" and screen == "connect" then
+          drawConnect(show)
+        else
+          drawMain(show, name == "term")
+        end
         show.win.setVisible(true)
       end
-    else
-      show.win.setVisible(false)
-      show.win.setBackgroundColour(colors.black)
-      show.win.clear()
-      show.zones = {}
-      if name == "term" and screen == "menu" then
-        drawMenu(show)
-      elseif name == "term" and screen == "connect" then
-        drawConnect(show)
-      else
-        drawMain(show, name == "term")
-      end
-      show.win.setVisible(true)
     end
-  end
+  end)
+  UI.drawing = false
+  if not ok then error(err, 0) end
 end
 
 -- ---- connecting slots to peripherals
@@ -3245,16 +3259,20 @@ local function pressed(show, x, y)
   end
 end
 
+function UI.refresh()
+  while running do
+    sleep(1)
+    if running then draw() end
+  end
+end
+
 local function listen()
-  local tick = os.startTimer(1)
   local new, newTimer, left = {}, nil, {}
   draw(true)
   while running do
     local event, a, b, c = os.pullEventRaw()
     local redraw = true
-    if event == "timer" and a == tick then
-      tick = os.startTimer(1)
-    elseif event == "timer" and a == newTimer then
+    if event == "timer" and a == newTimer then
       if screen == "connect" then arrived(new) end
       new = {}
     elseif event == "terminate" then
@@ -3309,7 +3327,7 @@ do
 end
 if next(saved.slots) == nil then act("connect") end
 
-local ok, problem = pcall(parallel.waitForAny, listen, control, watch, counting, measuring)
+local ok, problem = pcall(parallel.waitForAny, listen, UI.refresh, control, watch, counting, measuring)
 save()
 local jobs, waiting = {}, 0
 for _, s in ipairs(list) do
