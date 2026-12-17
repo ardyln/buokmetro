@@ -21,6 +21,7 @@ local DROPDOWN = true      -- true: tapping a slot on the main monitor opens a d
 local SIGNS = true         -- true: drive per-slot and wayfinding signs; false: switch signs off
 local AUTO_DETECT = true   -- true: identify modules from slot inventories when unambiguous
 local TOP_INFO = true      -- true: show static overview at the top and push clickable slots down into player reach
+local RS_BRIDGE = true     -- true: use Advanced Peripherals RS Bridge when connected for live stock & Keep/Cap limits
 
 -- Upgrade tier tables used in drop-downs and slot signs (looked up by module type, never by slot)
 local TIERS = {
@@ -237,12 +238,12 @@ for _, name in ipairs(FIRST) do FIRSTS[name] = true end
 
 local colour = {
   run = colors.lime, sleep = colors.lightGray, power = colors.orange, hand = colors.red,
-  store = colors.cyan, full = colors.yellow, still = colors.magenta, lost = colors.red, short = colors.orange, none = colors.gray,
+  store = colors.cyan, full = colors.yellow, cap = colors.lightBlue, still = colors.magenta, lost = colors.red, short = colors.orange, none = colors.gray,
 }
-local mark = { run = "\16", sleep = "z", power = "!", hand = "x", store = "s", full = "\19", still = "?", lost = "#", short = "o", none = "-" }
+local mark = { run = "\16", sleep = "z", power = "!", hand = "x", store = "s", full = "\19", cap = "=", still = "?", lost = "#", short = "o", none = "-" }
 local means = {
   { "run", "running" }, { "short", "no ingredients" }, { "sleep", "asleep" }, { "power", "no power" }, { "hand", "off" },
-  { "store", "storage full" }, { "full", "chest full" }, { "still", "stuck" }, { "lost", "not found" },
+  { "store", "storage full" }, { "full", "chest full" }, { "cap", "at stock cap" }, { "still", "stuck" }, { "lost", "not found" },
 }
 
 local now = os.clock
@@ -251,7 +252,7 @@ local saved = { version = 2, slots = {}, wayfind = {}, cfg = {}, guard = true, s
 local CFG_DEF = {
   idle = IDLE, full = FULL, room = ROOM, stuck = STUCK,
   diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM,
-  autoDetect = AUTO_DETECT, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN,
+  autoDetect = AUTO_DETECT, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN, rsBridge = RS_BRIDGE,
 }
 local function cfg(k)
   local v = saved.cfg and saved.cfg[k]
@@ -261,6 +262,9 @@ end
 local power = { load = 0, cap = 0, meter = false }
 local store, vaultItems -- vault slot fraction 0..1 and total items in the vault
 local vaultUsed, vaultSize, diskCount, diskSlots
+local rsName, rsOnline = nil, false
+local rsStock = {}
+local rsTotalItems, rsMaxDisk, rsMaxExt = 0, 0, 0
 local tight, stuck = false, false
 local tightDisks, lastFill, lastVaultItems = 0, nil, nil
 local diskSince, diskEst, lastStoreAt = nil, 0, nil
@@ -326,9 +330,19 @@ local function slotFullStop(s)
   return l ~= nil and l.fullStop == true
 end
 
+local function slotKeepMin(s)
+  local l = link(s)
+  return (l and l.keepMin) or 0
+end
+
+local function slotCapMax(s)
+  local l = link(s)
+  return (l and l.capMax) or 0
+end
+
 local function clearSlotOverrides(l)
   if not l then return end
-  l.priority, l.storeRule, l.keep, l.idle, l.fullStop, l.suManual = nil, nil, nil, nil, nil, nil
+  l.priority, l.storeRule, l.keep, l.idle, l.fullStop, l.suManual, l.keepMin, l.capMax = nil, nil, nil, nil, nil, nil, nil, nil
 end
 
 local function complete(s)
@@ -721,6 +735,87 @@ local function readStore()
   end
 end
 
+local function findRSBridge()
+  if rsName and peripheral.isPresent(rsName) then return rsName end
+  local p = peripheral.find("rs_bridge") or peripheral.find("rsBridge")
+  rsName = p and peripheral.getName(p) or nil
+  return rsName
+end
+
+local function readRS()
+  if not cfg("rsBridge") then
+    rsOnline, rsStock, rsTotalItems, rsMaxDisk, rsMaxExt = false, {}, 0, 0, 0
+    return
+  end
+  local name = findRSBridge()
+  if not name then
+    rsOnline, rsStock, rsTotalItems, rsMaxDisk, rsMaxExt = false, {}, 0, 0, 0
+    return
+  end
+  local p = peripheral.wrap(name)
+  if not p then rsOnline = false; return end
+  local online = true
+  if p.isConnected then
+    local ok, v = pcall(p.isConnected)
+    if ok and v == false then online = false end
+  end
+  if online and p.isOnline then
+    local ok, v = pcall(p.isOnline)
+    if ok and v == false then online = false end
+  end
+  if not online then
+    rsOnline = false
+    return
+  end
+
+  local stock, total = {}, 0
+  local okI, items
+  if p.getItems then
+    okI, items = pcall(p.getItems, {})
+    if not okI or type(items) ~= "table" then okI, items = pcall(p.getItems) end
+  elseif p.listItems then
+    okI, items = pcall(p.listItems)
+  end
+  if okI and type(items) == "table" then
+    for _, it in ipairs(items) do
+      local id = it.name or it.id
+      local cnt = it.count or it.amount or 0
+      if id and cnt > 0 then
+        stock[id] = (stock[id] or 0) + cnt
+        total = total + cnt
+      end
+    end
+  end
+
+  local okF, fluids
+  if p.getFluids then
+    okF, fluids = pcall(p.getFluids, {})
+    if not okF or type(fluids) ~= "table" then okF, fluids = pcall(p.getFluids) end
+  elseif p.listFluids then
+    okF, fluids = pcall(p.listFluids)
+  end
+  if okF and type(fluids) == "table" then
+    for _, fl in ipairs(fluids) do
+      local id = fl.name or fl.id
+      local cnt = fl.count or fl.amount or 0
+      if id and cnt > 0 then
+        stock[id] = (stock[id] or 0) + cnt
+      end
+    end
+  end
+
+  local maxD, maxE = 0, 0
+  if p.getMaxItemDiskStorage then
+    local ok, v = pcall(p.getMaxItemDiskStorage)
+    if ok and type(v) == "number" and v > 0 then maxD = v end
+  end
+  if p.getMaxItemExternalStorage then
+    local ok, v = pcall(p.getMaxItemExternalStorage)
+    if ok and type(v) == "number" and v > 0 then maxE = v end
+  end
+  rsOnline, rsStock, rsTotalItems, rsMaxDisk, rsMaxExt = true, stock, total, maxD, maxE
+end
+
 -- Returns count of target (if given) and records all seen IDs for auto-detection.
 local function amount(s, chest, what)
   local n = 0
@@ -833,6 +928,16 @@ local function choose()
       local sr = slotStoreRule(s)
       local runDisk = sr == "keep" or (sr == "auto" and (diskIt or keepIt or firstIt))
       local runStuck = keepIt or (mname and FIRSTS[mname])
+      local keepMin = slotKeepMin(s)
+      local capMax = slotCapMax(s)
+      local lowIng = rsOnline and mod and mod.item and keepMin > 0 and (rsStock[mod.item] or 0) < keepMin
+      local atCap = false
+      if rsOnline and mod and mod.makes and capMax > 0 then
+        local curOut = rsStock[mod.makes] or 0
+        local resumeAt = math.max(0, capMax - math.max(1, math.floor(capMax * 0.05)))
+        if s.atCap then atCap = curOut >= resumeAt else atCap = curOut >= capMax end
+      end
+      s.atCap = atCap
       if l.off or (saved.stopped and not keepIt) then
         s.why = "hand"
       elseif tight and ((stuck and not runStuck) or (not stuck and not runDisk)) then
@@ -841,6 +946,10 @@ local function choose()
         s.why = "sleep"
       elseif slotFullStop(s) and s.full then
         s.why = "full"
+      elseif lowIng then
+        s.why = "short"
+      elseif atCap then
+        s.why = "cap"
       elseif su(s) > room then
         s.why = "power"
       else
@@ -908,7 +1017,10 @@ local function watch()
   local round = 0
   while running do
     readMachines()
-    if round % 3 == 0 then readChests() end
+    if round % 3 == 0 then
+      readChests()
+      readRS()
+    end
     if round % 15 == 0 then readStore() end
     round = round + 1
     sleep(2)
@@ -1069,9 +1181,23 @@ local ROOM_STEPS = { 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 }
 local STUCK_STEPS = { 0.8, 0.85, 0.9, 0.95, 0.98, 0.99 }
 local GRACE_STEPS = { 15, 30, 60, 120, 300 }
 local CHEST_STEPS = { 0, 1, 2, 3, 4, 6 }
+local KEEP_MIN_STEPS = { 0, 16, 64, 256, 1024, 4096, 16384 }
+local CAP_MAX_STEPS = { 0, 64, 256, 1024, 4096, 16384, 65536 }
 
 local function fmtIdle(v)
   return v == 0 and "Off" or (v .. "s")
+end
+
+local function fmtCompact(n)
+  n = math.floor((n or 0) + 0.5)
+  if n >= 1000000 then return string.format("%.1fM", n / 1000000) end
+  if n >= 10000 then return string.format("%dk", math.floor(n / 1000 + 0.5)) end
+  if n >= 1000 then return string.format("%.1fk", n / 1000) end
+  return tostring(n)
+end
+
+local function fmtLimit(v)
+  return (not v or v == 0) and "Off" or fmtCompact(v)
 end
 
 local function slotRuleSummary(s)
@@ -1083,6 +1209,8 @@ local function slotRuleSummary(s)
   if l.keep ~= nil then tags[#tags + 1] = l.keep and "Keep" or "NoKeep" end
   if l.idle ~= nil then tags[#tags + 1] = "Slp:" .. fmtIdle(l.idle) end
   if l.fullStop then tags[#tags + 1] = "FullStop" end
+  if l.keepMin and l.keepMin > 0 then tags[#tags + 1] = "Kp:" .. fmtCompact(l.keepMin) end
+  if l.capMax and l.capMax > 0 then tags[#tags + 1] = "Cap:" .. fmtCompact(l.capMax) end
   if l.suManual then tags[#tags + 1] = "SU*" end
   return #tags > 0 and table.concat(tags, ",") or nil
 end
@@ -1124,7 +1252,19 @@ local function drawDropPanel(show, s, x, y, wide, maxY)
     local suTag = thousands(su(s)) .. (l and l.suManual and "* SU" or " SU")
     ln("Rate: " .. rStr .. "  " .. suTag .. rpmStr, colors.lightBlue)
     local chStr = s.chestSize and ("  Chest: " .. s.chestUsed .. "/" .. s.chestSize) or ""
-    ln("RS2: " .. mod.reserve .. chStr, colors.lightGray)
+    if rsOnline then
+      local stkStr
+      if mod.item and mod.makes then
+        stkStr = "Stock: " .. fmtCompact(rsStock[mod.item] or 0) .. " -> " .. fmtCompact(rsStock[mod.makes] or 0)
+      elseif mod.makes then
+        stkStr = "Stock: " .. fmtCompact(rsStock[mod.makes] or 0)
+      else
+        stkStr = "RS2: " .. mod.reserve
+      end
+      ln(stkStr .. chStr, colors.cyan)
+    else
+      ln("RS2: " .. mod.reserve .. chStr, colors.lightGray)
+    end
     local rules = slotRuleSummary(s)
     local stLine = "State: " .. (stateLabel[st] or st) .. (rules and ("  [" .. rules .. "]") or "")
     ln(stLine, st == "run" and colors.lime or colors.white)
@@ -1230,6 +1370,26 @@ local function drawSlotControls(show, s, x, y, wide, maxY)
     y = y + 1
   end
 
+  if mod and mod.item and y <= maxY then
+    local km = slotKeepMin(s)
+    rowBg()
+    local hint = (not rsOnline and km > 0) and " (no RS)" or ""
+    write(show, x + 2, y, "Keep ing:   " .. fmtLimit(km) .. hint, km > 0 and (rsOnline and colors.cyan or colors.orange) or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "keepMin", slot = s, delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "keepMin", slot = s, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+
+  if mod and mod.makes and y <= maxY then
+    local cm = slotCapMax(s)
+    rowBg()
+    local hint = (not rsOnline and cm > 0) and " (no RS)" or ""
+    write(show, x + 2, y, "Stock cap:  " .. fmtLimit(cm) .. hint, cm > 0 and (rsOnline and colors.lightBlue or colors.orange) or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "capMax", slot = s, delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "capMax", slot = s, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+
   if y <= maxY then
     local suVal = su(s)
     local man = l and l.suManual
@@ -1250,8 +1410,9 @@ local function drawSlotControls(show, s, x, y, wide, maxY)
   end
 
   if y <= maxY then
-    local rNote = "RS2 limit:  " .. (mod and mod.reserve or "none") .. " (at block)"
-    write(show, x + 1, y, (" " .. rNote .. (" "):rep(inner)):sub(1, inner), colors.lightGray, bg)
+    local rsTag = rsOnline and "RS Bridge OK" or "no RS Bridge"
+    local rNote = "Det: " .. (mod and mod.reserve or "none") .. "  [" .. rsTag .. "]"
+    write(show, x + 1, y, (" " .. rNote .. (" "):rep(inner)):sub(1, inner), rsOnline and colors.cyan or colors.lightGray, bg)
     y = y + 1
   end
 
@@ -1312,6 +1473,7 @@ local function drawSettings(show, x, y, wide, maxY)
   togRow("Auto-detect:", "autoDetect")
   togRow("Top overview:", "topInfo")
   togRow("Slot signs:", "signs")
+  togRow("RS2 bridge:", "rsBridge")
 
   if y <= maxY then
     rowBg()
@@ -1376,9 +1538,23 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
 
   if maxY >= 2 then
     local vTxt, vPart, vBar
-    local dStr = diskSlots and ("Disks: " .. (diskCount or 0) .. "/" .. diskSlots) or ("Disks: " .. (diskCount or 0))
+    local dStr = (diskSlots and diskSlots > 0) and ("Disks: " .. (diskCount or 0) .. "/" .. diskSlots) or ("Disks: " .. (diskCount or 0))
     local fullLim = cfg("full")
-    if store then
+    local rsCap = (rsMaxDisk or 0) + (rsMaxExt or 0)
+    if rsOnline and rsCap > 0 then
+      local rsPct = math.floor(math.min(1, rsTotalItems / rsCap) * 100 + 0.5)
+      local vPct = store and math.floor(store * 100 + 0.5) or nil
+      local badge = fullLim >= 2 and " Guard OFF" or stuck and " STUCK" or tight and " DISK" or ""
+      vTxt = " RS2: " .. rsPct .. "% (" .. fmtCompact(rsTotalItems) .. "/" .. fmtCompact(rsCap) .. ")" .. (vPct and ("  Vault: " .. vPct .. "%") or "")
+      local rSide = dStr .. badge .. " "
+      if w >= #vTxt + #rSide + 1 then
+        vTxt = vTxt .. (" "):rep(w - #vTxt - #rSide) .. rSide
+      else
+        vTxt = (vTxt .. "  " .. rSide .. (" "):rep(w)):sub(1, w)
+      end
+      vPart = (tight or stuck) and (store or 1) or math.min(1, math.max(0, rsTotalItems / rsCap))
+      vBar = stuck and colors.red or (tight or (store and store >= fullLim)) and colors.orange or colors.cyan
+    elseif store then
       local pct = math.floor(store * 100 + 0.5)
       local badge = fullLim >= 2 and " Guard OFF" or stuck and " STUCK" or tight and " DISK" or ""
       vTxt = " Vault: " .. pct .. "% (" .. thousands(vaultUsed or 0) .. "/" .. thousands(vaultSize or 0) .. ")  " .. thousands(vaultItems or 0) .. " items"
@@ -1401,7 +1577,7 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
     write(show, vCut + 1, 2, vTxt:sub(vCut + 1), colors.white, colors.gray)
   end
 
-  local states = { "run", "short", "sleep", "power", "hand", "store", "full", "still", "lost" }
+  local states = { "run", "short", "sleep", "power", "hand", "store", "full", "cap", "still", "lost" }
   local cnt, flStats = {}, { {}, {}, {}, {} }
   for _, st in ipairs(states) do cnt[st] = 0 end
   for f = 1, 4 do for _, st in ipairs(states) do flStats[f][st] = 0 end end
@@ -1469,7 +1645,7 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
     drawStat(c2, y + 3, mark.power, colour.power, "No power:", cnt.power)
     drawStat(c2, y + 4, "?/#", colors.magenta, "Bad:", cnt.still + cnt.lost)
 
-    local chipOrder = { "store", "full", "short", "power", "hand", "still", "lost", "sleep" }
+    local chipOrder = { "store", "full", "cap", "short", "power", "hand", "still", "lost", "sleep" }
     for f = 1, 4 do
       local ry = y + f
       local totalF = #byFloor[f] + (freeCount[f] or 0)
@@ -1497,6 +1673,10 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
     local modeTxt = "Auto:" .. autoN .. "  Man:" .. manN
     write(show, lx, gy, modeTxt:sub(1, mid - lx - 1), colors.lightGray)
     lx = lx + #modeTxt
+    if rsOnline and lx + 7 < mid then
+      write(show, lx, gy, "  RS2:ON", colors.lime)
+      lx = lx + 8
+    end
     if unassignedN > 0 and lx + 9 < mid then
       local uTxt = " Unasgn:" .. unassignedN
       write(show, lx, gy, uTxt:sub(1, mid - lx - 1), colors.orange)
@@ -1604,8 +1784,9 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
       { mark.sleep, colour.sleep, " asleep" }, { mark.power, colour.power, " no power" }, { mark.hand, colour.hand, " off" },
     }
     local l2 = {
-      { mark.store, colour.store, " storage full" }, { mark.full, colour.full, " chest full" },
-      { mark.still, colour.still, " stuck" }, { mark.lost, colour.lost, " not found" }, { "!", colors.orange, " mismatch" },
+      { mark.store, colour.store, " storage" }, { mark.full, colour.full, " chest full" },
+      { mark.cap, colour.cap, " at cap" }, { mark.still, colour.still, " stuck" },
+      { mark.lost, colour.lost, " lost" }, { "!", colors.orange, " mismatch" },
     }
     for rowOff, rowItems in ipairs({ l1, l2 }) do
       local lx = 2
@@ -1753,7 +1934,7 @@ local function drawMain(show, isTerm)
     local panelW = 44
     local px = 1
     local minPy = top + 1
-    local py = math.max(minPy, h - 12)
+    local py = math.max(minPy, h - 13)
     local panelIdx = #show.zones + 1
     local used = drawSettings(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
@@ -1762,7 +1943,7 @@ local function drawMain(show, isTerm)
     local panelW = 42
     local px = math.max(1, math.min(openX, w - panelW + 1))
     local minPy = top + 1
-    local maxPy = show.pick and math.max(minPy, h - 15) or show.tune and math.max(minPy, h - 12) or math.max(minPy, h - 11)
+    local maxPy = show.pick and math.max(minPy, h - 15) or show.tune and math.max(minPy, h - 13) or math.max(minPy, h - 11)
     local py = math.max(minPy, math.min(openY, maxPy))
     local panelIdx = #show.zones + 1
     local used
@@ -1824,6 +2005,8 @@ local function signContentKey(name, show)
     tostring(n), tostring(unit), tostring(su(s)), tostring(l and l.suManual),
     tostring(slotPriority(s)), tostring(slotStoreRule(s)), tostring(slotKeep(s)),
     tostring(slotIdle(s)), tostring(slotFullStop(s)), tostring(side(s)),
+    tostring(slotKeepMin(s)), tostring(slotCapMax(s)), tostring(rsOnline),
+    rsOnline and mod and mod.makes and tostring(rsStock[mod.makes] or 0) or "",
     tostring(s.conflict or ""), tostring(curT and curT.name or ""),
   }, "|")
 end
@@ -1936,19 +2119,30 @@ local function drawSign(name, show)
     write(show, 1, 6, (" Full:  " .. (fsOn and "On" or "Off")):sub(1, w - 7), fsOn and colors.lime or colors.white)
     button(show, math.max(2, w - 5), 6, fsOn and "On" or "Off", { cmd = "fullStop", slot = s }, fsOn)
 
-    local man = l and l.suManual
-    write(show, 1, 7, (" SU:    " .. thousands(su(s)) .. (man and "*" or "")):sub(1, w - 12), man and colors.yellow or colors.lightBlue)
-    bx = button(show, math.max(2, w - 11), 7, "-", { cmd = "su", slot = s, delta = -64 })
-    bx = button(show, bx, 7, "+", { cmd = "su", slot = s, delta = 64 })
-    button(show, bx, 7, "A", { cmd = "suAuto", slot = s }, not man)
-
-    if works(s) and h >= 9 then
-      write(show, 1, 8, (" Side:  " .. side(s)):sub(1, w - 9), colors.white)
-      bx = button(show, math.max(2, w - 7), 8, "<", { cmd = "relaySide", slot = s, delta = -1 })
-      button(show, bx, 8, ">", { cmd = "relaySide", slot = s, delta = 1 })
+    local km = slotKeepMin(s)
+    local cm = slotCapMax(s)
+    if mod and mod.item then
+      write(show, 1, 7, (" Keep:  " .. fmtLimit(km)):sub(1, w - 9), km > 0 and (rsOnline and colors.cyan or colors.orange) or colors.white)
+      bx = button(show, math.max(2, w - 7), 7, "-", { cmd = "keepMin", slot = s, delta = -1 })
+      button(show, bx, 7, "+", { cmd = "keepMin", slot = s, delta = 1 })
+    elseif works(s) then
+      write(show, 1, 7, (" Side:  " .. side(s)):sub(1, w - 9), colors.white)
+      bx = button(show, math.max(2, w - 7), 7, "<", { cmd = "relaySide", slot = s, delta = -1 })
+      button(show, bx, 7, ">", { cmd = "relaySide", slot = s, delta = 1 })
     end
+
+    if mod and mod.makes and h >= 9 then
+      write(show, 1, 8, (" Cap:   " .. fmtLimit(cm)):sub(1, w - 9), cm > 0 and (rsOnline and colors.lightBlue or colors.orange) or colors.white)
+      bx = button(show, math.max(2, w - 7), 8, "-", { cmd = "capMax", slot = s, delta = -1 })
+      button(show, bx, 8, "+", { cmd = "capMax", slot = s, delta = 1 })
+    end
+
     if h >= 10 then
-      write(show, 1, 9, (" RS2: " .. (mod and mod.reserve or "none") .. " (block)"):sub(1, w), colors.lightGray)
+      local man = l and l.suManual
+      write(show, 1, 9, (" SU:    " .. thousands(su(s)) .. (man and "*" or "")):sub(1, w - 12), man and colors.yellow or colors.lightBlue)
+      bx = button(show, math.max(2, w - 11), 9, "-", { cmd = "su", slot = s, delta = -64 })
+      bx = button(show, bx, 9, "+", { cmd = "su", slot = s, delta = 64 })
+      button(show, bx, 9, "A", { cmd = "suAuto", slot = s }, not man)
     end
     bx = button(show, 1, h, "Reset", { cmd = "resetSlot", slot = s })
     if st == "sleep" or st == "short" then
@@ -1965,7 +2159,12 @@ local function drawSign(name, show)
       write(show, 1, 3, (" " .. ioTxt):sub(1, w), colors.white)
       local n, unit = rate(s)
       write(show, 1, 4, (" Rate: " .. (n and (n .. unit .. "/m") or "--") .. " - " .. thousands(su(s)) .. " SU"):sub(1, w), colors.lightBlue)
-      write(show, 1, 5, (" Reserve: " .. mod.reserve):sub(1, w), colors.lightGray)
+      if rsOnline and mod.makes then
+        local stk = mod.item and (fmtCompact(rsStock[mod.item] or 0) .. " -> " .. fmtCompact(rsStock[mod.makes] or 0)) or fmtCompact(rsStock[mod.makes] or 0)
+        write(show, 1, 5, (" Stock: " .. stk):sub(1, w), colors.cyan)
+      else
+        write(show, 1, 5, (" Reserve: " .. mod.reserve):sub(1, w), colors.lightGray)
+      end
       if s.conflict then
         write(show, 1, 6, (" ! Looks like " .. s.conflict):sub(1, w), colors.orange)
         local bx = button(show, 2, 7, "Use", { cmd = "useConflict", slot = s }, true)
@@ -2369,6 +2568,21 @@ local function act(what, show)
         l.fullStop = (not slotFullStop(s)) or nil
         save()
       end
+    elseif cmd == "keepMin" then
+      local l = link(s)
+      if l then
+        local nxt = stepIn(KEEP_MIN_STEPS, slotKeepMin(s), what.delta, false)
+        l.keepMin = nxt > 0 and nxt or nil
+        save()
+      end
+    elseif cmd == "capMax" then
+      local l = link(s)
+      if l then
+        local nxt = stepIn(CAP_MAX_STEPS, slotCapMax(s), what.delta, false)
+        l.capMax = nxt > 0 and nxt or nil
+        s.atCap = false
+        save()
+      end
     elseif cmd == "su" then
       local l = link(s)
       if l then
@@ -2428,10 +2642,12 @@ local function act(what, show)
       local nxt = not cfg(what.key)
       saved.cfg[what.key] = (nxt ~= CFG_DEF[what.key]) and nxt or nil
       if what.key == "dropdown" and not nxt then show.open, show.pick, show.tune = nil, nil, nil end
+      if what.key == "rsBridge" then readRS() end
       save()
     elseif cmd == "cfgReset" then
       saved.cfg = {}
       readStore()
+      readRS()
       save()
     elseif cmd == "pickPrev" then
       show.pickPage = math.max(1, show.pickPage - 1)
@@ -2605,6 +2821,7 @@ load()
 learnKnown()
 findScreens()
 readPower()
+readRS()
 do
   local jobs = {}
   for _, s in ipairs(list) do
