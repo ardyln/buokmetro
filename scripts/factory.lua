@@ -1,109 +1,238 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
--- Shows every machine of the floor plan on one monitor with what it makes per minute,
--- switches them on and off, and keeps the power from being overloaded. How to use it: docs/scripts.md
-local version = "0.3.0"
+-- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
+-- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
+local version = "0.4.0"
 
 -- Settings you can change
-local SCALE = 0.5   -- text size on the monitor
-local IDLE = 120    -- seconds without ingredients before a machine goes to sleep
-local FIRST = { "Fast Alternators", "Oak Log", "Charcoal" } -- these get power first, then the list below in order
+local SCALE = 0.5          -- text size on the main monitor
+local SIGN_SCALE = 0.5     -- text size on per-slot and wayfinding signs
+local IDLE = 120           -- seconds without ingredients before a machine goes to sleep
+local FIRST = { "Fast Alternators", "Oak Log", "Charcoal" } -- these get power first, then slots in order
 local KEEP = { ["Fast Alternators"] = true }                -- "Stop all" leaves these on: they run the storage
-local WINDOW = 15   -- seconds it counts a group of machines before it goes on to the next group
-local GROUP = 12    -- machines in a group. It looks at them every tick, so more of them cost the server more
-local FILE = ".factory" -- remembers the connections, what you switched off, and the loads it measured
-local FULL, ROOM = 0.5, 0.3 -- when the vault is this full, only the machines the 64k disks need go on running,
-                            -- until a new disk is in a Disk Drive or the vault is down to ROOM. FULL = 2 switches this off
-local STUCK = 0.95          -- this full, everything but the power waits, so the disk orders can finish from what is there
--- The machines the 64k disks need. The new disks are what makes room, so these never stop for a full storage
-local DISKS = { ["Crushed Iron"] = true, ["Crimsite"] = true, ["Red Wool"] = true, ["Iron Nugget"] = true, ["String"] = true, ["Cobblestone"] = true, ["Slime Essence"] = true, ["Sand"] = true, ["Nether Quartz"] = true, ["Diorite"] = true, ["Gravel"] = true, ["Glass"] = true, ["Basic Processor"] = true, ["Crushed Gold"] = true, ["Slimeball"] = true, ["Gold Ingot"] = true, ["Silicon"] = true, ["Improved Proc."] = true, ["Advanced Proc."] = true, ["Ochrum"] = true, ["Lava"] = true, ["Diamond"] = true, ["Redstone Essence"] = true }
-local FIRSTS = {}
-for _, name in ipairs(FIRST) do FIRSTS[name] = true end -- the power comes first, also when the storage is full
+local WINDOW = 15          -- seconds it counts a group of machines before it goes on to the next group
+local GROUP = 12           -- machines in a group. It looks at them every tick, so more cost the server more
+local FILE = ".factory"    -- remembers slot links, modules, what you switched off, and measured loads
+local FULL, ROOM = 0.5, 0.3 -- when the vault is this full, only 64k-disk modules keep running until a new disk or ROOM. FULL = 2 turns this off
+local STUCK = 0.95         -- at this vault fill, everything except power waits so crafting has room for new disks
+local DISK_GRACE = 60      -- seconds after a new disk goes in before backed-up output chests re-arm the guard
+local FULL_CHESTS = 2      -- how many backed-up output chests re-arm the guard when the vault stays full (0 = off)
+local DISK_ROOM = 65536    -- estimated items produced after a new disk before re-arming (0 = off)
+local DROPDOWN = true      -- true: tapping a slot on the main monitor opens a detail panel; false: toggles off/on directly
+local SIGNS = true         -- true: drive per-slot and wayfinding signs; false: switch signs off
+local AUTO_DETECT = true   -- true: identify modules from slot inventories when unambiguous
 
--- The machines, in the order you walk past them: floor by floor, row by row, left to right.
--- Change the list if your floors are different.
--- { floor, name, what it works on, what it makes, chests with a modem, side of the relay that faces the clutch, power in SU, times, arm }
--- A machine that names nothing to work on never goes to sleep. The power is a first guess, the program measures it.
--- Without a side there is no relay: that machine can't be switched off. times: how many blocks like the one with the modem the plot has
--- arm: true for a farm that hands over through a Portable Storage Interface
-local MACHINES = {
-  { 1, "Sugar Cane", nil, "minecraft:sugar_cane", 1, "left", 256, nil, true },
-  { 1, "Oak Log", nil, "minecraft:oak_log", 1, "left", 64, nil, true },
-  { 1, "Crushed Iron", "create:crimsite", "create:crushed_raw_iron", 2, "left", 1024 },
-  { 1, "Crushed Zinc", "create:asurine", "create:crushed_raw_zinc", 2, "left", 1024 },
-  { 1, "Stripped Oak Log", "minecraft:oak_log", "minecraft:stripped_oak_log", 2, "left", 256 },
-  { 1, "Crimsite", nil, "create:crimsite", 1, nil, 0, 4 },
-  { 1, "Red Wool", nil, "minecraft:red_wool", 3, "left", 768 },
-  { 1, "Oak Planks", "minecraft:stripped_oak_log", "minecraft:oak_planks", 2, "left", 256 },
-  { 1, "Iron Nugget", "create:crushed_raw_iron", "minecraft:iron_nugget", 2, "right", 384 },
-  { 1, "Slime Essence", nil, "mysticalagriculture:slime_essence", 1, "left", 256, nil, true },
-  { 1, "String", "minecraft:red_wool", "minecraft:string", 2, "left", 256 },
-  { 1, "Cobblestone", nil, "minecraft:cobblestone", 1, nil, 0, 4 },
-  { 1, "Stone", nil, "minecraft:stone", 1, nil, 0, 4 },
-  { 1, "Asurine", nil, "create:asurine", 1, nil, 0, 4 },
-  { 1, "Smooth Stone", "minecraft:stone", "minecraft:smooth_stone", 2, "right", 384 },
-  { 1, "Gunpowder", "create:crushed_raw_zinc", "minecraft:gunpowder", 2, "right", 384 },
-  { 1, "Stone Bricks", "minecraft:stone", "minecraft:stone_bricks", 2, "left", 256 },
-  { 2, "Inferium Essence", nil, "mysticalagriculture:inferium_essence", 1, "left", 256, nil, true },
-  { 2, "Sand", "minecraft:gravel", "minecraft:sand", 2, "left", 1024 },
-  { 2, "Crushed Copper", "create:veridium", "create:crushed_raw_copper", 2, "left", 1024 },
-  { 2, "Nether Quartz", "minecraft:diorite", "minecraft:quartz", 2, "left", 1024 },
-  { 2, "Gravel", "minecraft:cobblestone", "minecraft:gravel", 2, "left", 256 },
-  { 2, "Andesite Alloy", "minecraft:andesite", "create:andesite_alloy", 2, "left", 256 },
-  { 2, "Andesite", nil, "minecraft:andesite", 1, nil, 0, 4 },
-  { 2, "Iron Sheet", "minecraft:iron_ingot", "create:iron_sheet", 2, "left", 512 },
-  { 2, "Kelp", nil, "minecraft:kelp", 1, "left", 256, nil, true },
-  { 2, "Shaft", "create:andesite_alloy", "create:shaft", 2, "left", 256 },
-  { 2, "Wood Essence", nil, "mysticalagriculture:wood_essence", 1, "left", 256, nil, true },
-  { 2, "Charcoal", "minecraft:oak_log", "minecraft:charcoal", 2, "right", 384 },
-  { 2, "Golden Sheet", "minecraft:gold_ingot", "create:golden_sheet", 2, "left", 512 },
-  { 2, "Netherrack", nil, "minecraft:netherrack", 1, nil, 0, 4 },
-  { 2, "Veridium", nil, "create:veridium", 1, nil, 0, 4 },
-  { 2, "Glass", "minecraft:sand", "minecraft:glass", 2, "right", 384 },
-  { 2, "Dried Kelp", "minecraft:kelp", "minecraft:dried_kelp", 2, "right", 384 },
-  { 2, "Andesite Casing", "minecraft:stripped_oak_log", "create:andesite_casing", 2, "left", 256 },
-  { 2, "Copper Ingot", "create:crushed_raw_copper", "minecraft:copper_ingot", 2, "right", 384 },
-  { 2, "Paper", "minecraft:sugar_cane", "minecraft:paper", 2, "left", 512 },
-  { 2, "Diorite", nil, "minecraft:diorite", 1, nil, 0, 4 },
-  { 3, "Fast Alternators", nil, nil, 0, "left", 32768 },
-  { 3, "Crushed Gold", "create:ochrum", "create:crushed_raw_gold", 2, "left", 1024 },
-  { 3, "Slimeball", nil, "minecraft:slime_ball", 1, "left", 1536 },
-  { 3, "Zinc Ingot", "create:crushed_raw_zinc", "create:zinc_ingot", 2, "right", 384 },
-  { 3, "Brass Ingot", "minecraft:copper_ingot", "create:brass_ingot", 2, "left", 512 },
-  { 3, "Rose Quartz", "create:rose_quartz", "create:polished_rose_quartz", 2, "left", 256 },
-  { 3, "Copper Sheet", "minecraft:copper_ingot", "create:copper_sheet", 2, "left", 512 },
-  { 3, "Brass Sheet", "create:brass_ingot", "create:brass_sheet", 2, "left", 512 },
-  { 3, "Brass Casing", "minecraft:stripped_oak_log", "create:brass_casing", 2, "left", 256 },
-  { 3, "Obsidian", nil, "minecraft:obsidian", 1, nil, 0, 1 },
-  { 3, "Powdered Obsidian", "minecraft:obsidian", "create:powdered_obsidian", 2, "left", 1024 },
-  { 3, "Train Casing", "create:brass_casing", "create:railway_casing", 2, "left", 256 },
-  { 3, "Improved Proc.", "refinedstorage:raw_improved_processor", "refinedstorage:improved_processor", 2, "right", 384 },
-  { 3, "Advanced Proc.", "refinedstorage:raw_advanced_processor", "refinedstorage:advanced_processor", 2, "right", 384 },
-  { 3, "Copper Wire", "create:copper_sheet", "createaddition:copper_wire", 2, "left", 512 },
-  { 3, "Iron Rod", "minecraft:iron_ingot", "createaddition:iron_rod", 2, "left", 512 },
-  { 3, "Mech. Crafter", nil, "create:mechanical_crafter", 1, "left", 3200 },
-  { 3, "Copper Casing", "minecraft:stripped_oak_log", "create:copper_casing", 2, "left", 256 },
-  { 3, "Ochrum", nil, "create:ochrum", 1, nil, 0, 4 },
-  { 3, "Gold Ingot", "create:crushed_raw_gold", "minecraft:gold_ingot", 2, "right", 384 },
-  { 3, "Silicon", "minecraft:quartz", "refinedstorage:silicon", 2, "right", 384 },
-  { 3, "Basic Processor", "refinedstorage:raw_basic_processor", "refinedstorage:basic_processor", 2, "right", 384 },
-  { 4, "Redstone Essence", nil, "mysticalagriculture:redstone_essence", 1, "left", 256, nil, true },
-  { 4, "Lava", nil, "minecraft:lava", 1, "left", 256 },
-  { 4, "Light Blue Dye", nil, "mysticalagriculture:dye_essence", 1, "left", 256, nil, true },
-  { 4, "Precision Mech.", nil, "create:precision_mechanism", 1, "left", 768 },
-  { 4, "Aluminium Ingot", nil, "mysticalagriculture:aluminum_essence", 1, "left", 256, nil, true },
-  { 4, "Glowstone Dust", nil, "mysticalagriculture:glowstone_essence", 1, "left", 256, nil, true },
-  { 4, "Mud", nil, "minecraft:mud", 1, nil, 0, 4 },
-  { 4, "Train Track", "minecraft:stone_slab", "create:track", 2, "left", 1024 },
-  { 4, "Sturdy Sheet", "create:powdered_obsidian", "create:sturdy_sheet", 2, "left", 1024 },
-  { 4, "Clay", nil, "minecraft:clay_ball", 6, "left", 3072 },
-  { 4, "Terracotta", "minecraft:clay", "minecraft:terracotta", 2, "right", 384 },
-  { 4, "Aluminium Plate", "immersiveengineering:ingot_aluminum", "immersiveengineering:plate_aluminum", 2, "left", 512 },
-  { 4, "Aluminium Wire", "immersiveengineering:plate_aluminum", "immersiveengineering:wire_aluminum", 2, "left", 256 },
-  { 4, "Diamond", nil, "mysticalagriculture:diamond_essence", 1, "left", 256, nil, true },
-  { 4, "Stone Slab", "minecraft:stone", "minecraft:stone_slab", 2, "left", 256 },
-  { 4, "Brick Stairs", "minecraft:stone_bricks", "minecraft:stone_brick_stairs", 2, "left", 256 },
-  { 4, "Cut Asurine", "create:asurine", "create:cut_asurine", 2, "left", 256 },
+-- Upgrade tier tables used in drop-downs and slot signs (looked up by module type, never by slot)
+local TIERS = {
+  gen = {
+    { name = "Stone",   rate = "2/s",  gain = "base",      cost = "6 smooth stone + 2 glass" },
+    { name = "Copper",  rate = "4/s",  gain = "+2/s (2x)", cost = "6 copper + 2 glass" },
+    { name = "Iron",    rate = "8/s",  gain = "+4/s (2x)", cost = "6 iron + 2 glass" },
+    { name = "Gold",    rate = "16/s", gain = "+8/s (2x)", cost = "6 gold + 2 glass" },
+    { name = "Emerald", rate = "32/s", gain = "+16/s (2x)",cost = "6 emerald + 2 glass" },
+    { name = "Diamond", rate = "64/s", gain = "+32/s (2x)",cost = "6 diamond + 2 glass" },
+  },
+  crop = {
+    { name = "Plain/Inf", rate = "1.0/harv",  gain = "base",       cost = "farmland (+1 inferium)" },
+    { name = "Prudentium",       rate = "1.45/harv", gain = "+45%",       cost = "farmland + 1 prudentium" },
+    { name = "Tertium",          rate = "2.0/harv",  gain = "+0.55/harv", cost = "farmland + 1 tertium" },
+    { name = "Imperium",         rate = "2.45/harv", gain = "+0.45/harv", cost = "farmland + 1 imperium" },
+    { name = "Supremium",        rate = "3.0/harv",  gain = "+0.55/harv", cost = "farmland + 1 supremium" },
+  },
 }
+
+-- Physical building slots (generated from the floor plan by setup/machines.py; no module positions baked in)
+local SLOTS = {
+-- BEGIN SLOTS
+  { id = "F3-ST-ALT", floor = 3, row = 1, col = 0, far = true, label = "Storage - Alternators", fixed = "Fast Alternators" },
+  { id = "F1-R1-S1", floor = 1, row = 1, col = 1, far = true },
+  { id = "F1-R1-S2", floor = 1, row = 1, col = 2, far = true },
+  { id = "F1-R1-S5", floor = 1, row = 1, col = 5, far = true },
+  { id = "F1-R1-S6", floor = 1, row = 1, col = 6, far = true },
+  { id = "F1-R1-S7", floor = 1, row = 1, col = 7, far = true },
+  { id = "F1-R2-S1", floor = 1, row = 2, col = 1, far = false },
+  { id = "F1-R2-S2", floor = 1, row = 2, col = 2, far = false },
+  { id = "F1-R2-S3", floor = 1, row = 2, col = 3, far = false },
+  { id = "F1-R2-S5", floor = 1, row = 2, col = 5, far = false },
+  { id = "F1-R2-S6", floor = 1, row = 2, col = 6, far = false },
+  { id = "F1-R2-S7", floor = 1, row = 2, col = 7, far = false },
+  { id = "F1-R3-S1", floor = 1, row = 3, col = 1, far = true },
+  { id = "F1-R3-S2", floor = 1, row = 3, col = 2, far = true },
+  { id = "F1-R3-S5", floor = 1, row = 3, col = 5, far = true },
+  { id = "F1-R3-S6", floor = 1, row = 3, col = 6, far = true },
+  { id = "F1-R3-S7", floor = 1, row = 3, col = 7, far = true },
+  { id = "F1-R4-S1", floor = 1, row = 4, col = 1, far = false },
+  { id = "F1-R4-S2", floor = 1, row = 4, col = 2, far = false },
+  { id = "F1-R4-S3", floor = 1, row = 4, col = 3, far = false },
+  { id = "F1-R4-S4", floor = 1, row = 4, col = 4, far = false },
+  { id = "F1-R4-S5", floor = 1, row = 4, col = 5, far = false },
+  { id = "F1-R4-S6", floor = 1, row = 4, col = 6, far = false },
+  { id = "F1-R4-S7", floor = 1, row = 4, col = 7, far = false },
+  { id = "F2-R1-S1", floor = 2, row = 1, col = 1, far = true },
+  { id = "F2-R1-S2", floor = 2, row = 1, col = 2, far = true },
+  { id = "F2-R1-S5", floor = 2, row = 1, col = 5, far = true },
+  { id = "F2-R1-S6", floor = 2, row = 1, col = 6, far = true },
+  { id = "F2-R1-S7", floor = 2, row = 1, col = 7, far = true },
+  { id = "F2-R2-S1", floor = 2, row = 2, col = 1, far = false },
+  { id = "F2-R2-S2", floor = 2, row = 2, col = 2, far = false },
+  { id = "F2-R2-S3", floor = 2, row = 2, col = 3, far = false },
+  { id = "F2-R2-S5", floor = 2, row = 2, col = 5, far = false },
+  { id = "F2-R2-S6", floor = 2, row = 2, col = 6, far = false },
+  { id = "F2-R2-S7", floor = 2, row = 2, col = 7, far = false },
+  { id = "F2-R3-S1", floor = 2, row = 3, col = 1, far = true },
+  { id = "F2-R3-S2", floor = 2, row = 3, col = 2, far = true },
+  { id = "F2-R3-S3", floor = 2, row = 3, col = 3, far = true },
+  { id = "F2-R3-S5", floor = 2, row = 3, col = 5, far = true },
+  { id = "F2-R3-S6", floor = 2, row = 3, col = 6, far = true },
+  { id = "F2-R3-S7", floor = 2, row = 3, col = 7, far = true },
+  { id = "F2-R4-S1", floor = 2, row = 4, col = 1, far = false },
+  { id = "F2-R4-S2", floor = 2, row = 4, col = 2, far = false },
+  { id = "F2-R4-S3", floor = 2, row = 4, col = 3, far = false },
+  { id = "F2-R4-S4", floor = 2, row = 4, col = 4, far = false },
+  { id = "F2-R4-S5", floor = 2, row = 4, col = 5, far = false },
+  { id = "F2-R4-S6", floor = 2, row = 4, col = 6, far = false },
+  { id = "F2-R4-S7", floor = 2, row = 4, col = 7, far = false },
+  { id = "F3-R1-S5", floor = 3, row = 1, col = 5, far = true },
+  { id = "F3-R1-S6", floor = 3, row = 1, col = 6, far = true },
+  { id = "F3-R1-S7", floor = 3, row = 1, col = 7, far = true },
+  { id = "F3-R2-S1", floor = 3, row = 2, col = 1, far = false },
+  { id = "F3-R2-S2", floor = 3, row = 2, col = 2, far = false },
+  { id = "F3-R2-S3", floor = 3, row = 2, col = 3, far = false },
+  { id = "F3-R2-S5", floor = 3, row = 2, col = 5, far = false },
+  { id = "F3-R2-S6", floor = 3, row = 2, col = 6, far = false },
+  { id = "F3-R2-S7", floor = 3, row = 2, col = 7, far = false },
+  { id = "F3-R3-S1", floor = 3, row = 3, col = 1, far = true },
+  { id = "F3-R3-S2", floor = 3, row = 3, col = 2, far = true },
+  { id = "F3-R3-S3", floor = 3, row = 3, col = 3, far = true },
+  { id = "F3-R3-S5", floor = 3, row = 3, col = 5, far = true },
+  { id = "F3-R3-S6", floor = 3, row = 3, col = 6, far = true },
+  { id = "F3-R3-S7", floor = 3, row = 3, col = 7, far = true },
+  { id = "F3-R4-S1", floor = 3, row = 4, col = 1, far = false },
+  { id = "F3-R4-S2", floor = 3, row = 4, col = 2, far = false },
+  { id = "F3-R4-S3", floor = 3, row = 4, col = 3, far = false },
+  { id = "F3-R4-S4", floor = 3, row = 4, col = 4, far = false },
+  { id = "F3-R4-S5", floor = 3, row = 4, col = 5, far = false },
+  { id = "F3-R4-S6", floor = 3, row = 4, col = 6, far = false },
+  { id = "F3-R4-S7", floor = 3, row = 4, col = 7, far = false },
+  { id = "F4-R1-S1", floor = 4, row = 1, col = 1, far = true },
+  { id = "F4-R1-S2", floor = 4, row = 1, col = 2, far = true },
+  { id = "F4-R1-S3", floor = 4, row = 1, col = 3, far = true },
+  { id = "F4-R1-S4", floor = 4, row = 1, col = 4, far = true },
+  { id = "F4-R1-S5", floor = 4, row = 1, col = 5, far = true },
+  { id = "F4-R1-S6", floor = 4, row = 1, col = 6, far = true },
+  { id = "F4-R1-S7", floor = 4, row = 1, col = 7, far = true },
+  { id = "F4-R2-S1", floor = 4, row = 2, col = 1, far = false },
+  { id = "F4-R2-S2", floor = 4, row = 2, col = 2, far = false },
+  { id = "F4-R2-S3", floor = 4, row = 2, col = 3, far = false },
+  { id = "F4-R2-S5", floor = 4, row = 2, col = 5, far = false },
+  { id = "F4-R2-S6", floor = 4, row = 2, col = 6, far = false },
+  { id = "F4-R2-S7", floor = 4, row = 2, col = 7, far = false },
+  { id = "F4-R3-S1", floor = 4, row = 3, col = 1, far = true },
+  { id = "F4-R3-S2", floor = 4, row = 3, col = 2, far = true },
+  { id = "F4-R3-S3", floor = 4, row = 3, col = 3, far = true },
+  { id = "F4-R3-S5", floor = 4, row = 3, col = 5, far = true },
+  { id = "F4-R3-S6", floor = 4, row = 3, col = 6, far = true },
+  { id = "F4-R3-S7", floor = 4, row = 3, col = 7, far = true },
+  { id = "F4-R4-S1", floor = 4, row = 4, col = 1, far = false },
+  { id = "F4-R4-S2", floor = 4, row = 4, col = 2, far = false },
+  { id = "F4-R4-S3", floor = 4, row = 4, col = 3, far = false },
+  { id = "F4-R4-S4", floor = 4, row = 4, col = 4, far = false },
+  { id = "F4-R4-S5", floor = 4, row = 4, col = 5, far = false },
+  { id = "F4-R4-S6", floor = 4, row = 4, col = 6, far = false },
+  { id = "F4-R4-S7", floor = 4, row = 4, col = 7, far = false },
+-- END SLOTS
+}
+
+-- Module catalog keyed by module type (generated by setup/machines.py)
+local MODULES = {
+-- BEGIN MODULES
+  ["Advanced Proc."] = { name = "Advanced Proc.", kind = "io", item = "refinedstorage:raw_advanced_processor", makes = "refinedstorage:advanced_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Aluminium Ingot"] = { name = "Aluminium Ingot", kind = "crop", item = nil, makes = "mysticalagriculture:aluminum_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:aluminum_seeds" } },
+  ["Aluminium Plate"] = { name = "Aluminium Plate", kind = "io", item = "immersiveengineering:ingot_aluminum", makes = "immersiveengineering:plate_aluminum", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Aluminium Wire"] = { name = "Aluminium Wire", kind = "io", item = "immersiveengineering:plate_aluminum", makes = "immersiveengineering:wire_aluminum", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Andesite"] = { name = "Andesite", kind = "gen", item = nil, makes = "minecraft:andesite", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:andesite" } },
+  ["Andesite Alloy"] = { name = "Andesite Alloy", kind = "mix", item = "minecraft:andesite", makes = "create:andesite_alloy", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Andesite Casing"] = { name = "Andesite Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:andesite_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Asurine"] = { name = "Asurine", kind = "gen", item = nil, makes = "create:asurine", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "create:asurine" } },
+  ["Basic Processor"] = { name = "Basic Processor", kind = "io", item = "refinedstorage:raw_basic_processor", makes = "refinedstorage:basic_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Brass Casing"] = { name = "Brass Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:brass_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Brass Ingot"] = { name = "Brass Ingot", kind = "mix", item = "minecraft:copper_ingot", makes = "create:brass_ingot", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Brass Sheet"] = { name = "Brass Sheet", kind = "io", item = "create:brass_ingot", makes = "create:brass_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Brick Stairs"] = { name = "Brick Stairs", kind = "io", item = "minecraft:stone_bricks", makes = "minecraft:stone_brick_stairs", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Charcoal"] = { name = "Charcoal", kind = "io", item = "minecraft:oak_log", makes = "minecraft:charcoal", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Clay"] = { name = "Clay", kind = "own", item = nil, makes = "minecraft:clay_ball", also = nil, chests = 6, side = "left", su = 3072, times = 1, arm = false, width = 1, reserve = "no limit", tierKind = nil, disks = false, extra = { "minecraft:stick", "minecraft:mud", "minecraft:clay" }, idItems = { "minecraft:clay_ball", "minecraft:stick", "minecraft:mud" } },
+  ["Cobblestone"] = { name = "Cobblestone", kind = "gen", item = nil, makes = "minecraft:cobblestone", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "minecraft:cobblestone" } },
+  ["Copper Casing"] = { name = "Copper Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:copper_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Copper Ingot"] = { name = "Copper Ingot", kind = "io", item = "create:crushed_raw_copper", makes = "minecraft:copper_ingot", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Copper Sheet"] = { name = "Copper Sheet", kind = "io", item = "minecraft:copper_ingot", makes = "create:copper_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Copper Wire"] = { name = "Copper Wire", kind = "io", item = "create:copper_sheet", makes = "createaddition:copper_wire", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Crimsite"] = { name = "Crimsite", kind = "gen", item = nil, makes = "create:crimsite", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "create:crimsite" } },
+  ["Crushed Copper"] = { name = "Crushed Copper", kind = "io", item = "create:veridium", makes = "create:crushed_raw_copper", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:copper_nugget" } },
+  ["Crushed Gold"] = { name = "Crushed Gold", kind = "io", item = "create:ochrum", makes = "create:crushed_raw_gold", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true, extra = { "minecraft:gold_nugget" } },
+  ["Crushed Iron"] = { name = "Crushed Iron", kind = "io", item = "create:crimsite", makes = "create:crushed_raw_iron", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true, extra = { "minecraft:iron_nugget" } },
+  ["Crushed Zinc"] = { name = "Crushed Zinc", kind = "io", item = "create:asurine", makes = "create:crushed_raw_zinc", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false, extra = { "create:zinc_nugget" } },
+  ["Cut Asurine"] = { name = "Cut Asurine", kind = "io", item = "create:asurine", makes = "create:cut_asurine", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Diamond"] = { name = "Diamond", kind = "crop", item = nil, makes = "mysticalagriculture:diamond_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = true, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:diamond_seeds" } },
+  ["Diorite"] = { name = "Diorite", kind = "gen", item = nil, makes = "minecraft:diorite", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "minecraft:diorite" } },
+  ["Dried Kelp"] = { name = "Dried Kelp", kind = "io", item = "minecraft:kelp", makes = "minecraft:dried_kelp", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Fast Alternators"] = { name = "Fast Alternators", kind = "power", item = nil, makes = nil, also = nil, chests = 0, side = "left", su = 32768, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Glass"] = { name = "Glass", kind = "io", item = "minecraft:sand", makes = "minecraft:glass", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Glowstone Dust"] = { name = "Glowstone Dust", kind = "crop", item = nil, makes = "mysticalagriculture:glowstone_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:glowstone_seeds" } },
+  ["Gold Ingot"] = { name = "Gold Ingot", kind = "io", item = "create:crushed_raw_gold", makes = "minecraft:gold_ingot", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
+  ["Golden Sheet"] = { name = "Golden Sheet", kind = "io", item = "minecraft:gold_ingot", makes = "create:golden_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
+  ["Gravel"] = { name = "Gravel", kind = "io", item = "minecraft:cobblestone", makes = "minecraft:gravel", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
+  ["Gunpowder"] = { name = "Gunpowder", kind = "io", item = "create:crushed_raw_zinc", makes = "minecraft:gunpowder", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Improved Proc."] = { name = "Improved Proc.", kind = "io", item = "refinedstorage:raw_improved_processor", makes = "refinedstorage:improved_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Inferium Essence"] = { name = "Inferium Essence", kind = "crop", item = nil, makes = "mysticalagriculture:inferium_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:inferium_seeds" } },
+  ["Iron Nugget"] = { name = "Iron Nugget", kind = "io", item = "create:crushed_raw_iron", makes = "minecraft:iron_nugget", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
+  ["Iron Rod"] = { name = "Iron Rod", kind = "io", item = "minecraft:iron_ingot", makes = "createaddition:iron_rod", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
+  ["Iron Sheet"] = { name = "Iron Sheet", kind = "io", item = "minecraft:iron_ingot", makes = "create:iron_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
+  ["Kelp"] = { name = "Kelp", kind = "own", item = nil, makes = "minecraft:kelp", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 1, reserve = "no limit", tierKind = nil, disks = false },
+  ["Lava"] = { name = "Lava", kind = "own", item = nil, makes = "minecraft:lava", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = false, width = 2, reserve = "no limit", tierKind = nil, disks = true },
+  ["Light Blue Dye"] = { name = "Light Blue Dye", kind = "crop", item = nil, makes = "mysticalagriculture:dye_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:dye_seeds" } },
+  ["Mech. Crafter"] = { name = "Mech. Crafter", kind = "hand", item = nil, makes = "create:mechanical_crafter", also = nil, chests = 1, side = "left", su = 3200, times = 1, arm = false, width = 1, reserve = "no limit", tierKind = nil, disks = false },
+  ["Mud"] = { name = "Mud", kind = "gen", item = nil, makes = "minecraft:mud", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:mud" } },
+  ["Nether Quartz"] = { name = "Nether Quartz", kind = "io", item = "minecraft:diorite", makes = "minecraft:quartz", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
+  ["Netherrack"] = { name = "Netherrack", kind = "gen", item = nil, makes = "minecraft:netherrack", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:netherrack" } },
+  ["Oak Log"] = { name = "Oak Log", kind = "own", item = nil, makes = "minecraft:oak_log", also = nil, chests = 1, side = "left", su = 64, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false, extra = { "minecraft:oak_sapling", "minecraft:apple", "minecraft:stick" }, idItems = { "minecraft:oak_log", "minecraft:oak_sapling", "minecraft:apple" } },
+  ["Oak Planks"] = { name = "Oak Planks", kind = "io", item = "minecraft:stripped_oak_log", makes = "minecraft:oak_planks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Obsidian"] = { name = "Obsidian", kind = "gen", item = nil, makes = "minecraft:obsidian", also = nil, chests = 1, side = nil, su = 0, times = 1, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:obsidian" } },
+  ["Ochrum"] = { name = "Ochrum", kind = "gen", item = nil, makes = "create:ochrum", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "create:ochrum" } },
+  ["Paper"] = { name = "Paper", kind = "io", item = "minecraft:sugar_cane", makes = "minecraft:paper", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Powdered Obsidian"] = { name = "Powdered Obsidian", kind = "io", item = "minecraft:obsidian", makes = "create:powdered_obsidian", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Precision Mech."] = { name = "Precision Mech.", kind = "asm", item = nil, makes = "create:precision_mechanism", also = nil, chests = 1, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false, extra = { "create:golden_sheet", "create:incomplete_precision_mechanism", "minecraft:gold_nugget", "create:cogwheel", "create:large_cogwheel", "create:shaft", "create:andesite_alloy", "minecraft:iron_nugget", "minecraft:clock" }, idItems = { "create:precision_mechanism", "create:incomplete_precision_mechanism", "minecraft:clock" } },
+  ["Red Wool"] = { name = "Red Wool", kind = "own", item = nil, makes = "minecraft:red_wool", also = nil, chests = 3, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "no limit", tierKind = nil, disks = true, extra = { "minecraft:shears" }, idItems = { "minecraft:red_wool", "minecraft:shears" } },
+  ["Redstone Essence"] = { name = "Redstone Essence", kind = "crop", item = nil, makes = "mysticalagriculture:redstone_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = true, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:redstone_seeds" } },
+  ["Rose Quartz"] = { name = "Rose Quartz", kind = "asm", item = "create:rose_quartz", makes = "create:polished_rose_quartz", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
+  ["Sand"] = { name = "Sand", kind = "io", item = "minecraft:gravel", makes = "minecraft:sand", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true, extra = { "minecraft:flint", "minecraft:clay_ball" } },
+  ["Shaft"] = { name = "Shaft", kind = "io", item = "create:andesite_alloy", makes = "create:shaft", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Silicon"] = { name = "Silicon", kind = "io", item = "minecraft:quartz", makes = "refinedstorage:silicon", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Slime Essence"] = { name = "Slime Essence", kind = "crop", item = nil, makes = "mysticalagriculture:slime_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = true, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:slime_seeds" } },
+  ["Slimeball"] = { name = "Slimeball", kind = "own", item = nil, makes = "minecraft:slime_ball", also = nil, chests = 1, side = "left", su = 1536, times = 1, arm = false, width = 2, reserve = "no limit", tierKind = nil, disks = true },
+  ["Smooth Stone"] = { name = "Smooth Stone", kind = "io", item = "minecraft:stone", makes = "minecraft:smooth_stone", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Stone"] = { name = "Stone", kind = "gen", item = nil, makes = "minecraft:stone", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:stone" } },
+  ["Stone Bricks"] = { name = "Stone Bricks", kind = "io", item = "minecraft:stone", makes = "minecraft:stone_bricks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Stone Slab"] = { name = "Stone Slab", kind = "io", item = "minecraft:stone", makes = "minecraft:stone_slab", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["String"] = { name = "String", kind = "io", item = "minecraft:red_wool", makes = "minecraft:string", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Stripped Oak Log"] = { name = "Stripped Oak Log", kind = "io", item = "minecraft:oak_log", makes = "minecraft:stripped_oak_log", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Sturdy Sheet"] = { name = "Sturdy Sheet", kind = "asm", item = "create:powdered_obsidian", makes = "create:sturdy_sheet", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:unprocessed_obsidian_sheet" } },
+  ["Sugar Cane"] = { name = "Sugar Cane", kind = "crop", item = nil, makes = "minecraft:sugar_cane", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false },
+  ["Terracotta"] = { name = "Terracotta", kind = "io", item = "minecraft:clay", makes = "minecraft:terracotta", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Train Casing"] = { name = "Train Casing", kind = "asm", item = "create:brass_casing", makes = "create:railway_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Train Track"] = { name = "Train Track", kind = "asm", item = "minecraft:stone_slab", makes = "create:track", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:incomplete_track" } },
+  ["Veridium"] = { name = "Veridium", kind = "gen", item = nil, makes = "create:veridium", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "create:veridium" } },
+  ["Wood Essence"] = { name = "Wood Essence", kind = "crop", item = nil, makes = "mysticalagriculture:wood_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:wood_seeds" } },
+  ["Zinc Ingot"] = { name = "Zinc Ingot", kind = "io", item = "create:crushed_raw_zinc", makes = "create:zinc_ingot", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+-- END MODULES
+}
+
+local MODULE_NAMES = {
+-- BEGIN MODULE_NAMES
+  "Advanced Proc.", "Aluminium Ingot", "Aluminium Plate", "Aluminium Wire", "Andesite", "Andesite Alloy", "Andesite Casing", "Asurine", "Basic Processor", "Brass Casing", "Brass Ingot", "Brass Sheet", "Brick Stairs", "Charcoal", "Clay", "Cobblestone", "Copper Casing", "Copper Ingot", "Copper Sheet", "Copper Wire", "Crimsite", "Crushed Copper", "Crushed Gold", "Crushed Iron", "Crushed Zinc", "Cut Asurine", "Diamond", "Diorite", "Dried Kelp", "Fast Alternators", "Glass", "Glowstone Dust", "Gold Ingot", "Golden Sheet", "Gravel", "Gunpowder", "Improved Proc.", "Inferium Essence", "Iron Nugget", "Iron Rod", "Iron Sheet", "Kelp", "Lava", "Light Blue Dye", "Mech. Crafter", "Mud", "Nether Quartz", "Netherrack", "Oak Log", "Oak Planks", "Obsidian", "Ochrum", "Paper", "Powdered Obsidian", "Precision Mech.", "Red Wool", "Redstone Essence", "Rose Quartz", "Sand", "Shaft", "Silicon", "Slime Essence", "Slimeball", "Smooth Stone", "Stone", "Stone Bricks", "Stone Slab", "String", "Stripped Oak Log", "Sturdy Sheet", "Sugar Cane", "Terracotta", "Train Casing", "Train Track", "Veridium", "Wood Essence", "Zinc Ingot"
+-- END MODULE_NAMES
+}
+
+local FIRSTS = {}
+for _, name in ipairs(FIRST) do FIRSTS[name] = true end
 
 local colour = {
   run = colors.lime, sleep = colors.lightGray, power = colors.orange, hand = colors.red,
@@ -116,16 +245,96 @@ local means = {
 }
 
 local now = os.clock
-local list, byName, order = {}, {}, {}
-local saved = { links = {}, off = {}, guard = true, sleep = true, stopped = false }
+local list, byId, slotGrid, order = {}, {}, {}, {}
+local saved = { version = 2, slots = {}, wayfind = {}, guard = true, sleep = true, stopped = false }
 local power = { load = 0, cap = 0, meter = false }
-local store -- how full the vault is, 0 to 1
-local tight = false -- the vault is full and no new disk has come yet
-local stuck = false -- the vault is so full that crafting has no room
-local tightDisks, lastFill = 0, nil -- the disks when it got full, and how full the vault was when a new disk came
+local store, vaultItems -- vault slot fraction 0..1 and total items in the vault
+local tight, stuck = false, false
+local tightDisks, lastFill, lastVaultItems = 0, nil, nil
+local diskSince, diskEst, lastStoreAt = nil, 0, nil
 local dirty, running, screen = false, true, "main"
+local signOwner = {} -- monitor peripheral name -> slot
 
--- ---- what it remembers
+-- ---- helpers
+
+local function link(s) return saved.slots[s.id] end
+
+local function slotMod(s)
+  local l = link(s)
+  local mname = s.fixed or (l and l.module)
+  return mname and MODULES[mname] or nil
+end
+
+local function works(s)
+  local l = link(s)
+  return l ~= nil and l.relay ~= nil
+end
+
+local function seen(s)
+  local l = link(s)
+  return l ~= nil and (l.relay ~= nil or #(l.chests or {}) > 0 or s.fixed ~= nil)
+end
+
+local function su(s)
+  local l, mod = link(s), slotMod(s)
+  return (l and l.su) or (mod and mod.su) or 256
+end
+
+local function side(s)
+  local l, mod = link(s), slotMod(s)
+  return (l and l.side) or (mod and mod.side) or "left"
+end
+
+local function complete(s)
+  if not seen(s) then return false end
+  local l, mod = link(s), slotMod(s)
+  local chests = l.chests or {}
+  if not mod then return l.relay ~= nil or #chests > 0 end
+  if mod.side and not l.relay then return false end
+  return #chests >= mod.chests
+end
+
+local function shortId(id)
+  if not id then return "none" end
+  local s = id:gsub("^[^:]+:", ""):gsub("_", " ")
+  return s:sub(1, 1):upper() .. s:sub(2)
+end
+
+local function partnerOf(s)
+  if s.col <= 1 or s.col == 5 then return nil end
+  local left = slotGrid[s.floor] and slotGrid[s.floor][s.row] and slotGrid[s.floor][s.row][s.col - 1]
+  if not left then return nil end
+  local lmod = slotMod(left)
+  if lmod and lmod.width == 2 then return left, lmod end
+  return nil
+end
+
+local function rebuildOrder()
+  order = {}
+  local taken = {}
+  for _, name in ipairs(FIRST) do
+    for _, s in ipairs(list) do
+      local mod = slotMod(s)
+      if mod and mod.name == name and not taken[s] then
+        order[#order + 1] = s
+        taken[s] = true
+      end
+    end
+  end
+  for _, s in ipairs(list) do
+    if not taken[s] then order[#order + 1] = s end
+  end
+end
+
+local function rebuildSignOwners()
+  signOwner = {}
+  for _, s in ipairs(list) do
+    local l = link(s)
+    if l and l.sign then signOwner[l.sign] = s end
+  end
+end
+
+-- ---- persistence
 
 local function save()
   dirty = false
@@ -134,44 +343,72 @@ local function save()
   f.close()
 end
 
+local function indexModules()
+  for _, mod in pairs(MODULES) do
+    local allowed, primary = {}, {}
+    local function addP(id)
+      if id then primary[id] = true; allowed[id] = true end
+    end
+    local function addA(id)
+      if id then allowed[id] = true end
+    end
+    addP(mod.item)
+    addP(mod.makes)
+    addP(mod.also)
+    for _, id in ipairs(mod.idItems or {}) do addP(id) end
+    for _, id in ipairs(mod.extra or {}) do addA(id) end
+    mod.allowed = allowed
+    mod.primary = primary
+  end
+end
+
 local function load()
+  indexModules()
   if fs.exists(FILE) then
     local f = fs.open(FILE, "r")
     local data = textutils.unserialize(f.readAll())
     f.close()
-    if type(data) == "table" then for k, v in pairs(data) do saved[k] = v end end
-  end
-  for i, row in ipairs(MACHINES) do
-    local m = { i = i, floor = row[1], name = row[2], item = row[3], makes = row[4], chests = row[5], side = row[6], su = row[7], times = row[8] or 1, arm = row[9], on = true, seen = now() }
-    list[i], byName[m.name] = m, m
-  end
-  local taken = {}
-  for _, name in ipairs(FIRST) do
-    if byName[name] then
-      order[#order + 1] = byName[name]
-      taken[name] = true
+    if type(data) == "table" and type(data.slots) == "table" then
+      for k, v in pairs(data) do saved[k] = v end
+    elseif type(data) == "table" then
+      -- v0.3.0 files had machine-name keys; start clean slot map while keeping guard/sleep toggles
+      if data.guard ~= nil then saved.guard = data.guard end
+      if data.sleep ~= nil then saved.sleep = data.sleep end
+      if data.stopped ~= nil then saved.stopped = data.stopped end
     end
   end
-  for _, m in ipairs(list) do if not taken[m.name] then order[#order + 1] = m end end
+  saved.version = 2
+  saved.slots = saved.slots or {}
+  saved.wayfind = saved.wayfind or {}
+  for i, row in ipairs(SLOTS) do
+    local s = {
+      i = i, id = row.id, floor = row.floor, row = row.row, col = row.col, far = row.far,
+      label = row.label, fixed = row.fixed,
+      on = true, seen = now(), curItems = {}, recentItems = {},
+    }
+    list[i] = s
+    byId[s.id] = s
+    slotGrid[s.floor] = slotGrid[s.floor] or {}
+    slotGrid[s.floor][s.row] = slotGrid[s.floor][s.row] or {}
+    slotGrid[s.floor][s.row][s.col] = s
+    local l = saved.slots[s.id]
+    if l then
+      l.chests = l.chests or {}
+      if s.fixed then l.module, l.source = s.fixed, "fixed" end
+    end
+  end
+  rebuildOrder()
+  rebuildSignOwners()
 end
 
-local function link(m) return saved.links[m.name] end
-local function su(m) return link(m) and link(m).su or m.su end
-local function side(m) return link(m) and link(m).side or m.side end
-local function works(m) return link(m) and link(m).relay end
-local function seen(m) return works(m) or not m.side and link(m) end
-local function complete(m) return seen(m) and #link(m).chests >= m.chests end
+-- ---- peripheral reading and switching
 
--- ---- reading and switching
-
--- Asks a block on the network. Returns nothing when the block is gone.
 local function ask(name, ...)
   if not name then return nil end
   local ok, answer = pcall(peripheral.call, name, ...)
   if ok then return answer end
 end
 
--- Does all jobs at the same time, because every question to a block takes one tick.
 local function together(jobs)
   for from = 1, #jobs, 100 do
     parallel.waitForAll(table.unpack(jobs, from, math.min(#jobs, from + 99)))
@@ -190,54 +427,164 @@ local function readPower()
   if power.meter then power.load, power.cap = used, can end
 end
 
--- A signal stops the machine. Without one the clutch lets the power through.
-local function set(m, on)
-  m.on = on
-  m.since = now()
-  ask(link(m).relay, "setOutput", side(m), not on)
+local function set(s, on)
+  s.on = on
+  s.since = now()
+  ask(link(s).relay, "setOutput", side(s), not on)
 end
 
 local function readMachines()
   local jobs = {}
-  for _, m in ipairs(list) do
-    if works(m) then
-      local l = link(m)
+  for _, s in ipairs(list) do
+    if works(s) then
+      local l = link(s)
       jobs[#jobs + 1] = function()
-        local signal = ask(l.relay, "getOutput", side(m))
-        m.gone = signal == nil
-        -- the relay forgets its signal when its floor is unloaded
-        if signal ~= nil and signal == m.on then set(m, m.on) end
+        local signal = ask(l.relay, "getOutput", side(s))
+        s.gone = signal == nil
+        if signal ~= nil and signal == s.on then set(s, s.on) end
       end
-      if l.meter then jobs[#jobs + 1] = function() m.speed = ask(l.meter, "getSpeed") end end
+      if l.meter then jobs[#jobs + 1] = function() s.speed = ask(l.meter, "getSpeed") end end
     end
   end
   together(jobs)
 end
 
--- Farms hand over through a deployer, a tank or a Portable Storage Interface: a lot at once, then nothing for a while.
 local function bursts(chest) return not (chest:find("chest") or chest:find("barrel")) end
+
+local function recordSeen(s, id)
+  if id then s.recentItems[id] = now() end
+end
+
+-- ---- module auto-detection (certain match only; never overwrites a manual pick silently)
+
+local function slotHardware(s)
+  local l = link(s)
+  local hw = {
+    hasRelay = l.relay ~= nil,
+    hasBarrel = false,
+    hasArm = false,
+    hasTank = false,
+    hasDeployer = false,
+    chestCount = #(l.chests or {}),
+  }
+  for _, ch in ipairs(l.chests or {}) do
+    if ch:find("barrel") then hw.hasBarrel = true end
+    if ch:find("portable_storage") then hw.hasArm = true end
+    if ch:find("fluid_tank") then hw.hasTank = true end
+    if ch:find("deployer") then hw.hasDeployer = true end
+  end
+  return hw
+end
+
+local function hwMatches(mod, hw)
+  if (mod.side ~= nil) ~= hw.hasRelay then return false end
+  if (mod.kind == "gen") ~= hw.hasBarrel then return false end
+  if (mod.arm == true) ~= hw.hasArm then return false end
+  if (mod.makes == "minecraft:lava") ~= hw.hasTank then return false end
+  local needsDep = (mod.name == "Red Wool" or mod.name == "Clay")
+  if needsDep ~= hw.hasDeployer then return false end
+  if hw.hasDeployer then return hw.chestCount <= mod.chests end
+  if not (hw.hasBarrel or hw.hasArm or hw.hasTank) then
+    if hw.chestCount >= 2 then return mod.chests == 2 end
+    return hw.chestCount >= 1 and mod.chests >= 1
+  end
+  return true
+end
+
+local function matchObs(hw, obs)
+  if not obs or next(obs) == nil then return nil end
+  local cands, plaus = {}, {}
+  for name, mod in pairs(MODULES) do
+    if hwMatches(mod, hw) then
+      local allAllowed, hasPrimary = true, false
+      for id in pairs(obs) do
+        if not mod.allowed[id] then allAllowed = false; break end
+        if mod.primary[id] then hasPrimary = true end
+      end
+      if allAllowed then
+        plaus[#plaus + 1] = name
+        if hasPrimary then cands[#cands + 1] = name end
+      end
+    end
+  end
+  if #cands == 1 and #plaus == 1 then return cands[1] end
+  return nil
+end
+
+local function detectSlot(s)
+  if not AUTO_DETECT or s.fixed then return end
+  local l = link(s)
+  if not l or #(l.chests or {}) == 0 then return end
+  local hw = slotHardware(s)
+  local det = matchObs(hw, s.curItems)
+  if not det then
+    local tNow, recent = now(), {}
+    for id, ts in pairs(s.recentItems or {}) do
+      if tNow - ts <= 180 then recent[id] = true else s.recentItems[id] = nil end
+    end
+    det = matchObs(hw, recent)
+  end
+  if not det then return end
+  if l.source ~= "manual" then
+    if l.module ~= det or l.source ~= "auto" then
+      l.module = det
+      l.source = "auto"
+      s.conflict = nil
+      s.ignoredConflict = nil
+      dirty = true
+      rebuildOrder()
+    end
+  else
+    if det == l.module then
+      s.conflict = nil
+      s.ignoredConflict = nil
+    elseif s.ignoredConflict ~= det then
+      s.conflict = det
+    end
+  end
+end
 
 local function readChests()
   local jobs = {}
-  for _, m in ipairs(list) do
-    if seen(m) and #link(m).chests > 0 then
-      local busy, full, left, there = false, false, #link(m).chests, false
-      for _, chest in ipairs(link(m).chests) do
+  for _, s in ipairs(list) do
+    local l = link(s)
+    if seen(s) and l and #(l.chests or {}) > 0 then
+      local mod = slotMod(s)
+      local busy, full, left, there = false, false, #l.chests, false
+      local snap = {}
+      for _, chest in ipairs(l.chests) do
         jobs[#jobs + 1] = function()
           local items, size = ask(chest, "list"), ask(chest, "size")
-          if items or peripheral.isPresent(chest) then there = true end -- a tank has no list
-          if not items then busy = true end -- can't see it: better let it run
+          if items or peripheral.isPresent(chest) then there = true end
+          if not items then
+            local tanks = ask(chest, "tanks")
+            if tanks then
+              for _, tk in pairs(tanks) do
+                if (tk.amount or 0) > 0 and tk.name then
+                  snap[tk.name] = true
+                  recordSeen(s, tk.name)
+                end
+              end
+            end
+            busy = true
+          end
           local slots, mine = 0, false
           for _, item in pairs(items or {}) do
             slots = slots + 1
-            if item.name == m.item then mine = true end
+            if item.name then
+              snap[item.name] = true
+              recordSeen(s, item.name)
+              if mod and item.name == mod.item then mine = true end
+            end
           end
           busy = busy or mine
-          full = full or (not mine and not bursts(chest) and size and slots >= size)
+          full = full or (mod ~= nil and not mine and not bursts(chest) and size ~= nil and slots >= size)
           left = left - 1
           if left == 0 then
-            m.full, m.lost = full, not there
-            if busy then m.seen = now() end
+            s.curItems = snap
+            s.full, s.lost = full, not there
+            if busy or not mod then s.seen = now() end
+            detectSlot(s)
           end
         end
       end
@@ -247,63 +594,107 @@ local function readChests()
 end
 
 local function readStore()
-  store = nil
+  local tNow = now()
+  local dt = lastStoreAt and math.max(0, tNow - lastStoreAt) or 0
+  lastStoreAt = tNow
+  if diskSince and dt > 0 then
+    for _, s in ipairs(list) do
+      if s.rate and s.rate > 0 then diskEst = diskEst + s.rate / 60 * dt end
+    end
+  end
+  if FULL >= 2 then
+    tight, stuck = false, false
+    return
+  end
+  store, vaultItems = nil, nil
   local vault = peripheral.find("inventory", function(name) return name:find("item_vault") end)
   if not vault then return end
   local ok, items, size = pcall(function() return vault.list(), vault.size() end)
   if not ok or not items or not size or size == 0 then return end
-  local slots = 0
-  for _ in pairs(items) do slots = slots + 1 end
-  store = slots / size
-  -- the vault has the lowest priority, so it only fills when the disks are full
+  local used, totalCount = 0, 0
+  for _, item in pairs(items) do
+    used = used + 1
+    totalCount = totalCount + (item.count or 1)
+  end
+  store, vaultItems = used / size, totalCount
+
   local disks = 0
   for _, d in ipairs({ peripheral.find("inventory", function(name) return name:find("disk_drive") end) }) do
     local fine, inside = pcall(d.list)
     if fine and inside then for _ in pairs(inside) do disks = disks + 1 end end
   end
+
+  local fullChests = 0
+  for _, s in ipairs(list) do
+    if works(s) and s.full then fullChests = fullChests + 1 end
+  end
+
   if tight then
-    if disks > tightDisks or store < ROOM then tight, stuck, lastFill = false, false, store end
-  elseif store >= FULL and store > (lastFill or 0) + 0.02 then
-    tight, tightDisks = true, disks
+    if disks < tightDisks then tightDisks = disks end
+    if disks > tightDisks or store < ROOM then
+      tight, stuck = false, false
+      lastFill, lastVaultItems = store, vaultItems
+      diskSince = (disks > tightDisks) and tNow or nil
+      diskEst = 0
+    end
+  elseif store >= FULL then
+    local vaultGrew = store > (lastFill or 0) + 0.02 or (lastVaultItems and vaultItems > lastVaultItems + 128)
+    local graceOver = not diskSince or (tNow - diskSince) >= DISK_GRACE
+    local chestsBackedUp = FULL_CHESTS > 0 and graceOver and fullChests >= FULL_CHESTS
+    local diskUsedUp = DISK_ROOM > 0 and diskSince and diskEst >= DISK_ROOM
+    if vaultGrew or chestsBackedUp or diskUsedUp then
+      tight, tightDisks = true, disks
+      diskSince, diskEst = nil, 0
+    end
   end
   if tight and store >= STUCK then stuck = true end
-  if store < ROOM then lastFill = nil end
+  if store < ROOM then
+    lastFill, lastVaultItems, diskSince, diskEst = nil, nil, nil, 0
+  end
 end
 
--- How much of an item, or of a liquid, is in there.
-local function amount(chest, what)
+-- Returns count of target (if given) and records all seen IDs for auto-detection.
+local function amount(s, chest, what)
   local n = 0
   local items = ask(chest, "list")
   if items then
-    for _, item in pairs(items) do if item.name == what then n = n + item.count end end
+    for _, item in pairs(items) do
+      if item.name then
+        recordSeen(s, item.name)
+        if what and item.name == what then n = n + item.count end
+      end
+    end
     return n
   end
   local tanks = ask(chest, "tanks")
   if not tanks then return nil end
-  for _, tank in pairs(tanks) do if tank.name == what then n = n + tank.amount end end
+  for _, tank in pairs(tanks) do
+    if tank.name then
+      recordSeen(s, tank.name)
+      if what and tank.name == what then n = n + tank.amount end
+    end
+  end
   return n
 end
 
--- A Portable Storage Interface without an arm in front of it has no room for anything.
 local function docked(chest) return (ask(chest, "size") or 0) > 0 end
 
--- Counts what the machines make. The importers empty the chests all the time, so it has to look every tick to see
--- everything that arrives. To go easy on the server it does that for one group of machines after the other.
--- The farms are always in the group, because they hand over so rarely.
 local function counting()
   local last, at = {}, 0
   while running do
     local group, others = {}, {}
-    for _, m in ipairs(list) do
-      if m.makes and seen(m) and #link(m).chests > 0 then
-        m.burst = bursts(link(m).chests[1])
-        table.insert(m.burst and group or others, m)
+    for _, s in ipairs(list) do
+      local l = link(s)
+      if seen(s) and l and #(l.chests or {}) > 0 then
+        local mod = slotMod(s)
+        s.burst = bursts(l.chests[1])
+        table.insert((mod and mod.makes and s.burst) and group or others, s)
       end
     end
     for i = 1, math.min(GROUP, #others) do
-      local m = others[(at + i - 1) % #others + 1]
-      for _, chest in ipairs(link(m).chests) do last[chest] = nil end
-      group[#group + 1] = m
+      local s = others[(at + i - 1) % #others + 1]
+      for _, chest in ipairs(link(s).chests) do last[chest] = nil end
+      group[#group + 1] = s
     end
     at = #others > 0 and (at + GROUP) % #others or 0
     if #group == 0 then
@@ -312,79 +703,94 @@ local function counting()
       local from, got = now(), {}
       repeat
         local jobs = {}
-        for _, m in ipairs(group) do
-          for _, chest in ipairs(link(m) and link(m).chests or {}) do
+        for _, s in ipairs(group) do
+          local l, mod = link(s), slotMod(s)
+          local target = mod and mod.makes or nil
+          for _, chest in ipairs(l and l.chests or {}) do
             jobs[#jobs + 1] = function()
-              local n = amount(chest, m.makes)
-              if m.arm and n == 0 then n = docked(chest) and amount(chest, m.makes) or nil end
-              if n and last[chest] and n > last[chest] then got[m] = (got[m] or 0) + n - last[chest] end
-              -- while the arm is away: remember what it took along, or it would count again at every stop
-              if n or not m.arm then last[chest] = n end
+              local n = amount(s, chest, target)
+              if mod and mod.arm and n == 0 then n = docked(chest) and amount(s, chest, target) or nil end
+              if target and n and last[chest] and n > last[chest] then
+                got[s] = (got[s] or 0) + n - last[chest]
+              end
+              if n or not (mod and mod.arm) then last[chest] = n end
             end
           end
         end
         together(jobs)
         if #jobs == 0 then sleep(0.05) end
       until now() - from >= WINDOW or not running
-      for _, m in ipairs(group) do
-        m.counts = m.counts or {}
-        table.insert(m.counts, { got[m] or 0, now() - from })
-        if #m.counts > (m.burst and 20 or 4) then table.remove(m.counts, 1) end
-        local made, time = 0, 0
-        for _, c in ipairs(m.counts) do made, time = made + c[1], time + c[2] end
-        m.rate = made / time * 60 * m.times
+      for _, s in ipairs(group) do
+        local mod = slotMod(s)
+        if mod and mod.makes then
+          s.counts = s.counts or {}
+          table.insert(s.counts, { got[s] or 0, now() - from })
+          if #s.counts > (s.burst and 20 or 4) then table.remove(s.counts, 1) end
+          local made, time = 0, 0
+          for _, c in ipairs(s.counts) do made, time = made + c[1], time + c[2] end
+          s.rate = time > 0 and (made / time * 60 * mod.times) or 0
+        else
+          s.rate = nil
+        end
+        if not mod or (link(s) and link(s).source == "manual") then detectSlot(s) end
       end
     end
   end
 end
 
--- ---- deciding
+-- ---- deciding and power guarding
 
-local function asleep(m) return saved.sleep and m.item and #link(m).chests > 0 and now() - m.seen > IDLE end
+local function asleep(s)
+  local l, mod = link(s), slotMod(s)
+  return saved.sleep and mod and mod.item and #(l and l.chests or {}) > 0 and now() - s.seen > IDLE
+end
+
 local function overloaded() return power.meter and power.load > power.cap end
 
--- Which machines should run. With the power guard on, they get power in order for as long as there is some.
 local function choose()
   local want, room = {}, math.huge
   if saved.guard and power.meter then
-    local rest = power.load -- what runs without a relay, like the pumps of the steam engines
-    for _, m in ipairs(list) do if works(m) and m.on then rest = rest - su(m) end end
+    local rest = power.load
+    for _, s in ipairs(list) do if works(s) and s.on then rest = rest - su(s) end end
     room = power.cap - math.max(0, rest)
   end
-  for _, m in ipairs(order) do
-    if works(m) then
-      if saved.off[m.name] or (saved.stopped and not KEEP[m.name]) then
-        m.why = "hand"
-      elseif tight and (stuck or not DISKS[m.name]) and not KEEP[m.name] and not FIRSTS[m.name] then
-        m.why = "store"
-      elseif asleep(m) then
-        m.why = "sleep"
-      elseif su(m) > room then
-        m.why = "power"
+  for _, s in ipairs(order) do
+    if works(s) then
+      local l, mod = link(s), slotMod(s)
+      local mname = mod and mod.name
+      local keepIt = mname and KEEP[mname]
+      local firstIt = mname and FIRSTS[mname]
+      local diskIt = mod and mod.disks
+      if l.off or (saved.stopped and not keepIt) then
+        s.why = "hand"
+      elseif tight and (stuck or not diskIt) and not keepIt and not firstIt then
+        s.why = "store"
+      elseif asleep(s) then
+        s.why = "sleep"
+      elseif su(s) > room then
+        s.why = "power"
       else
-        m.why = nil
-        want[m] = true
-        room = room - su(m)
+        s.why = nil
+        want[s] = true
+        room = room - su(s)
       end
     end
   end
   return want
 end
 
--- Switches on one machine and measures what it takes.
-local function start(m)
+local function start(s)
   local before = power.load
-  set(m, true)
+  set(s, true)
   sleep(0.3)
   readPower()
   local took = power.load - before
-  if power.meter and took > 0 and took ~= su(m) then
-    link(m).su = took
+  if power.meter and took > 0 and took ~= su(s) then
+    link(s).su = took
     dirty = true
   end
 end
 
--- Only one thing switches and measures at a time.
 local taken = false
 local function exclusive(job)
   while taken do sleep(0.05) end
@@ -399,12 +805,12 @@ local function control()
     exclusive(function()
       readPower()
       local want, off, nextOne = choose(), {}, nil
-      for _, m in ipairs(order) do
-        if works(m) then
-          if m.on and not want[m] then
-            off[#off + 1] = function() set(m, false) end
-          elseif not m.on and want[m] and not nextOne and not (saved.guard and power.meter and power.load + su(m) > power.cap) then
-            nextOne = m
+      for _, s in ipairs(order) do
+        if works(s) then
+          if s.on and not want[s] then
+            off[#off + 1] = function() set(s, false) end
+          elseif not s.on and want[s] and not nextOne and not (saved.guard and power.meter and power.load + su(s) > power.cap) then
+            nextOne = s
           end
         end
       end
@@ -434,48 +840,86 @@ local function watch()
   end
 end
 
-local function state(m)
-  if not seen(m) then return "none" end
-  if m.gone or m.lost then return "lost" end -- printed again, or on a floor that isn't loaded
-  if not works(m) then return m.full and "full" or "run" end
-  if not m.on then return m.why or "power" end
+local function state(s)
+  if not seen(s) then return "none" end
+  if s.gone or s.lost then return "lost" end
+  if not works(s) then return s.full and "full" or "run" end
+  if not s.on then return s.why or "power" end
   if overloaded() then return "power" end
-  if m.speed == 0 and now() - (m.since or 0) > 5 then return "still" end
-  if m.full then return "full" end
-  if m.item and #link(m).chests > 0 and now() - m.seen > 14 then return "short" end
+  if s.speed == 0 and now() - (s.since or 0) > 5 then return "still" end
+  if s.full then return "full" end
+  local mod, l = slotMod(s), link(s)
+  if mod and mod.item and #(l and l.chests or {}) > 0 and now() - s.seen > 14 then return "short" end
   return "run"
 end
 
--- ---- the screens
+local stateLabel = {}
+for _, pair in ipairs(means) do stateLabel[pair[1]] = pair[2] end
+stateLabel.none = "not connected"
 
-local shows = {} -- every screen it draws on: { win, zones, page }
+-- ---- screens
+
+local shows = {}
+local DIRECT = { top = true, bottom = true, left = true, right = true, front = true, back = true }
+
+local function isSignMonitor(name, w)
+  if name == "term" then return false end
+  if signOwner[name] or saved.wayfind[name] then return true end
+  if not DIRECT[name] and w < 45 then return true end
+  return false
+end
 
 local function addShow(name, target)
   local w, h = target.getSize()
-  shows[name] = { win = window.create(target, 1, 1, w, h, false), w = w, h = h, zones = {}, page = 1 }
+  local prev = shows[name]
+  shows[name] = {
+    win = window.create(target, 1, 1, w, h, false),
+    w = w, h = h, zones = {},
+    page = prev and prev.page or 1,
+    open = prev and prev.open or nil,
+    pick = prev and prev.pick or nil,
+    pickPage = prev and prev.pickPage or 1,
+    mode = prev and prev.mode or "card",
+    isSign = isSignMonitor(name, w),
+    lastKey = nil,
+  }
 end
 
 local function findScreens()
-  shows = { term = shows.term }
-  if not shows.term then addShow("term", term.current()) end
+  local termShow = shows.term
+  local prevs = shows
+  shows = {}
+  if termShow then shows.term = termShow else addShow("term", term.current()) end
   for _, name in ipairs(peripheral.getNames()) do
     if peripheral.hasType(name, "monitor") then
       local monitor = peripheral.wrap(name)
-      monitor.setTextScale(SCALE)
+      local w0, _ = monitor.getSize()
+      local sign = signOwner[name] ~= nil or saved.wayfind[name] ~= nil or (not DIRECT[name] and w0 < 40)
+      monitor.setTextScale(sign and SIGN_SCALE or SCALE)
+      shows[name] = prevs[name]
       addShow(name, monitor)
     end
   end
 end
 
 local function write(show, x, y, text, fg, bg)
+  if y < 1 or y > show.h or x > show.w then return end
+  local room = show.w - x + 1
+  if #text > room then text = text:sub(1, room) end
   show.win.setCursorPos(x, y)
   show.win.setTextColour(fg or colors.white)
   show.win.setBackgroundColour(bg or colors.black)
   show.win.write(text)
 end
 
-local function button(show, x, y, text, what, lit)
-  write(show, x, y, " " .. text .. " ", lit and colors.black or colors.white, lit and colors.lime or colors.gray)
+local function fillLine(show, y, bg)
+  write(show, 1, y, (" "):rep(show.w), colors.white, bg or colors.black)
+end
+
+local function button(show, x, y, text, what, lit, bgOff)
+  local bg = lit and colors.lime or (bgOff or colors.gray)
+  local fg = lit and colors.black or colors.white
+  write(show, x, y, " " .. text .. " ", fg, bg)
   show.zones[#show.zones + 1] = { x = x, y = y, w = #text + 2, what = what }
   return x + #text + 3
 end
@@ -487,16 +931,39 @@ local function thousands(n)
   return text
 end
 
--- What a machine makes per minute. Some farms give an essence, the storage crafts the rest. Lava counts in thousandths of a bucket.
-local function rate(m)
-  if not m.rate then return nil end
-  local n = m.rate < 9.95 and ("%.1f"):format(m.rate):gsub("%.0$", "") or thousands(m.rate)
-  return n, m.makes == "minecraft:lava" and " mB" or m.makes:find("essence$") and not m.name:find("Essence") and " essence" or ""
+local function rate(s)
+  local mod = slotMod(s)
+  if not mod or not s.rate then return nil end
+  local n = s.rate < 9.95 and ("%.1f"):format(s.rate):gsub("%.0$", "") or thousands(s.rate)
+  local unit = mod.makes == "minecraft:lava" and " mB" or (mod.makes:find("essence$") and not mod.name:find("Essence") and " ess" or "")
+  return n, unit
+end
+
+local function slotTitle(s)
+  local mod = slotMod(s)
+  if mod then return mod.name end
+  if seen(s) then return "What is here?" end
+  return "Free (" .. s.id .. ")"
+end
+
+local function srcBadge(s)
+  local l = link(s)
+  if s.fixed then return "F" end
+  if not l or not l.module then return "?" end
+  return l.source == "manual" and "M" or "A"
+end
+
+local function tierInfo(s)
+  local mod, l = slotMod(s), link(s)
+  if not mod or not mod.tierKind then return nil end
+  local listT = TIERS[mod.tierKind]
+  local idx = math.max(1, math.min(#listT, (l and l.tier) or 1))
+  return listT[idx], listT[idx + 1], idx, #listT
 end
 
 local function drawPower(show)
   local w = show.w
-  local text = "No Stressometer: the power guard is off"
+  local text = "No Stressometer: power guard is off"
   local part, bar = 0, colors.gray
   if power.meter then
     local tooMuch = overloaded()
@@ -504,85 +971,414 @@ local function drawPower(show)
     part = power.cap > 0 and math.min(1, power.load / power.cap) or 1
     bar = tooMuch and colors.red or part > 0.95 and colors.orange or colors.green
   end
-  if store and w >= #text + 20 then text = text .. "   Vault " .. math.floor(store * 100 + 0.5) .. "% full" end
+  local badge = stuck and " STUCK" or tight and " DISK" or ""
+  if store and w >= #text + 20 then
+    text = text .. "   Vault " .. math.floor(store * 100 + 0.5) .. "% full" .. badge
+  end
   text = (" " .. text .. (" "):rep(w)):sub(1, w)
   local cut = math.floor(part * w + 0.5)
   write(show, 1, 1, text:sub(1, cut), colors.white, bar)
   write(show, cut + 1, 1, text:sub(cut + 1), colors.white, colors.gray)
 end
 
+-- Draws the inline drop-down or detail card for slot s; returns lines used.
+local function drawDropPanel(show, s, x, y, wide, maxY)
+  local l, mod = link(s), slotMod(s)
+  local inner = wide - 2
+  local bg = colors.gray
+  local r0 = y
+  local function ln(txt, fg, bgCol)
+    if y > maxY then return end
+    write(show, x + 1, y, (" " .. txt .. (" "):rep(inner)):sub(1, inner), fg or colors.white, bgCol or bg)
+    y = y + 1
+  end
+
+  local srcTxt = s.fixed and "fixed" or (l and l.source) or "unassigned"
+  ln(s.id .. " [" .. srcTxt .. "]  R" .. s.row .. " S" .. s.col, colors.yellow, colors.blue)
+
+  if s.conflict and y <= maxY then
+    local ctxt = "! Sees: " .. s.conflict
+    write(show, x + 1, y, (" " .. ctxt .. (" "):rep(inner)):sub(1, inner), colors.black, colors.orange)
+    local bx = x + 1 + math.max(1, inner - 14)
+    if inner >= 24 then
+      bx = button(show, bx, y, "Use", { cmd = "useConflict", slot = s }, true)
+      button(show, bx, y, "Keep", { cmd = "keepConflict", slot = s }, false, colors.black)
+    end
+    y = y + 1
+  end
+
+  if mod then
+    local inOut = mod.item and (shortId(mod.item) .. " -> " .. shortId(mod.makes)) or ("Makes: " .. shortId(mod.makes))
+    if mod.also then inOut = inOut .. " + " .. shortId(mod.also) end
+    ln(inOut, colors.white)
+    local n, unit = rate(s)
+    local rStr = n and (n .. unit .. "/m") or "--"
+    ln("Rate: " .. rStr .. "   Power: " .. thousands(su(s)) .. " SU", colors.lightBlue)
+    local st = state(s)
+    ln("Reserve: " .. mod.reserve .. "   " .. (stateLabel[st] or st), st == "run" and colors.lime or colors.white)
+    local curT, nxtT, idx, totT = tierInfo(s)
+    if curT then
+      if y <= maxY then
+        local tStr = " Tier: " .. curT.name .. " (" .. curT.rate .. ")"
+        write(show, x + 1, y, (tStr .. (" "):rep(inner)):sub(1, inner), colors.white, bg)
+        if inner >= 28 then
+          local bx = x + inner - 7
+          bx = button(show, bx, y, "-", { cmd = "tier", slot = s, delta = -1 }, false, colors.black)
+          button(show, bx, y, "+", { cmd = "tier", slot = s, delta = 1 }, false, colors.black)
+        end
+        y = y + 1
+      end
+      if nxtT then
+        ln("Next: " .. nxtT.name .. " (" .. nxtT.rate .. ", " .. nxtT.gain .. ")", colors.lime)
+        ln("Cost: " .. nxtT.cost, colors.lightGray)
+      else
+        ln("Max tier (" .. idx .. "/" .. totT .. ")", colors.lime)
+      end
+    end
+  else
+    ln("Unassigned slot. Pick what is here.", colors.orange)
+  end
+
+  if y <= maxY then
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+    local bx = x + 2
+    if works(s) then
+      bx = button(show, bx, y, s.on and "Off" or "On", { cmd = "toggle", slot = s }, not (l and l.off), colors.black)
+    end
+    if not s.fixed then
+      bx = button(show, bx, y, "What is here?", { cmd = "pickOpen", slot = s }, false, colors.black)
+    end
+    button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
+    y = y + 1
+  end
+  return y - r0
+end
+
+local function drawInlinePicker(show, s, x, y, wide, maxY)
+  local inner = wide - 2
+  local l = link(s)
+  local curMod = l and l.module
+  local perPage = math.min(12, math.max(3, maxY - y - 2))
+  local pages = math.max(1, math.ceil(#MODULE_NAMES / perPage))
+  local r0 = y
+  show.pickPage = math.max(1, math.min(pages, show.pickPage))
+  write(show, x + 1, y, (" Pick " .. s.id .. " (" .. show.pickPage .. "/" .. pages .. ")" .. (" "):rep(inner)):sub(1, inner), colors.black, colors.orange)
+  y = y + 1
+  local from = (show.pickPage - 1) * perPage + 1
+  for i = from, math.min(#MODULE_NAMES, from + perPage - 1) do
+    if y > maxY - 1 then break end
+    local name = MODULE_NAMES[i]
+    local cur = (name == curMod)
+    write(show, x + 1, y, ((cur and "\16 " or "  ") .. name .. (" "):rep(inner)):sub(1, inner), cur and colors.black or colors.white, cur and colors.lime or colors.gray)
+    show.zones[#show.zones + 1] = { x = x + 1, y = y, w = inner, what = { cmd = "setMod", slot = s, name = name } }
+    y = y + 1
+  end
+  if y <= maxY then
+    write(show, x + 1, y, (" "):rep(inner), colors.white, colors.gray)
+    local bx = button(show, x + 2, y, "<", { cmd = "pickPrev" }, false, colors.black)
+    bx = button(show, bx, y, ">", { cmd = "pickNext", pages = pages }, false, colors.black)
+    bx = button(show, bx, y, "Auto", { cmd = "setAuto", slot = s }, false, colors.black)
+    bx = button(show, bx, y, "Free", { cmd = "setFree", slot = s }, false, colors.black)
+    button(show, bx, y, "Back", { cmd = "pickBack" }, false, colors.black)
+    y = y + 1
+  end
+  return y - r0
+end
+
 local function drawMain(show, isTerm)
   local w, h = show.w, show.h
   drawPower(show)
-  local floors, columns = {}, {}
-  for _, m in ipairs(list) do
-    if not floors[m.floor] then
-      floors[m.floor] = {}
-      columns[#columns + 1] = m.floor
+  if show.open and not DROPDOWN then show.open = nil; show.pick = nil end
+
+  -- Narrow screens (e.g. 51x19 terminal) show a clean full-width drop-down overlay when a slot is open
+  if w < 60 and (show.open or show.pick) then
+    local target = show.pick or show.open
+    if show.pick then
+      drawInlinePicker(show, target, 0, 2, w, h - 1)
+    else
+      drawDropPanel(show, target, 0, 2, w, h - 1)
     end
-    table.insert(floors[m.floor], m)
+    button(show, 1, h, "Back", { cmd = "close" })
+    if isTerm then button(show, 9, h, "Menu", "menu") end
+    return
+  end
+
+  local byFloor, freeCount, columns = { {}, {}, {}, {} }, { 0, 0, 0, 0 }, { 1, 2, 3, 4 }
+  for _, s in ipairs(list) do
+    local mod = slotMod(s)
+    if seen(s) or mod or show.open == s or show.pick == s then
+      table.insert(byFloor[s.floor], s)
+    elseif not partnerOf(s) then
+      freeCount[s.floor] = freeCount[s.floor] + 1
+    end
   end
   local most = 1
-  for _, f in ipairs(columns) do most = math.max(most, #floors[f]) end
+  for _, f in ipairs(columns) do most = math.max(most, #byFloor[f]) end
   local fit = math.max(1, math.min(#columns, math.floor(w / 20)))
   local pages = math.ceil(#columns / fit)
   show.page = math.max(1, math.min(pages, show.page))
   local wide = math.floor(w / fit)
-  local step = h >= most * 2 + 4 and 2 or 1
+  local openExtra = (DROPDOWN and (show.open or show.pick)) and 10 or 0
+  local step = h >= (most + 4) * 2 + openExtra and 2 or 1
   local top = 2
+
   for c = 1, fit do
     local f = columns[(show.page - 1) * fit + c]
     if f then
       local x = (c - 1) * wide + 1
-      write(show, x + 1, top, "Floor " .. f, colors.lightBlue)
-      for i, m in ipairs(floors[f]) do
-        local s, y = state(m), top + (i - 1) * step + 1
-        if y < h then
-          local n, unit = rate(m)
-          local room = wide - 3
-          if n and step == 2 then
-            write(show, x + 3, y + 1, (n .. unit .. " per min"):sub(1, wide - 3), m.rate > 0 and colors.lime or colors.gray)
-            show.zones[#show.zones + 1] = { x = x, y = y + 1, w = wide - 1, what = m }
-          elseif n and wide >= 24 then
-            room = room - #n - 3
-            write(show, x + wide - #n - 3, y, n .. "/m", m.rate > 0 and colors.lime or colors.gray)
-          end
-          local name = m.name:sub(1, room)
-          write(show, x + 1, y, mark[s], colour[s])
-          write(show, x + 3, y, name, s == "run" and colors.white or s == "sleep" and colors.lightGray or colour[s])
-          show.zones[#show.zones + 1] = { x = x, y = y, w = wide - 1, what = m }
+      local hdr = "Floor " .. f .. (freeCount[f] > 0 and wide >= 26 and (" (" .. freeCount[f] .. " free)") or "")
+      write(show, x + 1, top, hdr, colors.lightBlue)
+      local y = top + 1
+      for _, s in ipairs(byFloor[f]) do
+        if y >= h - (step == 2 and 1 or 0) then break end
+        local st = state(s)
+        local n, unit = rate(s)
+        local title = slotTitle(s)
+        local isOpen = (show.open == s or show.pick == s)
+        local bgRow = isOpen and colors.blue or colors.black
+        local fgRow = isOpen and colors.white or (st == "run" and colors.white or st == "sleep" and colors.lightGray or colour[st])
+        local sym = s.conflict and "!" or mark[st]
+        local symCol = s.conflict and colors.orange or colour[st]
+        local room = wide - 3
+        if n and step == 2 then
+          local rLine = ("   " .. n .. unit .. " per min"):sub(1, wide - 1)
+          write(show, x + 1, y + 1, rLine, s.rate > 0 and colors.lime or colors.gray, colors.black)
+          show.zones[#show.zones + 1] = { x = x, y = y + 1, w = wide - 1, what = { cmd = "slot", slot = s } }
+        elseif n and wide >= 24 then
+          local rTag = n .. "/m"
+          room = room - #rTag - 1
+          write(show, x + wide - #rTag - 1, y, rTag, s.rate > 0 and colors.lime or colors.gray, bgRow)
+        end
+        if wide >= 32 and (step == 2 or not n) then
+          local sb = "[" .. srcBadge(s) .. "]"
+          room = room - #sb - 1
+          write(show, x + wide - #sb - 1, y, sb, colors.lightGray, bgRow)
+        end
+        write(show, x + 1, y, sym, symCol, bgRow)
+        write(show, x + 3, y, (title .. (" "):rep(math.max(0, room))):sub(1, math.max(1, room)), fgRow, bgRow)
+        show.zones[#show.zones + 1] = { x = x, y = y, w = wide - 1, what = { cmd = "slot", slot = s } }
+        y = y + step
+        if DROPDOWN and wide >= 30 and show.pick == s then
+          y = y + drawInlinePicker(show, s, x, y, wide, h - (step == 2 and 2 or 1))
+        elseif DROPDOWN and wide >= 30 and show.open == s then
+          y = y + drawDropPanel(show, s, x, y, wide, h - (step == 2 and 2 or 1))
         end
       end
     end
   end
+
   if pages > 1 then
-    local x = button(show, w - 9, top, "<", "back")
-    button(show, x, top, ">", "next")
+    local bx = button(show, w - 9, top, "<", "back")
+    button(show, bx, top, ">", "next")
   end
   if step == 2 then
-    local x = 2
-    for _, s in ipairs(means) do
-      if x + #s[2] + 2 <= w then
-        write(show, x, h - 1, mark[s[1]], colour[s[1]])
-        write(show, x + 2, h - 1, s[2], colors.lightGray)
-        x = x + #s[2] + 4
+    local lx = 2
+    for _, pair in ipairs(means) do
+      if lx + #pair[2] + 3 <= w then
+        write(show, lx, h - 1, mark[pair[1]], colour[pair[1]])
+        write(show, lx + 2, h - 1, pair[2], colors.lightGray)
+        lx = lx + #pair[2] + 4
       end
     end
   end
-  local x = button(show, 1, h, saved.stopped and "Start all" or "Stop all", "stop", saved.stopped)
-  x = button(show, x, h, "Guard " .. (saved.guard and "on" or "off"), "guard", saved.guard)
-  x = button(show, x, h, "Sleep " .. (saved.sleep and "on" or "off"), "sleep", saved.sleep)
-  if isTerm then button(show, x, h, "Menu", "menu") end
+  local bx = button(show, 1, h, saved.stopped and "Start all" or "Stop all", "stop", saved.stopped)
+  bx = button(show, bx, h, "Guard " .. (saved.guard and "on" or "off"), "guard", saved.guard)
+  bx = button(show, bx, h, "Sleep " .. (saved.sleep and "on" or "off"), "sleep", saved.sleep)
+  if isTerm then button(show, bx, h, "Menu", "menu") end
 end
+
+-- ---- per-slot & wayfinding signs
+
+local function signContentKey(name, show)
+  if not SIGNS then return "SIGNS_OFF" end
+  local wf = saved.wayfind[name]
+  if wf then
+    local parts = { "WF", tostring(wf) }
+    for _, s in ipairs(list) do
+      if s.floor == wf and seen(s) then
+        parts[#parts + 1] = s.id .. ":" .. state(s)
+      end
+    end
+    return table.concat(parts, "|")
+  end
+  local s = signOwner[name]
+  if not s then return "UNLINKED|" .. show.w .. "x" .. show.h end
+  local l, mod = link(s), slotMod(s)
+  local st = state(s)
+  local n, unit = rate(s)
+  local curT = tierInfo(s)
+  return table.concat({
+    show.mode, tostring(show.pickPage), s.id,
+    mod and mod.name or "?", l and l.source or "?",
+    st, tostring(s.on), tostring(l and l.off),
+    tostring(n), tostring(unit), tostring(su(s)),
+    tostring(s.conflict or ""), tostring(curT and curT.name or ""),
+  }, "|")
+end
+
+local function drawWayfindSign(show, floorNum)
+  local w, h = show.w, show.h
+  local total, runningN, bad = 0, 0, {}
+  for _, s in ipairs(list) do
+    if s.floor == floorNum and seen(s) then
+      total = total + 1
+      local st = state(s)
+      if st == "run" then
+        runningN = runningN + 1
+      elseif st ~= "sleep" and st ~= "none" then
+        bad[#bad + 1] = { s = s, st = st }
+      end
+    end
+  end
+  fillLine(show, 1, colors.blue)
+  write(show, 1, 1, (" Floor " .. floorNum .. "  " .. runningN .. "/" .. total .. " run"):sub(1, w), colors.white, colors.blue)
+  if #bad == 0 then
+    write(show, 2, 3, "All clear on Floor " .. floorNum, colors.lime)
+  else
+    for i = 1, math.min(#bad, h - 2) do
+      local item = bad[i]
+      write(show, 1, 1 + i, (" " .. mark[item.st] .. " " .. slotTitle(item.s)):sub(1, w - 12), colour[item.st])
+      write(show, math.max(2, w - 10), 1 + i, (stateLabel[item.st] or item.st):sub(1, 10), colors.lightGray)
+    end
+  end
+end
+
+local function drawSign(name, show)
+  local w, h = show.w, show.h
+  if not SIGNS then
+    fillLine(show, 1, colors.gray)
+    write(show, 1, 1, " Signs off", colors.lightGray, colors.gray)
+    return
+  end
+  local wf = saved.wayfind[name]
+  if wf then drawWayfindSign(show, wf); return end
+  local s = signOwner[name]
+  if not s then
+    fillLine(show, 1, colors.gray)
+    write(show, 1, 1, " Unlinked sign", colors.yellow, colors.gray)
+    write(show, 2, 3, "Use Connect slots on PC", colors.lightGray)
+    return
+  end
+
+  local l, mod = link(s), slotMod(s)
+  local st = state(s)
+  local title = slotTitle(s)
+  local badge = "[" .. srcBadge(s) .. "]"
+
+  if show.mode == "pick" then
+    local cols = w >= 32 and 2 or 1
+    local perCol = math.max(2, h - 3)
+    local perPage = cols * perCol
+    local pages = math.max(1, math.ceil(#MODULE_NAMES / perPage))
+    show.pickPage = math.max(1, math.min(pages, show.pickPage))
+    fillLine(show, 1, colors.orange)
+    write(show, 1, 1, (" What is here? " .. s.id):sub(1, w), colors.black, colors.orange)
+    local colW = math.floor(w / cols)
+    local from = (show.pickPage - 1) * perPage + 1
+    for idx = 0, perPage - 1 do
+      local mname = MODULE_NAMES[from + idx]
+      if not mname then break end
+      local c = math.floor(idx / perCol)
+      local r = (idx % perCol) + 2
+      local x = c * colW + 1
+      local cur = l and l.module == mname
+      write(show, x, r, ((cur and ">" or " ") .. mname):sub(1, colW - 1), cur and colors.lime or colors.white)
+      show.zones[#show.zones + 1] = { x = x, y = r, w = colW, what = { cmd = "setMod", slot = s, name = mname, sign = true } }
+    end
+    local bx = button(show, 1, h - 1, "<", { cmd = "pickPrev", sign = true })
+    bx = button(show, bx, h - 1, ">", { cmd = "pickNext", pages = pages, sign = true })
+    write(show, bx, h - 1, show.pickPage .. "/" .. pages, colors.lightGray)
+    bx = button(show, 1, h, "Auto", { cmd = "setAuto", slot = s, sign = true })
+    bx = button(show, bx, h, "Free", { cmd = "setFree", slot = s, sign = true })
+    button(show, bx, h, "Back", { cmd = "signMode", mode = "card" })
+    return
+  end
+
+  local hdrBg = st == "run" and colors.green or (st == "sleep" or st == "none") and colors.gray or colors.red
+  local hdrFg = colors.white
+  fillLine(show, 1, hdrBg)
+  write(show, 1, 1, (" " .. mark[st] .. " " .. title):sub(1, math.max(1, w - #badge - 1)), hdrFg, hdrBg)
+  write(show, math.max(1, w - #badge), 1, badge, colors.yellow, hdrBg)
+
+  if show.mode == "detail" then
+    write(show, 1, 2, (" " .. s.id .. " - " .. (stateLabel[st] or st)):sub(1, w), colour[st])
+    if mod then
+      local ioTxt = mod.item and (shortId(mod.item) .. " -> " .. shortId(mod.makes)) or ("Makes: " .. shortId(mod.makes))
+      write(show, 1, 3, (" " .. ioTxt):sub(1, w), colors.white)
+      local n, unit = rate(s)
+      write(show, 1, 4, (" Rate: " .. (n and (n .. unit .. "/m") or "--") .. " - " .. thousands(su(s)) .. " SU"):sub(1, w), colors.lightBlue)
+      write(show, 1, 5, (" Reserve: " .. mod.reserve):sub(1, w), colors.lightGray)
+      if s.conflict then
+        write(show, 1, 6, (" ! Looks like " .. s.conflict):sub(1, w), colors.orange)
+        local bx = button(show, 2, 7, "Use", { cmd = "useConflict", slot = s }, true)
+        button(show, bx, 7, "Keep", { cmd = "keepConflict", slot = s })
+      else
+        local curT, nxtT = tierInfo(s)
+        if curT then
+          write(show, 1, 6, (" Tier: " .. curT.name .. " (" .. curT.rate .. ")"):sub(1, w - 9), colors.white)
+          local bx = button(show, math.max(2, w - 8), 6, "-", { cmd = "tier", slot = s, delta = -1 })
+          button(show, bx, 6, "+", { cmd = "tier", slot = s, delta = 1 })
+          if nxtT then
+            write(show, 1, 7, (" Next: " .. nxtT.name .. " (" .. nxtT.rate .. ")"):sub(1, w), colors.lime)
+            write(show, 1, 8, (" Cost: " .. nxtT.cost):sub(1, w), colors.lightGray)
+          else
+            write(show, 1, 7, " Max tier reached", colors.lime)
+          end
+        end
+      end
+    else
+      write(show, 1, 3, " No module picked yet.", colors.orange)
+    end
+    local bx = 1
+    if works(s) then bx = button(show, bx, h, s.on and "Off" or "On", { cmd = "toggle", slot = s }, not (l and l.off)) end
+    if not s.fixed then bx = button(show, bx, h, "Module?", { cmd = "signMode", mode = "pick" }) end
+    button(show, bx, h, "Back", { cmd = "signMode", mode = "card" })
+    return
+  end
+
+  -- Card mode (default compact sign view)
+  write(show, 1, 2, (" State: " .. (stateLabel[st] or st)):sub(1, w), colour[st])
+  local n, unit = rate(s)
+  local rTxt = n and (n .. unit .. "/m") or "--"
+  local suTxt = thousands(su(s)) .. " SU"
+  write(show, 1, 3, (" Rate: " .. rTxt):sub(1, w - #suTxt - 2), n and (s.rate > 0 and colors.lime or colors.lightGray) or colors.gray)
+  write(show, math.max(2, w - #suTxt), 3, suTxt, colors.lightBlue)
+  if mod then
+    write(show, 1, 4, (" Reserve: " .. mod.reserve):sub(1, w), colors.lightGray)
+    if s.conflict then
+      fillLine(show, 5, colors.orange)
+      write(show, 1, 5, (" ! Looks like " .. s.conflict):sub(1, w), colors.black, colors.orange)
+      local bx = button(show, 2, 6, "Use", { cmd = "useConflict", slot = s }, true)
+      button(show, bx, 6, "Keep", { cmd = "keepConflict", slot = s })
+    else
+      local curT, nxtT = tierInfo(s)
+      if curT then
+        write(show, 1, 5, (" Tier: " .. curT.name .. " (" .. curT.rate .. ")"):sub(1, w), colors.white)
+        write(show, 1, 6, nxtT and (" Next: " .. nxtT.name .. " (" .. nxtT.rate .. ")"):sub(1, w) or " Max tier", colors.lime)
+      else
+        local ioTxt = mod.item and (shortId(mod.item) .. " -> " .. shortId(mod.makes)) or ("Makes: " .. shortId(mod.makes))
+        write(show, 1, 5, (" " .. ioTxt):sub(1, w), colors.white)
+      end
+    end
+  else
+    write(show, 1, 4, " Tap to pick module", colors.orange)
+  end
+  write(show, 1, h, (" " .. s.id):sub(1, w - 12), colors.lightGray)
+  button(show, math.max(2, w - 10), h, mod and "Details" or "Pick?", { cmd = "signMode", mode = mod and "detail" or "pick" })
+  -- Tapping anywhere not on a button opens details (or picker if unassigned)
+  show.zones[#show.zones + 1] = { x = 1, y = 1, w = w, h = h, what = { cmd = "signMode", mode = mod and "detail" or "pick" } }
+end
+
+-- ---- terminal menu and slot-based connect mode
 
 local STARTUP = "startup/factory.lua"
 local choice, scroll, message = 1, 0, nil
 
 local function menuRows()
-  local left = 0
-  for _, m in ipairs(list) do if not seen(m) then left = left + 1 end end
+  local linked = 0
+  for _, s in ipairs(list) do if seen(s) then linked = linked + 1 end end
   return {
-    { left > 0 and ("Connect machines (" .. left .. " left)") or "Connect machines (all done)", "connect" },
+    { "Connect slots (" .. linked .. " linked)", "connect" },
     { "Start after a restart: " .. (fs.exists(STARTUP) and "on" or "off"), "startup" },
     { "Back", "main" },
     { "Quit", "quit" },
@@ -599,169 +1395,204 @@ local function drawMenu(show)
   write(show, 2, 9, "are off for lack of power stay off.", colors.lightGray)
 end
 
-local function found(m)
-  local l = link(m)
-  if not l then return "", colors.white end
-  if m.gone or m.lost then return "not found, disconnect it", colors.red end
-  local done = complete(m)
-  if m.arm and l.relay and not done then return "relay, wait for the arm", colors.orange end
-  local text = (m.side and (l.relay and "relay, " or "no relay, ") or "") .. (m.chests > 0 and (#l.chests .. " of " .. m.chests .. (m.chests > 1 and " chests" or " chest")) or "")
-  return text, done and colors.lime or colors.orange
+local function slotSummary(s)
+  local l, mod = link(s), slotMod(s)
+  local _, pmod = partnerOf(s)
+  if not l then
+    if pmod then return "(2nd half: " .. pmod.name .. ")", colors.lightGray end
+    return "(free)", colors.gray
+  end
+  if s.gone or s.lost then return "not found, clear slot", colors.red end
+  local bits = {}
+  if l.relay then bits[#bits + 1] = "R" end
+  if #(l.chests or {}) > 0 then bits[#bits + 1] = #l.chests .. "C" end
+  if l.sign then bits[#bits + 1] = "S" end
+  local hwTxt = "[" .. table.concat(bits, ",") .. "] "
+  local modTxt = mod and (mod.name .. " [" .. srcBadge(s) .. "]") or "auto?"
+  return hwTxt .. modTxt, complete(s) and colors.lime or colors.orange
 end
 
 local function drawConnect(show)
-  write(show, 2, 1, "Go to the marked machine and right-click its", colors.lightBlue)
-  write(show, 2, 2, "modems until they light up red. Already red? Off", colors.lightBlue)
-  write(show, 2, 3, "and on again.", colors.lightBlue)
+  write(show, 2, 1, "Select a slot and right-click its modems (relay,", colors.lightBlue)
+  write(show, 2, 2, "chests, sign). Already red? Off and on again.", colors.lightBlue)
   local rows = show.h - 5
   if choice <= scroll then scroll = choice - 1 end
   if choice > scroll + rows then scroll = choice - rows end
   for i = 1, rows do
-    local m = list[scroll + i]
-    if m then
+    local s = list[scroll + i]
+    if s then
       local here = scroll + i == choice
-      local text, tint = found(m)
-      write(show, 1, 3 + i, (here and "\16" or " ") .. m.floor .. " " .. m.name .. (" "):rep(show.w), here and colors.black or colors.white, here and colors.white or colors.black)
-      write(show, 26, 3 + i, text, here and colors.black or tint, here and colors.white or colors.black)
+      local text, tint = slotSummary(s)
+      write(show, 1, 3 + i, (here and "\16" or " ") .. s.id .. (" "):rep(show.w), here and colors.black or colors.white, here and colors.white or colors.black)
+      write(show, 13, 3 + i, text, here and colors.black or tint, here and colors.white or colors.black)
       show.zones[#show.zones + 1] = { x = 1, y = 3 + i, w = show.w, what = scroll + i }
     end
   end
   write(show, 2, show.h - 1, (message or ""):sub(1, show.w - 2), colors.yellow)
-  local x = button(show, 1, show.h, "Done", "menu", true)
-  button(show, x, show.h, "Disconnect this one", "forget")
+  local bx = button(show, 1, show.h, "Done", "menu", true)
+  bx = button(show, bx, show.h, "Clear module", "forgetModule")
+  button(show, bx, show.h, "Clear slot", "forget")
 end
 
-local function draw()
+local function draw(forceSigns)
   for name, show in pairs(shows) do
-    show.win.setVisible(false)
-    show.win.setBackgroundColour(colors.black)
-    show.win.clear()
-    show.zones = {}
-    if name == "term" and screen == "menu" then
-      drawMenu(show)
-    elseif name == "term" and screen == "connect" then
-      drawConnect(show)
+    if show.isSign then
+      local key = signContentKey(name, show)
+      if forceSigns or key ~= show.lastKey then
+        show.lastKey = key
+        show.win.setVisible(false)
+        show.win.setBackgroundColour(colors.black)
+        show.win.clear()
+        show.zones = {}
+        drawSign(name, show)
+        show.win.setVisible(true)
+      end
     else
-      drawMain(show, name == "term")
+      show.win.setVisible(false)
+      show.win.setBackgroundColour(colors.black)
+      show.win.clear()
+      show.zones = {}
+      if name == "term" and screen == "menu" then
+        drawMenu(show)
+      elseif name == "term" and screen == "connect" then
+        drawConnect(show)
+      else
+        drawMain(show, name == "term")
+      end
+      show.win.setVisible(true)
     end
-    show.win.setVisible(true)
   end
 end
 
--- ---- connecting
+-- ---- connecting slots to peripherals
 
-local known = {} -- which machine a block belongs to
+local known = {}
 
 local function learnKnown()
   known = {}
-  for name, l in pairs(saved.links) do
-    if l.relay then known[l.relay] = name end
-    if l.meter then known[l.meter] = name end
-    for _, chest in ipairs(l.chests) do known[chest] = name end
+  for sid, l in pairs(saved.slots) do
+    if l.relay then known[l.relay] = sid end
+    if l.meter then known[l.meter] = sid end
+    if l.sign then known[l.sign] = sid end
+    for _, chest in ipairs(l.chests or {}) do known[chest] = sid end
   end
 end
 
 local function nextFree(relay)
   for i = 1, #list do
     local k = (choice + i - 1) % #list + 1
-    if not complete(list[k]) and (list[k].side or not relay) then
+    local s = list[k]
+    if not complete(s) and not partnerOf(s) and (not relay or s.fixed or not slotMod(s) or slotMod(s).side) then
       choice = k
       return
     end
   end
 end
 
--- Switches a new machine off for a moment: this shows which side of the relay works, and the power it takes.
-local function measure(m)
-  if not power.meter then return m.name .. " is connected" end
-  local sides = { m.side, m.side == "left" and "right" or "left" }
-  if not m.on then
-    set(m, true)
-    sleep(0.4)
-  end
+local function measure(s)
+  if not power.meter then return s.id .. " connected" end
+  local mod = slotMod(s)
+  local pref = (mod and mod.side) or "left"
+  local sides = { pref, pref == "left" and "right" or "left" }
+  if not s.on then set(s, true); sleep(0.4) end
   for _, try in ipairs(sides) do
     readPower()
     local before = power.load
-    link(m).side = try
-    set(m, false)
+    link(s).side = try
+    set(s, false)
     sleep(0.4)
     readPower()
     local took = before - power.load
-    set(m, true)
+    set(s, true)
     sleep(0.4)
     if took > 0 then
-      link(m).su = took
-      return m.name .. " is connected, " .. thousands(took) .. " SU"
+      link(s).su = took
+      return s.id .. " connected, " .. thousands(took) .. " SU"
     end
   end
-  link(m).side = nil
-  return m.name .. " is connected, but it has no power yet"
+  link(s).side = nil
+  return s.id .. " connected, no power yet"
 end
 
 local toMeasure = {}
 
--- A Portable Storage Interface shows up only when its arm gets there. You may have walked on by then, so it goes to the
--- farm that still waits for one.
 local function waitingFarm()
   for i = 0, #list - 1 do
-    local m = list[(choice - 1 - i) % #list + 1]
-    if m.arm and link(m) and not complete(m) then return m end
+    local s = list[(choice - 1 - i) % #list + 1]
+    local mod = slotMod(s)
+    if link(s) and link(s).relay and ((mod and mod.arm and not complete(s)) or (not mod and #(link(s).chests or {}) == 0)) then
+      return s
+    end
   end
 end
 
 local function add(name, kind)
   if known[name] then return end
-  local m = list[choice]
-  local l = link(m)
+  local s = list[choice]
+  local l = link(s)
+  local mod = slotMod(s)
   local dock = name:find("portable_storage") ~= nil
-  if dock and not (m.arm and not complete(m)) then
-    m = waitingFarm()
-    if not m then return end
-    l = link(m)
-  -- this machine has one already, or can't have one, so you must have walked on
-  elseif l and (kind == "chest" and m.arm and not dock or kind == "chest" and #l.chests >= m.chests or kind ~= "chest" and l[kind]) or kind ~= "chest" and not m.side then
-    nextFree(kind ~= "chest")
-    m = list[choice]
-    l = link(m)
+  if dock and not (l and l.relay and ((mod and mod.arm and not complete(s)) or (not mod and #(l.chests or {}) == 0))) then
+    s = waitingFarm()
+    if not s then return end
+    l, mod = link(s), slotMod(s)
+  elseif l and (
+    (kind == "sign" and l.sign) or
+    (kind == "chest" and mod and mod.arm and not dock) or
+    (kind == "chest" and mod and #(l.chests or {}) >= mod.chests) or
+    (kind ~= "chest" and kind ~= "sign" and l[kind]) or
+    (kind ~= "chest" and kind ~= "sign" and mod and not mod.side) or
+    s.fixed
+  ) then
+    nextFree(kind ~= "chest" and kind ~= "sign")
+    s = list[choice]
+    l, mod = link(s), slotMod(s)
   end
   if not l then
     l = { chests = {} }
-    saved.links[m.name] = l
+    if s.fixed then l.module, l.source = s.fixed, "fixed" end
+    saved.slots[s.id] = l
   end
   if kind == "chest" then
-    if #l.chests >= m.chests then return end
+    if mod and #l.chests >= mod.chests then return end
     table.insert(l.chests, name)
+    s.curItems, s.recentItems = {}, {}
+  elseif kind == "sign" then
+    l.sign = name
+    rebuildSignOwners()
+    findScreens()
   else
     l[kind] = name
   end
-  known[name] = m.name
-  m.seen = now()
-  return m
+  known[name] = s.id
+  s.seen = now()
+  return s
 end
 
--- One click on a modem brings in every block that touches it. The relay goes first, because it says which machine this is.
 local function arrived(names)
   local new = {}
-  for _, kind in ipairs { "relay", "meter", "chest" } do
+  for _, kind in ipairs { "relay", "meter", "chest", "sign" } do
     for _, name in ipairs(names) do
-      local is = peripheral.hasType(name, "redstone_relay") and "relay" or peripheral.hasType(name, "Create_Speedometer") and "meter"
+      local is = peripheral.hasType(name, "redstone_relay") and "relay"
+        or peripheral.hasType(name, "Create_Speedometer") and "meter"
+        or (peripheral.hasType(name, "monitor") and not DIRECT[name]) and "sign"
         or (name:find("chest") or name:find("barrel") or name:find("portable_storage") or name:find("deployer") or name:find("fluid_tank")) and "chest"
-      local m = is == kind and add(name, kind)
-      if m then new[m] = true end
+      local s = is == kind and add(name, kind)
+      if s then new[s] = true end
     end
   end
   save()
-  for m in pairs(new) do
-    if complete(m) and works(m) then toMeasure[#toMeasure + 1] = m end
+  for s in pairs(new) do
+    if complete(s) and works(s) then toMeasure[#toMeasure + 1] = s end
   end
   if new[list[choice]] and complete(list[choice]) then nextFree() end
 end
 
 local function measuring()
   while running do
-    local m = table.remove(toMeasure, 1)
-    if m and works(m) then
-      exclusive(function() message = measure(m) end)
+    local s = table.remove(toMeasure, 1)
+    if s and works(s) then
+      exclusive(function() message = measure(s) end)
       save()
     else
       sleep(0.3)
@@ -769,14 +1600,94 @@ local function measuring()
   end
 end
 
--- ---- what you press
+-- ---- interaction
+
+local function setManualModule(s, name)
+  local l = link(s)
+  if not l then l = { chests = {} }; saved.slots[s.id] = l end
+  l.module = name
+  l.source = "manual"
+  s.conflict = nil
+  s.ignoredConflict = nil
+  s.counts, s.rate = nil, nil
+  rebuildOrder()
+  save()
+end
 
 local function act(what, show)
-  if type(what) == "table" then
-    if works(what) then
-      saved.off[what.name] = not saved.off[what.name] or nil
-      if not saved.off[what.name] then what.seen = now() end
-      save()
+  if type(what) == "table" and what.cmd then
+    local cmd, s = what.cmd, what.slot
+    if cmd == "slot" then
+      if DROPDOWN then
+        if show.open == s then show.open = nil; show.pick = nil
+        else show.open = s; show.pick = nil end
+      elseif works(s) then
+        local l = link(s)
+        l.off = not l.off or nil
+        if not l.off then s.seen = now() end
+        save()
+      end
+    elseif cmd == "close" then
+      show.open, show.pick = nil, nil
+    elseif cmd == "toggle" then
+      if works(s) then
+        local l = link(s)
+        l.off = not l.off or nil
+        if not l.off then s.seen = now() end
+        save()
+      end
+    elseif cmd == "pickOpen" then
+      show.pick = s
+      show.pickPage = 1
+    elseif cmd == "pickBack" then
+      show.pick = nil
+    elseif cmd == "pickPrev" then
+      show.pickPage = math.max(1, show.pickPage - 1)
+    elseif cmd == "pickNext" then
+      show.pickPage = math.min(what.pages or 1, show.pickPage + 1)
+    elseif cmd == "setMod" then
+      setManualModule(s, what.name)
+      if what.sign then show.mode = "card" else show.pick = nil; show.open = s end
+    elseif cmd == "setAuto" then
+      local l = link(s)
+      if l and not s.fixed then
+        l.module, l.source, s.conflict, s.ignoredConflict = nil, nil, nil, nil
+        s.counts, s.rate = nil, nil
+        rebuildOrder()
+        detectSlot(s)
+        save()
+      end
+      if what.sign then show.mode = "card" else show.pick = nil end
+    elseif cmd == "setFree" then
+      local l = link(s)
+      if l and not s.fixed then
+        l.module, l.source, s.conflict, s.ignoredConflict = nil, "manual", nil, nil
+        s.counts, s.rate = nil, nil
+        rebuildOrder()
+        save()
+      end
+      if what.sign then show.mode = "card" else show.pick = nil; show.open = nil end
+    elseif cmd == "useConflict" then
+      local l = link(s)
+      if l and s.conflict then
+        l.module, l.source, s.conflict, s.ignoredConflict = s.conflict, "auto", nil, nil
+        s.counts, s.rate = nil, nil
+        rebuildOrder()
+        save()
+      end
+    elseif cmd == "keepConflict" then
+      s.ignoredConflict = s.conflict
+      s.conflict = nil
+    elseif cmd == "tier" then
+      local l = link(s)
+      local _, _, idx, totT = tierInfo(s)
+      if l and idx then
+        l.tier = math.max(1, math.min(totT, idx + what.delta))
+        save()
+      end
+    elseif cmd == "signMode" then
+      show.mode = what.mode or "card"
+      if show.mode == "pick" then show.pickPage = 1 end
     end
   elseif type(what) == "number" then
     choice = what
@@ -805,12 +1716,25 @@ local function act(what, show)
       f.write(("shell.run(%q)"):format("/" .. shell.getRunningProgram()))
       f.close()
     end
+  elseif what == "forgetModule" then
+    local s = list[choice]
+    local l = link(s)
+    if l and not s.fixed then
+      l.module, l.source, s.conflict, s.ignoredConflict = nil, nil, nil, nil
+      s.counts, s.rate = nil, nil
+      rebuildOrder()
+      save()
+    end
   elseif what == "forget" then
-    local m = list[choice]
-    if works(m) then set(m, true) end
-    m.on = true
-    saved.links[m.name] = nil
+    local s = list[choice]
+    if works(s) then set(s, true) end
+    s.on, s.conflict, s.ignoredConflict = true, nil, nil
+    s.counts, s.rate = nil, nil
+    saved.slots[s.id] = nil
     learnKnown()
+    rebuildSignOwners()
+    rebuildOrder()
+    findScreens()
     save()
   elseif what == "quit" then
     running = false
@@ -820,17 +1744,23 @@ end
 local function pressed(show, x, y)
   if not show then return end
   for _, z in ipairs(show.zones) do
-    if y == z.y and x >= z.x and x < z.x + z.w then
+    local h = z.h or 1
+    if y >= z.y and y < z.y + h and x >= z.x and x < z.x + z.w then
       act(z.what, show)
       return
     end
+  end
+  if not show.isSign and (show.open or show.pick) then
+    show.open, show.pick = nil, nil
+  elseif show.isSign and show.mode ~= "card" then
+    show.mode = "card"
   end
 end
 
 local function listen()
   local tick = os.startTimer(1)
   local new, newTimer, left = {}, nil, {}
-  draw()
+  draw(true)
   while running do
     local event, a, b, c = os.pullEventRaw()
     local redraw = true
@@ -858,7 +1788,7 @@ local function listen()
     elseif event == "char" and a:lower() == "q" then
       if screen == "main" or screen == "connect" then act("menu") else act("main") end
     elseif event == "peripheral" and left[a] and now() - left[a] < 0.1 then
-      redraw = false -- a Portable Storage Interface logs out and in when its arm arrives. A click on a modem takes longer
+      redraw = false
     elseif event == "peripheral" then
       new[#new + 1] = a
       newTimer = os.startTimer(0.2)
@@ -880,21 +1810,21 @@ load()
 learnKnown()
 findScreens()
 readPower()
-do -- go on with what the relays say
+do
   local jobs = {}
-  for _, m in ipairs(list) do
-    if works(m) then jobs[#jobs + 1] = function() m.on = not ask(link(m).relay, "getOutput", side(m)) end end
+  for _, s in ipairs(list) do
+    if works(s) then jobs[#jobs + 1] = function() s.on = not ask(link(s).relay, "getOutput", side(s)) end end
   end
   together(jobs)
 end
-if next(saved.links) == nil then act("connect") end
+if next(saved.slots) == nil then act("connect") end
 
 local ok, problem = pcall(parallel.waitForAny, listen, control, watch, counting, measuring)
 save()
 local jobs, waiting = {}, 0
-for _, m in ipairs(list) do
-  if works(m) and not m.on then
-    if m.why == "sleep" then jobs[#jobs + 1] = function() set(m, true) end elseif m.why == "power" then waiting = waiting + 1 end
+for _, s in ipairs(list) do
+  if works(s) and not s.on then
+    if s.why == "sleep" then jobs[#jobs + 1] = function() set(s, true) end elseif s.why == "power" then waiting = waiting + 1 end
   end
 end
 together(jobs)
@@ -905,6 +1835,12 @@ for name, show in pairs(shows) do
     if monitor then
       monitor.setBackgroundColour(colors.black)
       monitor.clear()
+      if show.isSign then
+        local mw, mh = monitor.getSize()
+        monitor.setTextColour(colors.lightGray)
+        monitor.setCursorPos(1, math.max(1, math.floor(mh / 2)))
+        monitor.write((" Factory off"):sub(1, mw))
+      end
     end
   end
 end

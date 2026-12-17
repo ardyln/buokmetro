@@ -126,11 +126,11 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Factory Control
 
-[`scripts/factory.lua`](../scripts/factory.lua), `v0.3.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It shows all machines of the four floors on one monitor with what each one makes per minute, switches them on and off, and keeps the power from being overloaded. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9).
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.4.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9).
 
 ### Setting up
 
-1. Print part 7 of the floor plan: the computer, the monitors, and wired modems in every plot, with a Redstone Relay where there is a clutch.
+1. Print the storage room (with its 8 × 6 advanced monitor) and part 7 of the floor plan: the computer, wired modems, Redstone Relays, and any per-slot or wayfinding signs.
 2. Right-click the modems in the storage room until they light up red: the one under the computer, the one next to the Stressometer, the one on the Item Vault, and the four behind the Disk Drives. Set the External Storage on the vault to priority −1, so the vault fills last. Leave the one above the relay for step 4.
 3. Put the script on the computer as `factory`: drag the file onto its screen, or
 
@@ -138,33 +138,48 @@ The wall block, the barrel and the waiting time can be changed at the top of the
    wget https://raw.githubusercontent.com/ardyln/buokmetro/main/scripts/factory.lua factory
    ```
 
-4. Type `factory`. The first time it opens **Connect machines**. Go to the machine it marks and right-click its modems. Start with the modem next to the relay. The program notes which relay, speedometer and chests came in, measures how much power the machine takes, and marks the next one. The order is the one you walk in: floor by floor, row by row, from left to right. Click another machine in the list to connect that one instead. A farm with a Portable Storage Interface shows `wait for the arm` until its arm comes by: you can walk on, the program gives it to the right farm.
+4. Type `factory`. The first time it opens **Connect slots**. Select a slot (`F1-R1-S1`, etc., or `F3-ST-ALT` for the fast alternators) and right-click its modems (relay, chests/barrels/interfaces, speedometer, and optional slot sign). The program notes which hardware belongs to that slot, measures how much power it takes, and advances to the next unlinked slot. Use **Clear module** to re-detect or re-pick what sits in a slot while keeping its sign and wiring, or **Clear slot** to unlink everything.
 5. Open the menu and turn on **Start after a restart**.
 
-You don't have to connect everything at once. A machine without a connection shows `-` and runs all the time.
+You don't have to connect everything at once. An unlinked slot shows `-` and runs all the time.
 
-### The screen
+### Auto-detect and manual picking
 
-The bar at the top is the power in use out of the power there is. Tap a machine to switch it off or on. Block Generators have no clutch, so those can't be switched off.
+- When a slot is linked, the program inspects the items or fluids seen in its chests/barrels/tanks/interfaces (`AUTO_DETECT = true`). When only one module type fits both the hardware shape and the items seen, it assigns that module automatically (`[A]`).
+- If chests are empty or shared ingredients are ambiguous, the slot stays unassigned (`What is here?`) until you pick a module (`[M]`) from the **What is here?** button in the slot's drop-down or on its sign.
+- A manual pick stays until you change it. If auto-detect later sees a different module unambiguously, the drop-down and sign keep the manual pick and show a `! Looks like …` notice with **Use** and **Keep** buttons instead of flipping silently.
 
-The number below a name is what the machine really makes per minute. The program counts the items that arrive in the output chest, so a machine that runs without making anything shows 0. It counts 12 machines at a time for 15 seconds, so after a change it takes a few minutes before every number is right. Farms that give an essence show the essence, and lava is in thousandths of a bucket (mB).
+### The main monitor and drop-downs
+
+The bar at the top shows power in use out of available power, and the vault fill percentage (`DISK` when the full-storage guard is active, `STUCK` above 95%).
+
+- With `DROPDOWN = true`, tap any slot row on the 8 × 6 monitor to open an inline panel underneath it showing: slot ID and source (`auto`, `manual`, or `fixed`), ingredient → product, rate per minute, power draw, detector reserve rule, current state, and—for Block Generators and Mystical Agriculture crops—the current tier (`-`/`+`) plus the next tier's rate, gain, and cost. From the panel you can toggle the machine **Off**/**On**, open **What is here?**, or **Close** (tapping the row again or tapping empty space also closes it).
+- Set `DROPDOWN = false` at the top of the script to make tapping a row toggle the machine directly.
+
+The number below a slot name is what the machine really makes per minute. The program counts the items that arrive in the output chest, so a machine that runs without making anything shows 0. It counts 12 slots at a time for 15 seconds, so after a change it takes a few minutes before every number is right. Farms that give an essence show the essence, and lava is in thousandths of a bucket (mB).
 
 | Sign | What it means |
 |---|---|
 | `►` | Running |
-| `o` | No ingredients: the storage is out of what this machine needs. Make more of that, or double the plot that makes it |
+| `o` | No ingredients: the storage is out of what this module needs. Make more of that, or double the plot that makes it |
 | `z` | Asleep: no ingredients for 2 minutes. It starts again when they arrive |
-| `!` | Waits for power |
+| `!` | Waits for power (or, on the left of a row, a manual-vs-detected module mismatch) |
 | `x` | You switched it off |
 | `s` | The storage is full: it waits for the next 64k disk |
 | `‼` | Its output chest is full |
 | `?` | Stuck: it doesn't turn |
-| `#` | Not found. Either its floor isn't loaded, or you printed the plot again. In that case open **Connect machines**, choose the machine, press **Disconnect this one** and right-click its modems again |
+| `#` | Not found. Either its floor isn't loaded, or you printed the plot again. In that case open **Connect slots**, choose the slot, press **Clear slot** and right-click its modems again |
 
-- **Stop all:** stops every machine except the two fast alternators, because the storage needs them.
-- **Guard:** when the machines need more power than there is, everything in the network stops, also the pumps of the steam engines. The guard switches off what doesn't fit and brings it back one by one when there is power again. The alternators, the logs and the charcoal come first, then floor 1, floor 2 and so on.
+### Per-slot and wayfinding signs
+
+With `SIGNS = true`, any small monitor (`< 45` chars wide) linked to a slot acts as that slot's local sign, and monitors listed in `saved.wayfind` act as floor wayfinding boards. Signs only redraw when their displayed content changes, show card / detail / module-picker screens on touch, and write `Factory off` when the program exits cleanly.
+
+### Guards and toggles
+
+- **Stop all:** stops every slot except the two fast alternators, because the storage needs them.
+- **Guard:** when the machines need more power than there is, everything in the network stops, including the pumps of the steam engines. The guard switches off what doesn't fit and brings it back one by one when there is power again. `FIRST` modules (alternators, oak logs, charcoal) come first regardless of which slot they sit in, followed by the remaining connected slots in floor/row/column order.
 - **Sleep:** switches off machines that have nothing to do.
-- **Full storage:** nothing stops because there is enough of it. The exporters on the Disk Drives keep ordering 64k disks, and the storage grows. The vault fills last, so when it is half full the disks are full. Then only the machines the 64k disks need go on running (and the power, logs and charcoal). The others wait with `s` until a new disk is in a drive, or until the vault is under 30%. At 95% (`STUCK`) everything but the power waits, so the disk order can finish from what is in the storage: crafting needs a little room for the parts in between. `FULL` and `ROOM` at the top of the program set the levels; `FULL = 2` switches this off.
+- **Full storage:** nothing stops because there is enough of it. The exporters on the Disk Drives keep ordering 64k disks, and the storage grows. The vault fills last, so when it reaches `FULL` (50%), only the modules needed for 64k disks (plus `FIRST` and `KEEP`) go on running until a new disk appears or the vault drops below `ROOM` (30%). At `STUCK` (95%) everything except power waits so disk crafting has room. When the vault stays at 100% across disks, the guard re-arms after `DISK_GRACE` (60 s) once `FULL_CHESTS` (2) non-generator output chests back up, vault item count rises, or estimated production hits `DISK_ROOM` (65,536). `FULL = 2` switches this off.
 
 Guard and Sleep can both be turned off. On the computer's own screen, the arrow keys show the other floors and Q opens the menu.
 
@@ -174,7 +189,7 @@ The guard leaves on what the water wheels can carry, so the pumps keep turning. 
 
 ### Changing it
 
-At the top of the script: the text size, how long a machine waits before it sleeps, how many machines it counts at a time and for how long, which machines get power first, which ones **Stop all** leaves on, and the list of machines. Change the list if your floors are different from the plan. `.factory` on the computer holds the connections. Delete it to start over.
+At the top of the script: `SCALE`, `SIGN_SCALE`, `IDLE`, `WINDOW`, `GROUP`, `FIRST`, `KEEP`, `FULL`, `ROOM`, `STUCK`, `DISK_GRACE`, `FULL_CHESTS`, `DISK_ROOM`, `DROPDOWN`, `SIGNS`, `AUTO_DETECT`, `TIERS`, and the `SLOTS` / `MODULES` tables generated by `setup/machines.py`. `.factory` on the computer holds the slot links and module assignments. Delete it to start over.
 
 ---
 

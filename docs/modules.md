@@ -15,7 +15,7 @@ One machine with everything around it, saved as one schematic and printed as one
 
 | | |
 |---|---|
-| **Size** | 8 blocks wide and 14 deep inside, or 17 wide for farms and rooms. With its right wall, back wall and piece of the street the brick is 9 (or 18) × 16, and 10 high |
+| **Size** | 8 blocks wide and 14 deep inside, or 17 wide for farms and rooms. With its right wall, back wall and piece of the street the brick is 9 (or 18) × 16, and 10 high. Every plot is a generic slot: any 1-slot module fits any single slot, and 2-slot (`17`-wide) modules take any adjacent pair on the same side of the spine (never crossing the spine) |
 | **Level 0** | The floor. The **power shaft** lies in it, in the second row from the street, as an Andesite Encased Shaft |
 | **Level −1** | The **storage cable**, in the fourth row |
 | **Level −2** | The **computer cable**, in the third row |
@@ -62,7 +62,7 @@ Only the machine in the middle should be new. 69 of the 77 machines are one of f
 - [ ] Which part of the growth order is it? Everything in its recipe, its blocks and its power has to exist by then.
 - [ ] Is every brick between it and the spine from the same part or an earlier one?
 - [ ] Who supplies it, and is that enough? What else uses the same ingredient?
-- [ ] Add it to the machine list of `scripts/factory.lua`, then connect it on the computer.
+- [ ] Regenerate the module list and slot catalog with `setup/machines.py`, then connect or let `scripts/factory.lua` auto-detect the slot on the computer.
 
 ## 3. Problems and fixes
 
@@ -245,4 +245,3 @@ Farmland and an essence make that essence's farmland, so the plot can be upgrade
   - The stone generator uses up water and the obsidian generator uses up lava, so those supplies must keep up too.
   - The generators still stop at 4096, so the faster tier only helps where a block runs out.
 - **A crafted 64k disk may not add storage.** On the test site the storage room had two 64k disks in its drives, but only one of them filled. The second disk's storage stayed empty, and the vault filled to 100%. Refined Storage 2 may give a disk its storage only while a player carries it. Test this before counting on factory-made disks.
-- **The full-storage guard does not start again after a new disk.** When a disk goes in, the guard lets everything run. But the vault stays full, so the guard never switches on again, and the storage ran full with no machines stopped.
