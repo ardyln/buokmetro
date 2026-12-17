@@ -1,6 +1,6 @@
 # Placing, Mods & Versions
 
-[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · **Placing, Mods & Versions** · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md)
+[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · **Placing, Mods & Versions** · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md) · [Ontogenesis & Handover](ontogenesis.md)
 
 ## Placing a Schematic
 
@@ -25,6 +25,7 @@ Everything needs Minecraft and Create. Some schematics use blocks from other mod
 | Sanayi Mahallesi station (`sanayi`) | The same as the west-facing station. |
 | Sanayi ferry pier (`vapur`) | Biomes O' Plenty\*, CC:Tweaked, Little Logistics, Macaw's Furniture, Quark\* |
 | Spawn – Belediye elevator (`asansor`) | Chipped, CC:Tweaked, Biomes O' Plenty\*, Forbidden & Arcanus\* |
+| Factory (Parts 2–8, [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory)) | Create Crafts & Additions, Refined Storage 2, CC:Tweaked, Advanced Peripherals, Mystical Agriculture (+ Cucumber), CobbleGen Galore, Immersive Engineering ([full setup guide](ontogenesis.md)) |
 
 \* Only in 1.18.2. The 1.21.1 files use vanilla blocks instead (cherry signs, stripped mangrove wood, cherry fence, plain chest).
 
@@ -58,4 +59,4 @@ The files in [`schematics/1.21.1/`](../schematics/1.21.1) differ from the 1.18.2
 
 ---
 
-[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · **Placing, Mods & Versions** · [CC:Tweaked Scripts](scripts.md)
+[Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · **Placing, Mods & Versions** · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md) · [Ontogenesis & Handover](ontogenesis.md)
