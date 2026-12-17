@@ -153,10 +153,10 @@ You don't have to connect everything at once. An unlinked slot shows `-` and run
 
 The bar at the top shows power in use out of available power, and the vault fill percentage (`DISK` when the full-storage guard is active, `STUCK` above 95%).
 
-- With `DROPDOWN = true`, tap any slot row on the 8 × 6 monitor to open an inline panel underneath it showing: slot ID and source (`auto`, `manual`, or `fixed`), ingredient → product, rate per minute, power draw, detector reserve rule, current state, and—for Block Generators and Mystical Agriculture crops—the current tier (`-`/`+`) plus the next tier's rate, gain, and cost. From the panel you can toggle the machine **Off**/**On**, open **What is here?**, or **Close** (tapping the row again or tapping empty space also closes it).
+- With `DROPDOWN = true` (`SCALE = 1` default on the 8 × 6 monitor, or `0.5` for smaller two-line rows), tap any slot row to open a drop-down panel underneath it showing: slot ID and source (`auto`, `manual`, or `fixed`), ingredient → product, rate per minute, power draw, detector reserve rule, current state, and—for Block Generators and Mystical Agriculture crops—the current tier (`-`/`+`) plus the next tier's rate, gain, and cost. From the panel you can toggle the machine **Off**/**On**, open **What is here?**, or **Close** (tapping the row again or tapping empty space also closes it).
 - Set `DROPDOWN = false` at the top of the script to make tapping a row toggle the machine directly.
 
-The number below a slot name is what the machine really makes per minute. The program counts the items that arrive in the output chest, so a machine that runs without making anything shows 0. It counts 12 slots at a time for 15 seconds, so after a change it takes a few minutes before every number is right. Farms that give an essence show the essence, and lava is in thousandths of a bucket (mB).
+The `n/m` number next to a running slot (or below the slot name when `SCALE = 0.5`) is what the machine really makes per minute. The program counts the items that arrive in the output chest, so a machine that runs without making anything shows `0` (hidden in compact 1-line mode). It counts 12 slots at a time for 15 seconds, so after a change it takes a few minutes before every number is right. Farms that give an essence show the essence, and lava is in thousandths of a bucket (mB).
 
 | Sign | What it means |
 |---|---|

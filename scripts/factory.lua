@@ -4,7 +4,7 @@
 local version = "0.4.0"
 
 -- Settings you can change
-local SCALE = 0.5          -- text size on the main monitor
+local SCALE = 1            -- text size on the main monitor
 local SIGN_SCALE = 0.5     -- text size on per-slot and wayfinding signs
 local IDLE = 120           -- seconds without ingredients before a machine goes to sleep
 local FIRST = { "Fast Alternators", "Oak Log", "Charcoal" } -- these get power first, then slots in order
@@ -1118,9 +1118,11 @@ local function drawMain(show, isTerm)
   local pages = math.ceil(#columns / fit)
   show.page = math.max(1, math.min(pages, show.page))
   local wide = math.floor(w / fit)
-  local openExtra = (DROPDOWN and (show.open or show.pick)) and 10 or 0
+  local openExtra = (DROPDOWN and wide >= 30 and (show.open or show.pick)) and 10 or 0
   local step = h >= (most + 4) * 2 + openExtra and 2 or 1
+  local hasLegend = (step == 2 or most + 5 <= h)
   local top = 2
+  local openX, openY
 
   for c = 1, fit do
     local f = columns[(show.page - 1) * fit + c]
@@ -1130,7 +1132,7 @@ local function drawMain(show, isTerm)
       write(show, x + 1, top, hdr, colors.lightBlue)
       local y = top + 1
       for _, s in ipairs(byFloor[f]) do
-        if y >= h - (step == 2 and 1 or 0) then break end
+        if y >= h - (hasLegend and 1 or 0) then break end
         local st = state(s)
         local n, unit = rate(s)
         local title = slotTitle(s)
@@ -1144,7 +1146,7 @@ local function drawMain(show, isTerm)
           local rLine = ("   " .. n .. unit .. " per min"):sub(1, wide - 1)
           write(show, x + 1, y + 1, rLine, s.rate > 0 and colors.lime or colors.gray, colors.black)
           show.zones[#show.zones + 1] = { x = x, y = y + 1, w = wide - 1, what = { cmd = "slot", slot = s } }
-        elseif n and wide >= 24 then
+        elseif n and (wide >= 24 or (wide >= 19 and s.rate and s.rate > 0)) then
           local rTag = n .. "/m"
           room = room - #rTag - 1
           write(show, x + wide - #rTag - 1, y, rTag, s.rate > 0 and colors.lime or colors.gray, bgRow)
@@ -1159,19 +1161,36 @@ local function drawMain(show, isTerm)
         show.zones[#show.zones + 1] = { x = x, y = y, w = wide - 1, what = { cmd = "slot", slot = s } }
         y = y + step
         if DROPDOWN and wide >= 30 and show.pick == s then
-          y = y + drawInlinePicker(show, s, x, y, wide, h - (step == 2 and 2 or 1))
+          y = y + drawInlinePicker(show, s, x, y, wide, h - (hasLegend and 2 or 1))
         elseif DROPDOWN and wide >= 30 and show.open == s then
-          y = y + drawDropPanel(show, s, x, y, wide, h - (step == 2 and 2 or 1))
+          y = y + drawDropPanel(show, s, x, y, wide, h - (hasLegend and 2 or 1))
+        elseif DROPDOWN and isOpen then
+          openX, openY = x, y
         end
       end
     end
+  end
+
+  if DROPDOWN and wide < 30 and w >= 60 and openX and (show.open or show.pick) then
+    local target = show.pick or show.open
+    local panelW = 42
+    local px = math.max(1, math.min(openX, w - panelW + 1))
+    local py = math.max(3, math.min(openY, h - 12))
+    local panelIdx = #show.zones + 1
+    local used
+    if show.pick then
+      used = drawInlinePicker(show, target, px, py, panelW, h - 2)
+    else
+      used = drawDropPanel(show, target, px, py, panelW, h - 2)
+    end
+    table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
   end
 
   if pages > 1 then
     local bx = button(show, w - 9, top, "<", "back")
     button(show, bx, top, ">", "next")
   end
-  if step == 2 then
+  if hasLegend then
     local lx = 2
     for _, pair in ipairs(means) do
       if lx + #pair[2] + 3 <= w then
@@ -1336,7 +1355,8 @@ local function drawSign(name, show)
     return
   end
 
-  -- Card mode (default compact sign view)
+  -- Card mode (default compact sign view); register fallback zone first so buttons override it
+  show.zones[#show.zones + 1] = { x = 1, y = 1, w = w, h = h, what = { cmd = "signMode", mode = mod and "detail" or "pick" } }
   write(show, 1, 2, (" State: " .. (stateLabel[st] or st)):sub(1, w), colour[st])
   local n, unit = rate(s)
   local rTxt = n and (n .. unit .. "/m") or "--"
@@ -1365,8 +1385,6 @@ local function drawSign(name, show)
   end
   write(show, 1, h, (" " .. s.id):sub(1, w - 12), colors.lightGray)
   button(show, math.max(2, w - 10), h, mod and "Details" or "Pick?", { cmd = "signMode", mode = mod and "detail" or "pick" })
-  -- Tapping anywhere not on a button opens details (or picker if unassigned)
-  show.zones[#show.zones + 1] = { x = 1, y = 1, w = w, h = h, what = { cmd = "signMode", mode = mod and "detail" or "pick" } }
 end
 
 -- ---- terminal menu and slot-based connect mode
@@ -1743,7 +1761,8 @@ end
 
 local function pressed(show, x, y)
   if not show then return end
-  for _, z in ipairs(show.zones) do
+  for i = #show.zones, 1, -1 do
+    local z = show.zones[i]
     local h = z.h or 1
     if y >= z.y and y < z.y + h and x >= z.x and x < z.x + z.w then
       act(z.what, show)
