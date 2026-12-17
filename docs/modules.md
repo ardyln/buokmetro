@@ -25,7 +25,7 @@ One machine with everything around it, saved as one schematic and printed as one
 
 The spine in the middle of each floor is a brick too. It takes the three lines to all four rows. Rows 1 and 3 have their street on the other side, so their bricks are turned by 180°.
 
-Only the machine in the middle should be new. 67 of the 75 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
+Only the machine in the middle should be new. 68 of the 76 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
 
 ## 2. A new module, step by step
 
@@ -143,6 +143,9 @@ Only the machine in the middle should be new. 67 of the 75 machines are one of f
 | Andesite Alloy had no iron nuggets | Iron rods and sheets had turned them all into ingots | The Detector keeps 16 of the ingredient, so no module empties it |
 | No clay, no terracotta | Nothing made mud, and terracotta wants the clay block while the Clay plot gives balls | A Mud generator (water and dirt, nothing used up) and a pattern for the clay block |
 | The sheep weren't sheared | Nothing crafted Shears | Shears are in the tree now, so the storage crafts them |
+| The disk orders never started | Other modules took the iron and redstone first: rose quartz alone eats 8 redstone at a time | For what the 64k disks need, the Detectors keep 256 instead of 16. That much stays for the disk orders |
+| The storage filled up before the first 64k disk, and then nothing could move | The generators and the by-products (zinc nuggets, slabs) fill it faster than disks come | The vault gets priority −1, so it fills last. When it is half full, the computer runs only the machines the disks need, until a new disk is in a drive |
+| Too little redstone for processors and disks | Washing crushed iron was the only source | A Redstone crop in part 7: 8 essence make 12 redstone |
 | No slime balls | The site is not a slime chunk, so no slimes appear | Check for a slime chunk before building the farm. Slimes brought in by hand did give slime balls |
 | Jobs hung and never finished | Patterns were replaced while jobs were running | Wait until the list is empty, then change patterns |
 
@@ -205,9 +208,7 @@ To check a new order, go through it brick by brick with four questions: can ever
 
 ## 4. Still open
 
-- Redstone is the slowest chain. It only comes from washing crushed iron, and every processor and every 64k disk takes it, so the disks come slowly. A second iron washer or a redstone crop would help.
 - Red wool, and so string, is slow too, with three sheep.
 - Aluminum plates and wire were never run, because Immersive Engineering wasn't on the test server.
 - Slimes were brought in by hand: the test site is not a slime chunk.
-- The exporters on the Disk Drives were placed and set, but no 64k disk was finished in the test: there wasn't enough redstone yet.
 - The program has not been through a full server restart.

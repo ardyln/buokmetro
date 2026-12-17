@@ -1,7 +1,7 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every machine of the floor plan on one monitor with what it makes per minute,
 -- switches them on and off, and keeps the power from being overloaded. How to use it: docs/scripts.md
-local version = "0.2.0"
+local version = "0.3.0"
 
 -- Settings you can change
 local SCALE = 0.5   -- text size on the monitor
@@ -11,6 +11,12 @@ local KEEP = { ["Fast Alternators"] = true }                -- "Stop all" leaves
 local WINDOW = 15   -- seconds it counts a group of machines before it goes on to the next group
 local GROUP = 12    -- machines in a group. It looks at them every tick, so more of them cost the server more
 local FILE = ".factory" -- remembers the connections, what you switched off, and the loads it measured
+local FULL, ROOM = 0.5, 0.3 -- when the vault is this full, only the machines the 64k disks need go on running,
+                            -- until a new disk is in a Disk Drive or the vault is down to ROOM. FULL = 2 switches this off
+-- The machines the 64k disks need. The new disks are what makes room, so these never stop for a full storage
+local DISKS = { ["Crushed Iron"] = true, ["Crimsite"] = true, ["Red Wool"] = true, ["Iron Nugget"] = true, ["String"] = true, ["Cobblestone"] = true, ["Sand"] = true, ["Nether Quartz"] = true, ["Diorite"] = true, ["Gravel"] = true, ["Glass"] = true, ["Basic Processor"] = true, ["Crushed Gold"] = true, ["Slimeball"] = true, ["Gold Ingot"] = true, ["Silicon"] = true, ["Improved Proc."] = true, ["Advanced Proc."] = true, ["Ochrum"] = true, ["Lava"] = true, ["Diamond"] = true, ["Redstone Essence"] = true }
+local FIRSTS = {}
+for _, name in ipairs(FIRST) do FIRSTS[name] = true end -- the power comes first, also when the storage is full
 
 -- The machines, in the order you walk past them: floor by floor, row by row, left to right.
 -- Change the list if your floors are different.
@@ -78,6 +84,7 @@ local MACHINES = {
   { 3, "Gold Ingot", "create:crushed_raw_gold", "minecraft:gold_ingot", 2, "right", 384 },
   { 3, "Silicon", "minecraft:quartz", "refinedstorage:silicon", 2, "right", 384 },
   { 3, "Basic Processor", "refinedstorage:raw_basic_processor", "refinedstorage:basic_processor", 2, "right", 384 },
+  { 4, "Redstone Essence", nil, "mysticalagriculture:redstone_essence", 1, "left", 256, nil, true },
   { 4, "Lava", nil, "minecraft:lava", 1, "left", 256 },
   { 4, "Light Blue Dye", nil, "mysticalagriculture:dye_essence", 1, "left", 256, nil, true },
   { 4, "Precision Mech.", nil, "create:precision_mechanism", 1, "left", 768 },
@@ -98,12 +105,12 @@ local MACHINES = {
 
 local colour = {
   run = colors.lime, sleep = colors.lightGray, power = colors.orange, hand = colors.red,
-  full = colors.yellow, still = colors.magenta, lost = colors.red, short = colors.orange, none = colors.gray,
+  store = colors.cyan, full = colors.yellow, still = colors.magenta, lost = colors.red, short = colors.orange, none = colors.gray,
 }
-local mark = { run = "\16", sleep = "z", power = "!", hand = "x", full = "\19", still = "?", lost = "#", short = "o", none = "-" }
+local mark = { run = "\16", sleep = "z", power = "!", hand = "x", store = "s", full = "\19", still = "?", lost = "#", short = "o", none = "-" }
 local means = {
   { "run", "running" }, { "short", "no ingredients" }, { "sleep", "asleep" }, { "power", "no power" }, { "hand", "off" },
-  { "full", "chest full" }, { "still", "stuck" }, { "lost", "not found" },
+  { "store", "storage full" }, { "full", "chest full" }, { "still", "stuck" }, { "lost", "not found" },
 }
 
 local now = os.clock
@@ -111,6 +118,8 @@ local list, byName, order = {}, {}, {}
 local saved = { links = {}, off = {}, guard = true, sleep = true, stopped = false }
 local power = { load = 0, cap = 0, meter = false }
 local store -- how full the vault is, 0 to 1
+local tight = false -- the vault is full and no new disk has come yet
+local tightDisks, lastFill = 0, nil -- the disks when it got full, and how full the vault was when a new disk came
 local dirty, running, screen = false, true, "main"
 
 -- ---- what it remembers
@@ -243,6 +252,18 @@ local function readStore()
   local slots = 0
   for _ in pairs(items) do slots = slots + 1 end
   store = slots / size
+  -- the vault has the lowest priority, so it only fills when the disks are full
+  local disks = 0
+  for _, d in ipairs({ peripheral.find("inventory", function(name) return name:find("disk_drive") end) }) do
+    local fine, inside = pcall(d.list)
+    if fine and inside then for _ in pairs(inside) do disks = disks + 1 end end
+  end
+  if tight then
+    if disks > tightDisks or store < ROOM then tight, lastFill = false, store end
+  elseif store >= FULL and store > (lastFill or 0) + 0.02 then
+    tight, tightDisks = true, disks
+  end
+  if store < ROOM then lastFill = nil end
 end
 
 -- How much of an item, or of a liquid, is in there.
@@ -330,6 +351,8 @@ local function choose()
     if works(m) then
       if saved.off[m.name] or (saved.stopped and not KEEP[m.name]) then
         m.why = "hand"
+      elseif tight and not DISKS[m.name] and not KEEP[m.name] and not FIRSTS[m.name] then
+        m.why = "store"
       elseif asleep(m) then
         m.why = "sleep"
       elseif su(m) > room then

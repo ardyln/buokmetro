@@ -126,12 +126,12 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Factory Control
 
-[`scripts/factory.lua`](../scripts/factory.lua), `v0.2.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It shows all machines of the four floors on one monitor with what each one makes per minute, switches them on and off, and keeps the power from being overloaded. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9).
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.3.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It shows all machines of the four floors on one monitor with what each one makes per minute, switches them on and off, and keeps the power from being overloaded. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9).
 
 ### Setting up
 
 1. Print part 7 of the floor plan: the computer, the monitors, and wired modems in every plot, with a Redstone Relay where there is a clutch.
-2. Right-click the modems in the storage room until they light up red: the one under the computer, the one next to the Stressometer, and the one on the Item Vault. Leave the one above the relay for step 4.
+2. Right-click the modems in the storage room until they light up red: the one under the computer, the one next to the Stressometer, the one on the Item Vault, and the four behind the Disk Drives. Set the External Storage on the vault to priority −1, so the vault fills last. Leave the one above the relay for step 4.
 3. Put the script on the computer as `factory`: drag the file onto its screen, or
 
    ```
@@ -156,6 +156,7 @@ The number below a name is what the machine really makes per minute. The program
 | `z` | Asleep: no ingredients for 2 minutes. It starts again when they arrive |
 | `!` | Waits for power |
 | `x` | You switched it off |
+| `s` | The storage is full: it waits for the next 64k disk |
 | `‼` | Its output chest is full |
 | `?` | Stuck: it doesn't turn |
 | `#` | Not found. Either its floor isn't loaded, or you printed the plot again. In that case open **Connect machines**, choose the machine, press **Disconnect this one** and right-click its modems again |
@@ -163,6 +164,7 @@ The number below a name is what the machine really makes per minute. The program
 - **Stop all:** stops every machine except the two fast alternators, because the storage needs them.
 - **Guard:** when the machines need more power than there is, everything in the network stops, also the pumps of the steam engines. The guard switches off what doesn't fit and brings it back one by one when there is power again. The alternators, the logs and the charcoal come first, then floor 1, floor 2 and so on.
 - **Sleep:** switches off machines that have nothing to do.
+- **Full storage:** nothing stops because there is enough of it. The exporters on the Disk Drives keep ordering 64k disks, and the storage grows. The vault fills last, so when it is half full the disks are full. Then only the machines the 64k disks need go on running (and the power, logs and charcoal). The others wait with `s` until a new disk is in a drive, or until the vault is under 30%. `FULL` and `ROOM` at the top of the program set the two levels; `FULL = 2` switches this off.
 
 Guard and Sleep can both be turned off. On the computer's own screen, the arrow keys show the other floors and Q opens the menu.
 
