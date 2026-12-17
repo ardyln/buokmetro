@@ -1320,7 +1320,7 @@ function doctor.verifyRun()
   vr.cur = ""
   vr.running = false
   vr.stop = false
-  vr.summary = vr.pass .. "/" .. vr.total .. " OK  " .. vr.fail .. " Fail  " .. vr.skip .. " Skip"
+  vr.summary = vr.pass .. "/" .. vr.total .. " passed, " .. vr.fail .. " failed, " .. vr.skip .. " skipped"
   local ro = vr.runOpts or {}
   local f = fs.open("verify_report.txt", "w")
   if f then
@@ -2099,14 +2099,15 @@ function UI.drawSettings(show, x, y, wide, maxY)
 end
 
 function UI.drawDoctorCfg(show, x, y, inner, maxY, bg, mode)
-  local r0 = y
+  local r0, big = y, inner >= 64
+  local modeLbl = mode == "auto" and "Auto" or mode == "advise" and "Manual" or "Off"
   local function rowBg()
     write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
   end
   local function stepRow(label, valTxt, key, valCol)
     if y > maxY then return end
     rowBg()
-    write(show, x + 2, y, string.format("%-18s %s", label, valTxt), valCol or colors.white, bg)
+    write(show, x + 2, y, string.format("%-20s %s", label, valTxt), valCol or colors.white, bg)
     local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = key, delta = -1 }, false, colors.black)
     button(show, bx, y, "+", { cmd = "cfgStep", key = key, delta = 1 }, false, colors.black)
     y = y + 1
@@ -2114,28 +2115,28 @@ function UI.drawDoctorCfg(show, x, y, inner, maxY, bg, mode)
   if y <= maxY then
     rowBg()
     local mCol = mode == "auto" and colors.lime or mode == "advise" and colors.yellow or colors.lightGray
-    write(show, x + 2, y, string.format("%-18s %s", "Doctor mode:", mode), mCol, bg)
-    button(show, x + inner - 8, y, mode:upper(), { cmd = "docCycleMode" }, mode == "auto", colors.black)
+    write(show, x + 2, y, string.format("%-20s %s", "Auto-pause mode:", modeLbl), mCol, bg)
+    button(show, x + inner - #modeLbl - 2, y, modeLbl, { cmd = "docCycleMode" }, mode == "auto", colors.black)
     y = y + 1
   end
-  stepRow("High fill pause:", math.floor(cfg("docHigh") * 100 + 0.5) .. "%", "docHigh", colors.orange)
-  stepRow("Low fill resume:", math.floor(cfg("docLow") * 100 + 0.5) .. "%", "docLow", colors.lime)
-  stepRow("Crit fill stop:", math.floor(cfg("docCrit") * 100 + 0.5) .. "%", "docCrit", colors.red)
+  stepRow("Pause hogs above:", math.floor(cfg("docHigh") * 100 + 0.5) .. "%", "docHigh", colors.orange)
+  stepRow("Resume hogs below:", math.floor(cfg("docLow") * 100 + 0.5) .. "%", "docLow", colors.lime)
+  stepRow("Stop all above:", math.floor(cfg("docCrit") * 100 + 0.5) .. "%", "docCrit", colors.red)
   local sh = cfg("docShare")
-  stepRow("Item share cap:", sh == 0 and "Off" or (math.floor(sh * 100 + 0.5) .. "%"), "docShare", sh == 0 and colors.lightGray or colors.cyan)
+  stepRow("Max share per item:", sh == 0 and "Off" or (math.floor(sh * 100 + 0.5) .. "%"), "docShare", sh == 0 and colors.lightGray or colors.cyan)
   local mf = cfg("docMinFree")
-  stepRow("Min free room:", mf == 0 and "Off" or fmtCompact(mf), "docMinFree", mf == 0 and colors.lightGray or colors.lightBlue)
+  stepRow("Keep free space:", mf == 0 and "Off" or fmtCompact(mf), "docMinFree", mf == 0 and colors.lightGray or colors.lightBlue)
   if y <= maxY then
     local ks = cfg("docKeepSafe")
     rowBg()
-    write(show, x + 2, y, string.format("%-18s %s", "Protect keep/64k:", ks and "On" or "Off"), ks and colors.lime or colors.orange, bg)
+    write(show, x + 2, y, string.format("%-20s %s", "Protect 64k disks:", ks and "On" or "Off"), ks and colors.lime or colors.orange, bg)
     button(show, x + inner - 5, y, ks and "On" or "Off", { cmd = "cfgToggle", key = "docKeepSafe" }, ks, colors.black)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
-    local bx = button(show, x + 2, y, "Inspect", { cmd = "docTab", tab = "inspect" }, false, colors.black)
-    bx = button(show, bx, y, "Reset", { cmd = "docReset" }, false, colors.black)
+    local bx = button(show, x + 2, y, big and "Back to Storage" or "Items", { cmd = "docTab", tab = "inspect" }, false, colors.black)
+    bx = button(show, bx, y, big and "Reset defaults" or "Reset", { cmd = "docReset" }, false, colors.black)
     button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
     y = y + 1
   end
@@ -2143,46 +2144,52 @@ function UI.drawDoctorCfg(show, x, y, inner, maxY, bg, mode)
 end
 
 function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
-  local r0, v = y, doctor.valve
+  local r0, v, big = y, doctor.valve, inner >= 64
   local function rowBg()
     write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
   end
   if y <= maxY then
     rowBg()
-    local bStr = v.barrel and ("Brl:OK(" .. v.brlItems .. ")") or ("Brl:NONE(" .. #v.candsB .. ")")
-    local rStr = v.relay and "Rel:OK" or ("Rel:NONE(" .. #v.candsR .. ")")
-    local iStr = v.incinActive and (v.leverOn and "Incin:LEVER!" or "Incin:ON!") or "Incin:OFF"
-    write(show, x + 2, y, (bStr .. "  " .. rStr .. "  "):sub(1, math.max(10, inner - 14)), (v.barrel and v.relay) and colors.lime or colors.orange, bg)
+    local bStr = big and ("Drop barrel: " .. (v.barrel and ("Ready (" .. v.brlItems .. " items)") or ("Missing (" .. #v.candsB .. ")"))) or ("Barrel:" .. (v.barrel and ("OK(" .. v.brlItems .. ")") or "None"))
+    local rStr = big and ("Lava switch: " .. (v.relay and "Ready" or ("Missing (" .. #v.candsR .. ")"))) or ("Relay:" .. (v.relay and "OK" or "None"))
+    local iStr = v.incinActive and (v.leverOn and (big and "LEVER ON!" or "LEVER!") or (big and "LAVA ON!" or "LAVA!")) or "SAFE"
+    write(show, x + 2, y, (bStr .. (big and "   " or "  ") .. rStr):sub(1, math.max(10, inner - #iStr - 4)), (v.barrel and v.relay) and colors.lime or colors.orange, bg)
     write(show, math.max(x + 2, x + inner - #iStr - 1), y, iStr, v.incinActive and colors.red or colors.lime, bg)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
-    local shTxt = v.incinActive and (v.leverOn and "Floor: OPEN (LEVER!)" or "Floor: OPEN (LAVA!)") or (cfg("valveEnabled") and "Floor: SAFE (closed)" or "Floor: SAFE (valve off)")
-    write(show, x + 2, y, shTxt:sub(1, inner - 13), v.incinActive and colors.red or colors.lime, bg)
-    local bTxt = cfg("valveIncin") and "Incin:ON " or "Incin:OFF"
+    local shTxt
+    if big then
+      shTxt = v.incinActive and (v.leverOn and "Pit floor: OPEN (physical lever is ON!)" or "Pit floor: OPEN (items drop into LAVA!)") or (cfg("valveEnabled") and "Pit floor: CLOSED (safe to pick up)" or "Pit floor: CLOSED (valve disabled)")
+    else
+      shTxt = v.incinActive and (v.leverOn and "Floor: OPEN (LEVER!)" or "Floor: OPEN (LAVA!)") or (cfg("valveEnabled") and "Floor: SAFE (pickup)" or "Floor: SAFE (off)")
+    end
+    local bTxt = big and (cfg("valveIncin") and "Burn items: ON " or "Burn items: OFF") or (cfg("valveIncin") and "Burn: ON " or "Burn: OFF")
+    write(show, x + 2, y, shTxt:sub(1, inner - #bTxt - 5), v.incinActive and colors.red or colors.lime, bg)
     button(show, x + inner - #bTxt - 2, y, bTxt, { cmd = "cfgToggle", key = "valveIncin" }, false, cfg("valveIncin") and colors.red or colors.black)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
     local en, ad = cfg("valveEnabled"), cfg("valveAutoDump")
-    write(show, x + 2, y, "Valve:", colors.white, bg)
-    local bx = button(show, x + 9, y, en and "On" or "Off", { cmd = "cfgToggle", key = "valveEnabled" }, en, colors.black)
-    local adTxt = "Auto:" .. (ad == 0 and "Off" or (math.floor(ad * 100 + 0.5) .. "%"))
-    write(show, bx + 1, y, adTxt, ad == 0 and colors.lightGray or colors.cyan, bg)
+    local vLbl = big and "Overflow valve:" or "Valve:"
+    write(show, x + 2, y, vLbl, colors.white, bg)
+    local bx = button(show, x + 3 + #vLbl, y, en and "On" or "Off", { cmd = "cfgToggle", key = "valveEnabled" }, en, colors.black)
+    local adTxt = (big and "Auto-dump above: " or "Auto-dump:") .. (ad == 0 and "Off" or (math.floor(ad * 100 + 0.5) .. "%"))
+    write(show, bx + (big and 1 or 0), y, adTxt, ad == 0 and colors.lightGray or colors.cyan, bg)
     local sbx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "valveAutoDump", delta = -1 }, false, colors.black)
     button(show, sbx, y, "+", { cmd = "cfgStep", key = "valveAutoDump", delta = 1 }, false, colors.black)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
-    local bTxt = "Batch:" .. fmtCompact(cfg("valveBatch"))
+    local bTxt = (big and "Dump size: " or "Size:") .. fmtCompact(cfg("valveBatch"))
     write(show, x + 2, y, bTxt, colors.white, bg)
-    local bx = button(show, x + 13, y, "-", { cmd = "cfgStep", key = "valveBatch", delta = -1 }, false, colors.black)
+    local bx = button(show, x + (big and 18 or 11), y, "-", { cmd = "cfgStep", key = "valveBatch", delta = -1 }, false, colors.black)
     bx = button(show, bx, y, "+", { cmd = "cfgStep", key = "valveBatch", delta = 1 }, false, colors.black)
-    local kTxt = "Keep:" .. fmtLimit(cfg("valveKeep"))
-    write(show, bx + 1, y, kTxt, colors.lightBlue, bg)
+    local kTxt = (big and " Always keep: " or "Keep:") .. fmtLimit(cfg("valveKeep"))
+    write(show, bx + (big and 1 or 0), y, kTxt, colors.lightBlue, bg)
     local kbx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "valveKeep", delta = -1 }, false, colors.black)
     button(show, kbx, y, "+", { cmd = "cfgStep", key = "valveKeep", delta = 1 }, false, colors.black)
     y = y + 1
@@ -2193,10 +2200,10 @@ function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
     if shown >= hogSlots or y > maxY - 2 then break end
     if not h.id:find("crystal") then
       rowBg()
-      local nameW = math.max(8, inner - 22)
+      local nameW = math.max(8, inner - (big and 30 or 25))
       write(show, x + 2, y, (h.name .. (" "):rep(nameW)):sub(1, nameW) .. string.format(" %5s", fmtCompact(h.count)), colors.white, bg)
-      local bx = button(show, x + inner - 12, y, "Dmp", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
-      button(show, bx, y, "Excs", { cmd = "valveDump", id = h.id, mode = "excess" }, h.count > cfg("valveKeep"), colors.black)
+      local bx = button(show, x + inner - (big and 21 or 16), y, "Dump", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
+      button(show, bx, y, big and "Dump excess" or "Excess", { cmd = "valveDump", id = h.id, mode = "excess" }, h.count > cfg("valveKeep"), colors.black)
       y = y + 1
       shown = shown + 1
     end
@@ -2208,15 +2215,18 @@ function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
   end
   if y <= maxY - 1 then
     rowBg()
-    write(show, x + 2, y, (v.lastMsg or "Ready"):sub(1, inner - 2), colors.yellow, bg)
+    local msg = v.lastMsg or "Ready"
+    if big and msg == "Ready" then msg = "Ready - click Dump to drop items into the pit." end
+    write(show, x + 2, y, msg:sub(1, inner - 2), colors.yellow, bg)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
-    local bx = button(show, x + 2, y, "AutoBnd", { cmd = "valveBindAuto" }, cfg("valveBarrel") == "" and cfg("valveRelay") == "", colors.black)
-    bx = button(show, bx, y, "Brl>", { cmd = "valveNextBarrel" }, cfg("valveBarrel") ~= "", colors.black)
-    bx = button(show, bx, y, "Rel>", { cmd = "valveNextRelay" }, cfg("valveRelay") ~= "", colors.black)
-    bx = button(show, bx, y, "Sd:" .. (cfg("valveSide") or "front"):sub(1, 3), { cmd = "cfgStep", key = "valveSide", delta = 1, wrap = true }, false, colors.black)
+    local sideName = cfg("valveSide") or "front"
+    local bx = button(show, x + 2, y, big and "Auto-find" or "Auto", { cmd = "valveBindAuto" }, cfg("valveBarrel") == "" and cfg("valveRelay") == "", colors.black)
+    bx = button(show, bx, y, big and "Next barrel" or "Barrel>", { cmd = "valveNextBarrel" }, cfg("valveBarrel") ~= "", colors.black)
+    bx = button(show, bx, y, big and "Next relay" or "Relay>", { cmd = "valveNextRelay" }, cfg("valveRelay") ~= "", colors.black)
+    bx = button(show, bx, y, (big and "Relay side: " or "Side:") .. sideName, { cmd = "cfgStep", key = "valveSide", delta = 1, wrap = true }, false, colors.black)
     if bx + 7 <= x + inner then button(show, bx, y, "Close", { cmd = "close" }, false, colors.black) end
     y = y + 1
   end
@@ -2224,42 +2234,50 @@ function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
 end
 
 function UI.drawDoctorVerify(show, x, y, inner, maxY, bg)
-  local r0, vr = y, doctor.verify
+  local r0, vr, big = y, doctor.verify, inner >= 64
   local function rowBg()
     write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
   end
   if y <= maxY then
     rowBg()
     if vr.running then
-      local pTxt = string.format("Test %d/%d: %s", vr.done, vr.total, vr.cur or "")
+      local pTxt = string.format("Testing %d/%d: %s", vr.done, vr.total, vr.cur or "")
       write(show, x + 2, y, pTxt:sub(1, inner - 2), colors.yellow, bg)
     else
       local col = vr.fail > 0 and colors.orange or vr.pass > 0 and colors.lime or colors.white
-      write(show, x + 2, y, ("Result: " .. (vr.summary or "Not run yet")):sub(1, inner - 2), col, bg)
+      write(show, x + 2, y, ("Last test: " .. (vr.summary or "Not run yet")):sub(1, inner - 2), col, bg)
     end
     y = y + 1
   end
   if y <= maxY then
     rowBg()
     local en, md, sk = cfg("verifyEnabled"), cfg("verifyMode"), cfg("verifySkipCrystals")
-    write(show, x + 2, y, "Ver:", colors.white, bg)
-    local bx = button(show, x + 6, y, en and "On" or "Off", { cmd = "cfgToggle", key = "verifyEnabled" }, en, colors.black)
-    write(show, bx, y, "Md:", colors.white, bg)
-    bx = button(show, bx + 3, y, md:upper(), { cmd = "verifyMode" }, md == "craft", colors.black)
-    write(show, bx, y, "Crys:", colors.white, bg)
-    button(show, bx + 5, y, sk and "Skip" or "Test", { cmd = "cfgToggle", key = "verifySkipCrystals" }, sk, colors.black)
+    local vLbl = big and "Verifier:" or "Tests:"
+    write(show, x + 2, y, vLbl, colors.white, bg)
+    local bx = button(show, x + 3 + #vLbl, y, en and "On" or "Off", { cmd = "cfgToggle", key = "verifyEnabled" }, en, colors.black)
+    write(show, bx, y, "Mode:", colors.white, bg)
+    local mdTxt = big and (md == "craft" and "Craft test" or "Check only") or (md == "craft" and "Craft" or "Check")
+    bx = button(show, bx + 5, y, mdTxt, { cmd = "verifyMode" }, md == "craft", colors.black)
+    local cLbl = big and "Crystals:" or "Crystal:"
+    write(show, bx, y, cLbl, colors.white, bg)
+    button(show, bx + #cLbl, y, sk and "Skip" or (big and "Include" or "All"), { cmd = "cfgToggle", key = "verifySkipCrystals" }, sk, colors.black)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
     local tm, cn, ac = cfg("verifyTimeout"), cfg("verifyCount"), cfg("verifyAutoCancel")
-    write(show, x + 2, y, "Tmo:" .. tm .. "s", colors.white, bg)
-    local bx = button(show, x + 10, y, "-", { cmd = "cfgStep", key = "verifyTimeout", delta = -1 }, false, colors.black)
+    local tTxt = (big and "Timeout: " or "Wait:") .. tm .. "s"
+    write(show, x + 2, y, tTxt, colors.white, bg)
+    local bx = button(show, x + (big and 15 or 11), y, "-", { cmd = "cfgStep", key = "verifyTimeout", delta = -1 }, false, colors.black)
     bx = button(show, bx, y, "+", { cmd = "cfgStep", key = "verifyTimeout", delta = 1 }, false, colors.black)
-    write(show, bx, y, "N:" .. cn, colors.white, bg)
-    bx = button(show, bx + 4, y, "-", { cmd = "cfgStep", key = "verifyCount", delta = -1 }, false, colors.black)
+    local qTxt = (big and "Amount: " or "Qty:") .. cn
+    write(show, bx + (big and 1 or 0), y, qTxt, colors.white, bg)
+    bx = button(show, bx + (big and 11 or 6), y, "-", { cmd = "cfgStep", key = "verifyCount", delta = -1 }, false, colors.black)
     bx = button(show, bx, y, "+", { cmd = "cfgStep", key = "verifyCount", delta = 1 }, false, colors.black)
-    button(show, math.max(bx, x + inner - 9), y, ac and "CnclOn" or "CnclOf", { cmd = "cfgToggle", key = "verifyAutoCancel" }, ac, colors.black)
+    local acLbl = big and "Auto-cancel:" or "Cancel:"
+    local acBtnX = x + inner - 5
+    write(show, math.max(bx, acBtnX - #acLbl), y, acLbl, colors.white, bg)
+    button(show, acBtnX, y, ac and "On" or "Off", { cmd = "cfgToggle", key = "verifyAutoCancel" }, ac, colors.black)
     y = y + 1
   end
   local listRows = math.max(1, maxY - y)
@@ -2268,7 +2286,7 @@ function UI.drawDoctorVerify(show, x, y, inner, maxY, bg)
   if #vr.fails == 0 then
     if y <= maxY - 1 then
       rowBg()
-      local msg = vr.running and "Testing patterns live in RS2..." or vr.pass > 0 and "All tested patterns passed cleanly!" or "Press RunAll to verify all RS2 patterns."
+      local msg = vr.running and "Testing patterns live in RS2..." or vr.pass > 0 and "All tested patterns passed!" or (big and "Press Test all to verify every autocrafting pattern." or "Press Test all to verify all RS2 patterns.")
       write(show, x + 2, y, msg:sub(1, inner - 2), colors.lime, bg)
       y = y + 1
     end
@@ -2285,14 +2303,14 @@ function UI.drawDoctorVerify(show, x, y, inner, maxY, bg)
   end
   if y <= maxY then
     rowBg()
-    local bx = button(show, x + 2, y, "RunAll", { cmd = "verifyStart", onlyFailed = false }, vr.running and not vr.onlyFailed, colors.black)
-    bx = button(show, bx, y, "Retry", { cmd = "verifyStart", onlyFailed = true }, vr.running and vr.onlyFailed, colors.black)
+    local bx = button(show, x + 2, y, "Test all", { cmd = "verifyStart", onlyFailed = false }, vr.running and not vr.onlyFailed, colors.black)
+    bx = button(show, bx, y, big and "Retry failed" or "Retry", { cmd = "verifyStart", onlyFailed = true }, vr.running and vr.onlyFailed, colors.black)
     bx = button(show, bx, y, "Stop", { cmd = "verifyStop" }, false, colors.black)
     if pages > 1 then
       bx = button(show, bx, y, "<", { cmd = "verPrev" }, false, colors.black)
       bx = button(show, bx, y, ">", { cmd = "verNext", pages = pages }, false, colors.black)
     end
-    bx = button(show, bx, y, "Cncl", { cmd = "verifyCancelAll" }, false, colors.black)
+    bx = button(show, bx, y, big and "Cancel jobs" or "Cancel", { cmd = "verifyCancelAll" }, false, colors.black)
     if bx + 7 <= x + inner then button(show, bx, y, "Close", { cmd = "close" }, false, colors.black) end
     y = y + 1
   end
@@ -2300,21 +2318,23 @@ function UI.drawDoctorVerify(show, x, y, inner, maxY, bg)
 end
 
 function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
-  local r0, st = y, doctor.stock
+  local r0, st, big = y, doctor.stock, inner >= 64
+  local stateWord = { ok = "stocked", off = "off", craft = "crafting", miss = "missing", nopat = "no pattern", wait = "waiting" }
   local function rowBg()
     write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
   end
   if y <= maxY then
     rowBg()
-    write(show, x + 2, y, ("RS2: " .. (rsOnline and "Online" or "Offline") .. "  Auto-Stock: " .. (st.msg or "Idle")):sub(1, inner - 2), rsOnline and colors.cyan or colors.orange, bg)
+    local hdr = (big and "Storage: " or "RS2: ") .. (rsOnline and "Online" or "Offline") .. (big and "   Auto-Stock: " or "  Status: ") .. (st.msg or "Idle")
+    write(show, x + 2, y, hdr:sub(1, inner - 2), rsOnline and colors.cyan or colors.orange, bg)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
     local en, iv = cfg("stockEnabled"), cfg("stockInterval")
-    write(show, x + 2, y, "Enabled:", colors.white, bg)
-    local bx = button(show, x + 11, y, en and "On" or "Off", { cmd = "cfgToggle", key = "stockEnabled" }, en, colors.black)
-    write(show, bx + 1, y, "Every:" .. iv .. "s", colors.white, bg)
+    write(show, x + 2, y, "Auto-Stock:", colors.white, bg)
+    local bx = button(show, x + 14, y, en and "On" or "Off", { cmd = "cfgToggle", key = "stockEnabled" }, en, colors.black)
+    write(show, bx + (big and 1 or 0), y, (big and "Check every: " or "Every:") .. iv .. "s", colors.white, bg)
     bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "stockInterval", delta = -1 }, false, colors.black)
     button(show, bx, y, "+", { cmd = "cfgStep", key = "stockInterval", delta = 1 }, false, colors.black)
     y = y + 1
@@ -2325,9 +2345,10 @@ function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
     local goal = cfg(entry.key) or 0
     local cur = rsStock[entry.id] or 0
     local info = st.items[entry.id]
-    local tag = goal == 0 and "off" or (info and info.state) or (cur >= goal and "ok" or "wait")
-    local col = goal == 0 and colors.lightGray or cur >= goal and colors.lime or tag == "miss" and colors.orange or colors.yellow
-    local nameW = math.max(10, inner - 29)
+    local rawTag = goal == 0 and "off" or (info and info.state) or (cur >= goal and "ok" or "wait")
+    local tag = stateWord[rawTag] or rawTag
+    local col = goal == 0 and colors.lightGray or cur >= goal and colors.lime or rawTag == "miss" and colors.orange or colors.yellow
+    local nameW = math.max(10, inner - (big and 36 or 31))
     local txt = string.format("%-" .. nameW .. "s %4s/%-4s [%s]", entry.label:sub(1, nameW), fmtCompact(cur), goal == 0 and "Off" or fmtCompact(goal), tag)
     write(show, x + 2, y, txt:sub(1, inner - 9), col, bg)
     local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = entry.key, delta = -1 }, false, colors.black)
@@ -2336,14 +2357,15 @@ function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
   end
   if y <= maxY - 1 then
     rowBg()
-    write(show, x + 2, y, "Keeps Scaffolding & targets stocked via RS2 craft.", colors.lightGray, bg)
+    local help = big and "Automatically crafts these items in RS2 when below target." or "Auto-crafts items via RS2 when below target."
+    write(show, x + 2, y, help:sub(1, inner - 2), colors.lightGray, bg)
     y = y + 1
   end
   if y <= maxY then
     rowBg()
-    local bx = button(show, x + 2, y, "TopUp", { cmd = "stockNow" }, false, colors.black)
-    bx = button(show, bx, y, "Valve", { cmd = "docTab", tab = "valve" }, false, colors.black)
-    bx = button(show, bx, y, "Insp", { cmd = "docTab", tab = "inspect" }, false, colors.black)
+    local bx = button(show, x + 2, y, "Craft now", { cmd = "stockNow" }, false, colors.black)
+    bx = button(show, bx, y, big and "Overflow" or "Valve", { cmd = "docTab", tab = "valve" }, false, colors.black)
+    bx = button(show, bx, y, big and "Storage" or "Items", { cmd = "docTab", tab = "inspect" }, false, colors.black)
     button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
     y = y + 1
   end
@@ -2352,22 +2374,24 @@ end
 
 function UI.drawDoctor(show, x, y, wide, maxY)
   local inner = wide - 2
+  local big = inner >= 64
   local bg = colors.gray
   local r0 = y
   local tab = show.docTab or "inspect"
   local mode = cfg("docMode")
+  local modeLbl = mode == "auto" and "Auto" or mode == "advise" and "Manual" or "Off"
   local function rowBg()
     write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
   end
   if y <= maxY then
-    local hdr = inner >= 56 and (" Doctor [" .. mode .. "]") or (" Doc[" .. mode:sub(1, 3) .. "]")
+    local hdr = big and " Storage Doctor" or " Doctor"
     write(show, x + 1, y, (hdr .. (" "):rep(inner)):sub(1, inner), colors.yellow, colors.purple)
-    local bx = math.max(x + 12, x + inner - 36)
-    bx = button(show, bx, y, "Insp", { cmd = "docTab", tab = "inspect" }, tab == "inspect", colors.black)
-    bx = button(show, bx, y, "Valve", { cmd = "docTab", tab = "valve" }, tab == "valve", colors.black)
-    bx = button(show, bx, y, "Verif", { cmd = "docTab", tab = "verify" }, tab == "verify", colors.black)
-    bx = button(show, bx, y, "Stock", { cmd = "docTab", tab = "stock" }, tab == "stock", colors.black)
-    button(show, bx, y, "Cfg", { cmd = "docTab", tab = "cfg" }, tab == "cfg", colors.black)
+    local bx = big and (x + inner - 48) or math.max(x + 9, x + inner - 39)
+    bx = button(show, bx, y, big and "Storage" or "Items", { cmd = "docTab", tab = "inspect" }, tab == "inspect", colors.black)
+    bx = button(show, bx, y, big and "Overflow" or "Valve", { cmd = "docTab", tab = "valve" }, tab == "valve", colors.black)
+    bx = button(show, bx, y, big and "Patterns" or "Tests", { cmd = "docTab", tab = "verify" }, tab == "verify", colors.black)
+    bx = button(show, bx, y, big and "Auto-Stock" or "Stock", { cmd = "docTab", tab = "stock" }, tab == "stock", colors.black)
+    button(show, bx, y, "Rules", { cmd = "docTab", tab = "cfg" }, tab == "cfg", colors.black)
     y = y + 1
   end
 
@@ -2376,39 +2400,41 @@ function UI.drawDoctor(show, x, y, wide, maxY)
   if tab == "verify" then return (y - r0) + UI.drawDoctorVerify(show, x, y, inner, maxY, bg) end
   if tab == "stock" then return (y - r0) + UI.drawDoctorStock(show, x, y, inner, maxY, bg) end
 
-  -- Inspect tab: health summary + top storage hogs with 1-click toggle & quick dump
+  -- Inspect tab: health summary + top storage items with Pause/Resume & Dump controls
   local rsCap = (rsMaxDisk or 0) + (rsMaxExt or 0)
   if y <= maxY then
     rowBg()
     if rsOnline and rsCap > 0 then
-      local flStr = doctor.fluidCap > 0 and ("  Fl:" .. doctor.fluidPct .. "%") or ""
-      local txt = " RS2:" .. doctor.fillPct .. "% (" .. fmtCompact(rsUsedDisk) .. "/" .. fmtCompact(rsCap) .. ") Free:" .. fmtCompact(doctor.freeItems) .. flStr
+      local flStr = doctor.fluidCap > 0 and ((big and "   Fluids: " or " Fl:") .. doctor.fluidPct .. "%") or ""
+      local txt = (big and (" Storage: " .. doctor.fillPct .. "% (" .. fmtCompact(rsUsedDisk) .. " / " .. fmtCompact(rsCap) .. ")   Free: ") or (" Storage:" .. doctor.fillPct .. "% (" .. fmtCompact(rsUsedDisk) .. "/" .. fmtCompact(rsCap) .. ") Free:")) .. fmtCompact(doctor.freeItems) .. flStr
       local col = doctor.crit and colors.red or doctor.active and colors.orange or colors.lime
       write(show, x + 1, y, txt:sub(1, inner), col, bg)
     else
       local vPct = store and math.floor(store * 100 + 0.5) or nil
-      write(show, x + 2, y, (rsOnline and "RS2 capacity 0 (no drives?)" or ("No RS Bridge" .. (vPct and ("  Vault:" .. vPct .. "%") or ""))), colors.orange, bg)
+      write(show, x + 2, y, (rsOnline and "RS2 capacity 0 (no drives?)" or ("RS Bridge offline" .. (vPct and ("  Vault:" .. vPct .. "%") or ""))), colors.orange, bg)
     end
     y = y + 1
   end
 
   if y <= maxY then
     rowBg()
-    local dStr = "Disks:" .. (diskCount or 0) .. "/" .. (diskSlots or 0)
+    local dStr = (big and "Disks: " or "Disk:") .. (diskCount or 0) .. "/" .. (diskSlots or 0)
     if rsOnline then
-      local pTxt = " FE:" .. fmtCompact(rsEnergy) .. "/t  Buf:" .. fmtCompact(doctor.feStored) .. "/" .. fmtCompact(doctor.feCap)
+      local pTxt = big and (" Power: " .. fmtCompact(rsEnergy) .. " FE/t   Buffer: " .. fmtCompact(doctor.feStored) .. "/" .. fmtCompact(doctor.feCap) .. (doctor.powerLow and " LOW!" or " OK") .. "   " .. dStr) or (" Power:" .. fmtCompact(rsEnergy) .. "/t  Buf:" .. fmtCompact(doctor.feStored) .. "/" .. fmtCompact(doctor.feCap) .. (doctor.powerLow and "!" or " OK") .. "  " .. dStr)
       local pCol = doctor.powerLow and colors.red or colors.lightBlue
-      write(show, x + 1, y, (pTxt .. (doctor.powerLow and " LOW!" or " OK") .. "  " .. dStr):sub(1, inner), pCol, bg)
+      write(show, x + 1, y, pTxt:sub(1, inner), pCol, bg)
     else
-      write(show, x + 2, y, (dStr .. "  Held:" .. doctor.paused):sub(1, inner - 1), colors.lightGray, bg)
+      write(show, x + 2, y, (dStr .. "   Paused: " .. doctor.paused):sub(1, inner - 1), colors.lightGray, bg)
     end
     y = y + 1
   end
 
   if y <= maxY then
     rowBg()
-    write(show, x + 2, y, "Top hogs (held:" .. doctor.paused .. "):", colors.yellow, bg)
-    button(show, x + inner - 7, y, show.docCtrlOnly and "Ctrl" or "All ", { cmd = "docFilter" }, show.docCtrlOnly, colors.black)
+    local hdrTxt = (big and "Largest items (" or "Top items (") .. doctor.paused .. " paused):"
+    local fTxt = show.docCtrlOnly and (big and "Machines only" or "Machines") or (big and "All items" or "All")
+    write(show, x + 2, y, hdrTxt, colors.yellow, bg)
+    button(show, x + inner - #fTxt - 2, y, fTxt, { cmd = "docFilter" }, show.docCtrlOnly, colors.black)
     y = y + 1
   end
 
@@ -2436,20 +2462,19 @@ function UI.drawDoctor(show, x, y, wide, maxY)
       local cntStr = fmtCompact(h.count)
       local s = h.slot
       local hasBtn = s ~= nil and works(s)
-      local btnW = canDmp and 13 or 9
-      local nameW = math.max(8, inner - 14 - btnW)
+      local nameW = math.max(8, inner - (big and 36 or (canDmp and 28 or 21)))
       local label = (h.name .. (" "):rep(nameW)):sub(1, nameW)
       local col = h.overShare and colors.orange or (s and s.docPaused) and colors.magenta or colors.white
       write(show, x + 2, y, label .. " " .. string.format("%5s %s", cntStr, pctStr), col, bg)
       if canDmp and not h.id:find("crystal") then
-        button(show, x + inner - 12, y, "D", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
+        button(show, x + inner - (big and 20 or 15), y, "Dump", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
       end
       if hasBtn then
         local paused = s.docPaused or (link(s) and link(s).off)
-        local bTxt = paused and "Run" or "Pause"
+        local bTxt = paused and "Resume" or "Pause"
         button(show, x + inner - #bTxt - 2, y, bTxt, { cmd = "docToggleSlot", slot = s }, paused, colors.black)
       else
-        local tag = h.genOnly and "det" or "unm"
+        local tag = h.genOnly and (big and "gen (4k cap)" or "4k cap") or (big and "no machine" or "other")
         write(show, x + inner - #tag - 1, y, tag, colors.lightGray, bg)
       end
       y = y + 1
@@ -2458,9 +2483,9 @@ function UI.drawDoctor(show, x, y, wide, maxY)
 
   if y <= maxY then
     rowBg()
-    local bx = button(show, x + 2, y, "Mode:" .. mode, { cmd = "docCycleMode" }, mode == "auto", colors.black)
-    bx = button(show, bx, y, "Pause hogs", { cmd = "docPauseHogs" }, false, colors.black)
-    bx = button(show, bx, y, "Release", { cmd = "docReleaseAll" }, doctor.paused > 0, colors.black)
+    local bx = button(show, x + 2, y, (big and "Mode: " or "Mode:") .. modeLbl, { cmd = "docCycleMode" }, mode == "auto", colors.black)
+    bx = button(show, bx, y, "Pause top", { cmd = "docPauseHogs" }, false, colors.black)
+    bx = button(show, bx, y, "Resume all", { cmd = "docReleaseAll" }, doctor.paused > 0, colors.black)
     if bx + 7 <= x + inner then
       button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
     end
@@ -2705,12 +2730,12 @@ function UI.drawStaticTop(show, maxY, byFloor, freeCount)
     elseif doctor.paused > 0 then
       gPiece("H" .. doctor.paused, colors.magenta)
     else
-      gPiece(dMode == "auto" and "OK" or "ADV", dMode == "auto" and colors.lime or colors.yellow)
+      gPiece(dMode == "auto" and "OK" or "MAN", dMode == "auto" and colors.lime or colors.yellow)
     end
     if doctor.valve.incinActive then
-      gPiece(" INCIN!", colors.red)
+      gPiece(" LAVA!", colors.red)
     elseif doctor.verify.running then
-      gPiece(" VER", colors.yellow)
+      gPiece(" TEST", colors.yellow)
     end
     y = y + 6
   end
@@ -2943,10 +2968,10 @@ local function drawMain(show, isTerm)
     local used = UI.drawSettings(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
   elseif show.doctor and w >= 60 then
-    local panelW = math.min(w - 2, 62)
+    local panelW = math.min(w - 2, 80)
     local px = 1
     local minPy = top + 1
-    local py = math.max(minPy, h - 15)
+    local py = math.max(minPy, h - 16)
     local panelIdx = #show.zones + 1
     local used = UI.drawDoctor(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
