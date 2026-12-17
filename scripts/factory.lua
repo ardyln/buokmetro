@@ -20,6 +20,7 @@ local DISK_ROOM = 65536    -- estimated items produced after a new disk before r
 local DROPDOWN = true      -- true: tapping a slot on the main monitor opens a detail panel; false: toggles off/on directly
 local SIGNS = true         -- true: drive per-slot and wayfinding signs; false: switch signs off
 local AUTO_DETECT = true   -- true: identify modules from slot inventories when unambiguous
+local TOP_INFO = true      -- true: show static overview at the top and push clickable slots down into player reach
 
 -- Upgrade tier tables used in drop-downs and slot signs (looked up by module type, never by slot)
 local TIERS = {
@@ -249,6 +250,7 @@ local list, byId, slotGrid, order = {}, {}, {}, {}
 local saved = { version = 2, slots = {}, wayfind = {}, guard = true, sleep = true, stopped = false }
 local power = { load = 0, cap = 0, meter = false }
 local store, vaultItems -- vault slot fraction 0..1 and total items in the vault
+local vaultUsed, vaultSize, diskCount, diskSlots
 local tight, stuck = false, false
 local tightDisks, lastFill, lastVaultItems = 0, nil, nil
 local diskSince, diskEst, lastStoreAt = nil, 0, nil
@@ -602,26 +604,34 @@ local function readStore()
       if s.rate and s.rate > 0 then diskEst = diskEst + s.rate / 60 * dt end
     end
   end
-  if FULL >= 2 then
+  store, vaultItems, vaultUsed, vaultSize = nil, nil, nil, nil
+  local disks, slotsTotal = 0, 0
+  for _, d in ipairs({ peripheral.find("inventory", function(name) return name:find("disk_drive") end) }) do
+    local fine, inside, dSize = pcall(function() return d.list(), d.size() end)
+    if fine then
+      if type(dSize) == "number" then slotsTotal = slotsTotal + dSize end
+      if type(inside) == "table" then for _ in pairs(inside) do disks = disks + 1 end end
+    end
+  end
+  diskCount, diskSlots = disks, slotsTotal
+
+  local vault = peripheral.find("inventory", function(name) return name:find("item_vault") end)
+  if vault then
+    local ok, items, size = pcall(function() return vault.list(), vault.size() end)
+    if ok and items and size and size > 0 then
+      local used, totalCount = 0, 0
+      for _, item in pairs(items) do
+        used = used + 1
+        totalCount = totalCount + (item.count or 1)
+      end
+      vaultUsed, vaultSize = used, size
+      store, vaultItems = used / size, totalCount
+    end
+  end
+
+  if FULL >= 2 or not store then
     tight, stuck = false, false
     return
-  end
-  store, vaultItems = nil, nil
-  local vault = peripheral.find("inventory", function(name) return name:find("item_vault") end)
-  if not vault then return end
-  local ok, items, size = pcall(function() return vault.list(), vault.size() end)
-  if not ok or not items or not size or size == 0 then return end
-  local used, totalCount = 0, 0
-  for _, item in pairs(items) do
-    used = used + 1
-    totalCount = totalCount + (item.count or 1)
-  end
-  store, vaultItems = used / size, totalCount
-
-  local disks = 0
-  for _, d in ipairs({ peripheral.find("inventory", function(name) return name:find("disk_drive") end) }) do
-    local fine, inside = pcall(d.list)
-    if fine and inside then for _ in pairs(inside) do disks = disks + 1 end end
   end
 
   local fullChests = 0
@@ -1085,13 +1095,300 @@ local function drawInlinePicker(show, s, x, y, wide, maxY)
   return y - r0
 end
 
+-- Non-clickable factory overview rendered in the upper out-of-reach rows (1..maxY)
+local function drawStaticTop(show, maxY, byFloor, freeCount)
+  local w = show.w
+  local barTxt, part, bar = " No Stressometer: power guard is off", 0, colors.gray
+  if power.meter then
+    local pct = power.cap > 0 and math.floor(power.load / power.cap * 100 + 0.5) or 100
+    local tooMuch = overloaded()
+    barTxt = " Power: " .. thousands(power.load) .. " / " .. thousands(power.cap) .. " SU (" .. pct .. "%)" .. (tooMuch and " OVERLOADED" or "")
+    part = power.cap > 0 and math.min(1, power.load / power.cap) or 1
+    bar = tooMuch and colors.red or part > 0.95 and colors.orange or colors.green
+  end
+  local titleTag = "BUOK FACTORY "
+  if w >= #barTxt + #titleTag + 2 then
+    barTxt = barTxt .. (" "):rep(w - #barTxt - #titleTag) .. titleTag
+  else
+    barTxt = (barTxt .. (" "):rep(w)):sub(1, w)
+  end
+  local cut = math.floor(part * w + 0.5)
+  write(show, 1, 1, barTxt:sub(1, cut), colors.white, bar)
+  write(show, cut + 1, 1, barTxt:sub(cut + 1), colors.white, colors.gray)
+
+  if maxY >= 2 then
+    local vTxt, vPart, vBar
+    local dStr = diskSlots and ("Disks: " .. (diskCount or 0) .. "/" .. diskSlots) or ("Disks: " .. (diskCount or 0))
+    if store then
+      local pct = math.floor(store * 100 + 0.5)
+      local badge = FULL >= 2 and " Guard OFF" or stuck and " STUCK" or tight and " DISK" or ""
+      vTxt = " Vault: " .. pct .. "% (" .. thousands(vaultUsed or 0) .. "/" .. thousands(vaultSize or 0) .. ")  " .. thousands(vaultItems or 0) .. " items"
+      local rSide = dStr .. badge .. " "
+      if w >= #vTxt + #rSide + 1 then
+        vTxt = vTxt .. (" "):rep(w - #vTxt - #rSide) .. rSide
+      else
+        vTxt = (vTxt .. "  " .. rSide .. (" "):rep(w)):sub(1, w)
+      end
+      vPart = math.min(1, math.max(0, store))
+      vBar = stuck and colors.red or (tight or store >= FULL) and colors.orange or colors.cyan
+    else
+      vTxt = " Vault: not connected"
+      local rSide = dStr .. (FULL >= 2 and " Guard OFF " or " ")
+      vTxt = w >= #vTxt + #rSide + 1 and (vTxt .. (" "):rep(w - #vTxt - #rSide) .. rSide) or (vTxt .. (" "):rep(w)):sub(1, w)
+      vPart, vBar = 0, colors.gray
+    end
+    local vCut = math.floor(vPart * w + 0.5)
+    write(show, 1, 2, vTxt:sub(1, vCut), colors.white, vBar)
+    write(show, vCut + 1, 2, vTxt:sub(vCut + 1), colors.white, colors.gray)
+  end
+
+  local states = { "run", "short", "sleep", "power", "hand", "store", "full", "still", "lost" }
+  local cnt, flStats = {}, { {}, {}, {}, {} }
+  for _, st in ipairs(states) do cnt[st] = 0 end
+  for f = 1, 4 do for _, st in ipairs(states) do flStats[f][st] = 0 end end
+  local linkedN, autoN, manN, unassignedN, conflictN = 0, 0, 0, 0, 0
+  local freeTotal = (freeCount[1] or 0) + (freeCount[2] or 0) + (freeCount[3] or 0) + (freeCount[4] or 0)
+  local alerts, buckets, prods = {}, { conflict = {}, lost = {}, still = {}, power = {}, short = {}, full = {} }, {}
+
+  for _, s in ipairs(list) do
+    local mod, l = slotMod(s), link(s)
+    if seen(s) or mod then
+      linkedN = linkedN + 1
+      local st = state(s)
+      if cnt[st] ~= nil then cnt[st] = cnt[st] + 1 end
+      if flStats[s.floor] and flStats[s.floor][st] ~= nil then flStats[s.floor][st] = flStats[s.floor][st] + 1 end
+      if s.fixed or (l and l.source == "auto") then
+        autoN = autoN + 1
+      elseif l and l.source == "manual" and mod then
+        manN = manN + 1
+      elseif not mod then
+        unassignedN = unassignedN + 1
+      end
+      if s.conflict then
+        conflictN = conflictN + 1
+        buckets.conflict[#buckets.conflict + 1] = { sym = "!", col = colors.orange, name = slotTitle(s) }
+      elseif buckets[st] then
+        buckets[st][#buckets[st] + 1] = { sym = mark[st], col = colour[st], name = slotTitle(s) }
+      end
+      if s.rate and s.rate > 0 then
+        local n = rate(s)
+        if n then prods[#prods + 1] = { id = s.id, name = slotTitle(s), n = n, rate = s.rate } end
+      end
+    end
+  end
+  for _, key in ipairs({ "conflict", "lost", "still", "power", "short", "full" }) do
+    for _, item in ipairs(buckets[key]) do alerts[#alerts + 1] = item end
+  end
+  table.sort(prods, function(a, b)
+    if a.rate ~= b.rate then return a.rate > b.rate end
+    return a.id < b.id
+  end)
+
+  local y = 3
+  if maxY >= 15 then y = y + 1 end
+
+  if y + 6 <= maxY then
+    local mid = math.floor(w / 2) + 1
+    local c1, c2, rx = 2, 2 + math.floor((mid - 3) / 2), mid + 1
+    write(show, c1, y, "STATUS", colors.lightBlue)
+    write(show, c1 + 8, y, linkedN .. " linked, " .. freeTotal .. " free", colors.lightGray)
+    write(show, rx, y, "FLOORS", colors.lightBlue)
+
+    local function drawStat(ix, iy, sym, col, label, val)
+      local fg = val > 0 and col or colors.gray
+      local lblFg = val > 0 and colors.lightGray or colors.gray
+      write(show, ix, iy, sym, fg)
+      write(show, ix + #sym + 1, iy, string.format("%-" .. (12 - #sym) .. "s%3d", label, val), lblFg)
+    end
+    drawStat(c1, y + 1, mark.run, colour.run, "Running:", cnt.run)
+    drawStat(c1, y + 2, mark.store, colour.store, "Storage:", cnt.store)
+    drawStat(c1, y + 3, mark.sleep, colour.sleep, "Asleep:", cnt.sleep)
+    drawStat(c1, y + 4, mark.hand, colour.hand, "Hand off:", cnt.hand)
+
+    drawStat(c2, y + 1, mark.short, colour.short, "No ingred:", cnt.short)
+    drawStat(c2, y + 2, mark.full, colour.full, "Chest full:", cnt.full)
+    drawStat(c2, y + 3, mark.power, colour.power, "No power:", cnt.power)
+    drawStat(c2, y + 4, "?/#", colors.magenta, "Bad:", cnt.still + cnt.lost)
+
+    local chipOrder = { "store", "full", "short", "power", "hand", "still", "lost", "sleep" }
+    for f = 1, 4 do
+      local ry = y + f
+      local totalF = #byFloor[f] + (freeCount[f] or 0)
+      write(show, rx, ry, "Floor " .. f, colors.white)
+      write(show, rx + 7, ry, string.format(" %2d/%-2d", #byFloor[f], totalF), colors.lightGray)
+      local cx = rx + 14
+      local runN = flStats[f].run
+      local runChip = mark.run .. runN
+      write(show, cx, ry, runChip, runN > 0 and colour.run or colors.gray)
+      cx = cx + #runChip + 1
+      for _, st in ipairs(chipOrder) do
+        local v = flStats[f][st]
+        if v > 0 then
+          local chip = mark[st] .. v
+          if cx + #chip <= w then
+            write(show, cx, ry, chip, colour[st])
+            cx = cx + #chip + 1
+          end
+        end
+      end
+    end
+
+    local gy = y + 5
+    local lx = c1
+    local modeTxt = "Auto:" .. autoN .. "  Man:" .. manN
+    write(show, lx, gy, modeTxt:sub(1, mid - lx - 1), colors.lightGray)
+    lx = lx + #modeTxt
+    if unassignedN > 0 and lx + 9 < mid then
+      local uTxt = " Unasgn:" .. unassignedN
+      write(show, lx, gy, uTxt:sub(1, mid - lx - 1), colors.orange)
+      lx = lx + #uTxt
+    end
+    if conflictN > 0 and lx + 4 < mid then
+      write(show, lx, gy, (" !:" .. conflictN):sub(1, mid - lx - 1), colors.orange)
+    end
+
+    local gx = rx
+    local function gPiece(txt, col)
+      if gx <= w then
+        write(show, gx, gy, txt, col)
+        gx = gx + #txt
+      end
+    end
+    gPiece("Guards: ", colors.lightGray)
+    gPiece("Pwr ", colors.lightGray)
+    gPiece(saved.guard and "ON " or "OFF ", saved.guard and colors.lime or colors.gray)
+    gPiece("Slp ", colors.lightGray)
+    gPiece(saved.sleep and "ON " or "OFF ", saved.sleep and colors.lime or colors.gray)
+    gPiece("Store ", colors.lightGray)
+    if saved.stopped then
+      gPiece("STOPPED", colors.red)
+    elseif FULL >= 2 then
+      gPiece("OFF", colors.gray)
+    elseif stuck then
+      gPiece("STUCK", colors.red)
+    elseif tight then
+      gPiece("DISK", colors.cyan)
+    else
+      gPiece("OK", colors.lime)
+    end
+    y = y + 6
+  end
+
+  if maxY >= 14 and y + 5 <= maxY then y = y + 1 end
+
+  if y < maxY then
+    write(show, 2, y, "Watch: ", colors.lightBlue)
+    if saved.stopped then
+      write(show, 9, y, "ALL STOPPED (except Keep list)", colors.red)
+    elseif #alerts == 0 then
+      write(show, 9, y, "All clear", colors.lime)
+    else
+      local cx, shown = 9, 0
+      for i, al in ipairs(alerts) do
+        local prefix = (i > 1) and ", " or ""
+        local needMore = (i < #alerts) and 10 or 0
+        if cx + #prefix + 1 + #al.name + needMore <= w then
+          if prefix ~= "" then write(show, cx, y, prefix, colors.gray); cx = cx + #prefix end
+          write(show, cx, y, al.sym, al.col)
+          write(show, cx + 1, y, al.name, colors.white)
+          cx = cx + 1 + #al.name
+          shown = i
+        else
+          break
+        end
+      end
+      local rem = #alerts - shown
+      if rem > 0 then
+        local moreTxt = (shown > 0 and " " or "") .. "(+" .. rem .. " more)"
+        write(show, cx, y, moreTxt, colors.lightGray)
+      end
+    end
+    y = y + 1
+  end
+
+  if y < maxY then
+    write(show, 2, y, "Output: ", colors.lightBlue)
+    if #prods == 0 then
+      write(show, 10, y, "none producing", colors.lightGray)
+      if stuck then
+        write(show, 24, y, " (storage stuck)", colors.red)
+      elseif saved.stopped then
+        write(show, 24, y, " (stopped)", colors.red)
+      end
+    else
+      local cx, shown = 10, 0
+      for i, pr in ipairs(prods) do
+        local prefix = (i > 1) and ", " or ""
+        local rateTxt = " " .. pr.n .. "/m"
+        local needMore = (i < #prods) and 10 or 0
+        if cx + #prefix + #pr.name + #rateTxt + needMore <= w then
+          if prefix ~= "" then write(show, cx, y, prefix, colors.gray); cx = cx + #prefix end
+          write(show, cx, y, pr.name, colors.white)
+          write(show, cx + #pr.name, y, rateTxt, colors.lime)
+          cx = cx + #pr.name + #rateTxt
+          shown = i
+        else
+          break
+        end
+      end
+      local rem = #prods - shown
+      if rem > 0 and cx + 9 <= w then
+        write(show, cx, y, (shown > 0 and " " or "") .. "(+" .. rem .. " more)", colors.lightGray)
+      end
+    end
+    y = y + 1
+  end
+
+  if y + 2 <= maxY then
+    local l1 = {
+      { mark.run, colour.run, " running" }, { mark.short, colour.short, " no ingredients" },
+      { mark.sleep, colour.sleep, " asleep" }, { mark.power, colour.power, " no power" }, { mark.hand, colour.hand, " off" },
+    }
+    local l2 = {
+      { mark.store, colour.store, " storage full" }, { mark.full, colour.full, " chest full" },
+      { mark.still, colour.still, " stuck" }, { mark.lost, colour.lost, " not found" }, { "!", colors.orange, " mismatch" },
+    }
+    for rowOff, rowItems in ipairs({ l1, l2 }) do
+      local lx = 2
+      for _, it in ipairs(rowItems) do
+        if lx + #it[1] + #it[3] <= w then
+          write(show, lx, y + rowOff - 1, it[1], it[2])
+          write(show, lx + #it[1], y + rowOff - 1, it[3], colors.lightGray)
+          lx = lx + #it[1] + #it[3] + 3
+        end
+      end
+    end
+    y = y + 2
+  elseif y < maxY then
+    local lx = 2
+    for _, pair in ipairs(means) do
+      if lx + #pair[2] + 3 <= w then
+        write(show, lx, y, mark[pair[1]], colour[pair[1]])
+        write(show, lx + 2, y, pair[2], colors.lightGray)
+        lx = lx + #pair[2] + 4
+      end
+    end
+    y = y + 1
+  end
+
+  if maxY >= 3 then
+    local msg = DROPDOWN and " Click a slot below for details & controls " or " Click a slot below to toggle on / off "
+    if w < #msg + 4 then msg = " Click below " end
+    local padL = math.max(1, math.floor((w - #msg) / 2))
+    local padR = math.max(1, w - padL - #msg)
+    write(show, 1, maxY, ("-"):rep(padL), colors.gray)
+    write(show, padL + 1, maxY, msg, colors.lightBlue)
+    write(show, padL + #msg + 1, maxY, ("-"):rep(padR), colors.gray)
+  end
+end
+
 local function drawMain(show, isTerm)
   local w, h = show.w, show.h
-  drawPower(show)
   if show.open and not DROPDOWN then show.open = nil; show.pick = nil end
 
   -- Narrow screens (e.g. 51x19 terminal) show a clean full-width drop-down overlay when a slot is open
   if w < 60 and (show.open or show.pick) then
+    drawPower(show)
     local target = show.pick or show.open
     if show.pick then
       drawInlinePicker(show, target, 0, 2, w, h - 1)
@@ -1120,8 +1417,21 @@ local function drawMain(show, isTerm)
   local wide = math.floor(w / fit)
   local openExtra = (DROPDOWN and wide >= 30 and (show.open or show.pick)) and 10 or 0
   local step = h >= (most + 4) * 2 + openExtra and 2 or 1
-  local hasLegend = (step == 2 or most + 5 <= h)
-  local top = 2
+  local extraReserve = (DROPDOWN and wide >= 30 and h >= most * 2 + 25) and 10 or 0
+  local needClick = 1 + most * step + extraReserve + 2
+  local spare = h - needClick
+  local useTopInfo = TOP_INFO and w >= 60 and spare >= 8
+  local top, hasLegend
+  if useTopInfo then
+    top = spare + 1
+    drawStaticTop(show, top - 1, byFloor, freeCount)
+    hasLegend = false
+  else
+    drawPower(show)
+    top = 2
+    hasLegend = (step == 2 or most + 5 <= h)
+  end
+  local rowLimit = useTopInfo and (h - 1) or (h - (hasLegend and 1 or 0))
   local openX, openY
 
   for c = 1, fit do
@@ -1132,7 +1442,7 @@ local function drawMain(show, isTerm)
       write(show, x + 1, top, hdr, colors.lightBlue)
       local y = top + 1
       for _, s in ipairs(byFloor[f]) do
-        if y >= h - (hasLegend and 1 or 0) then break end
+        if y >= rowLimit then break end
         local st = state(s)
         local n, unit = rate(s)
         local title = slotTitle(s)
@@ -1175,7 +1485,9 @@ local function drawMain(show, isTerm)
     local target = show.pick or show.open
     local panelW = 42
     local px = math.max(1, math.min(openX, w - panelW + 1))
-    local py = math.max(3, math.min(openY, h - 12))
+    local minPy = top + 1
+    local maxPy = show.pick and math.max(minPy, h - 15) or math.max(minPy, h - 11)
+    local py = math.max(minPy, math.min(openY, maxPy))
     local panelIdx = #show.zones + 1
     local used
     if show.pick then
