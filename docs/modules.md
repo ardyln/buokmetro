@@ -233,15 +233,24 @@ Each tier doubles the speed, except that emerald is slower than diamond and neth
 | Imperium Farmland | about 2.5 |
 | Supremium Farmland | 3 |
 
-Farmland and an essence make that essence's farmland, so the plot can be upgraded tile by tile. 4 essence and an Infusion Crystal make 1 of the next tier. The crystal needs prosperity shards, which only come from mining, and a diamond.
+Farmland and an essence make that essence's farmland, so the plot can be upgraded tile by tile (or right-clicked in place with `essenceFarmlandConversion = true`). 4 essence and an Infusion Crystal make 1 of the next tier; `1` Master Infusion Crystal (`8` Prosperity Shards, `1` Diamond, `6` Supremium Essence) has infinite uses.
+
+All Growth Accelerator tiers (`Inferium` through `Awakened Supremium`) share the exact same `10 s` cooldown (`growthAcceleratorCooldown = 10` in Mystical Agriculture 8.0.29) and only differ in vertical stacking range (`12` to `72` blocks). Because the factory puts a single accelerator layer at `l = -1` directly under farmland (`l = 0`), **Inferium Growth Accelerators are already full speed** and do not need tiering up.
+
+### Part 8: Max upgrades (ontogeny)
+
+After Part 7 (Diamond crop and Infusion Altar running), upgrade the factory to max tiers in this order (selectable via **Max tiers (Part 8)** in the floor plan and `8 ... *_max.nbt` in `stages.txt`):
+
+1. **Mystical Agriculture → Supremium Farmland (8 crop plots, 544 tiles):** Craft 1 Master Infusion Crystal once, upgrade `Inferium Essence` (`f2_inferium_essence_max.nbt`, `3×` Inferium yield) first to accelerate essence production, then upgrade the remaining 7 Mystical Agriculture crop plots (`Diamond`, `Redstone Essence`, `Slime Essence`, `Wood Essence`, `Glowstone Dust`, `Light Blue Dye`, `Aluminium Ingot`).
+2. **CobbleGen Galore → Diamond Block Generators (11 plots, 41 generators):** Craft `cobblegengalore:block_gen_diamond` (`6` diamonds + `2` glass each; `64/s`, same speed as Netherite) and put a **Stack Upgrade** in each generator plot's RS2 Importer (`floors.py upgrades`).
+   - Verified from `cobblegengalore-1.21.1-0.2.9.jar` recipes and live tests:
+     - `Cobblestone`, `Crimsite`, `Asurine`, `Andesite`, `Veridium`, `Diorite`, `Netherrack`, `Ochrum` (`speed: 2`, no fluid consumed) run at full `64/s`; `Mud` (`speed: 1`, no fluid consumed) runs at `32/s`.
+     - `Stone` (`consumeLeft: true`) consumes adjacent water per cycle, but the plot's 2-wide water pool (`wet = [3, 4]`) regenerates indefinitely without draining (`WATER_STILL_PRESENT` verified live).
+     - `Obsidian` (`consumeRight: true`) consumes adjacent lava per cycle, supplied by the fluid pipe from Floor 4 Lava.
 
 ## 4. Still open
 
 - Red wool, and so string, is slow too, with three sheep.
 - Aluminum plates and wire were never run, because Immersive Engineering wasn't on the test server.
 - The program has not been through a full server restart.
-- **Later: Diamond Block Generators.** The plan is to swap the generators for the diamond tier after the diamond crop (part 7): 6 diamonds and 2 glass each, 64 blocks a second instead of 2. Before that, three things need a test:
-  - Each plot's importer must keep up with 32 times as many blocks, probably with a Stack Upgrade.
-  - The stone generator uses up water and the obsidian generator uses up lava, so those supplies must keep up too.
-  - The generators still stop at 4096, so the faster tier only helps where a block runs out.
 - **A crafted 64k disk may not add storage.** On the test site the storage room had two 64k disks in its drives, but only one of them filled. The second disk's storage stayed empty, and the vault filled to 100%. Refined Storage 2 may give a disk its storage only while a player carries it. Test this before counting on factory-made disks.
