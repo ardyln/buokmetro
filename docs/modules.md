@@ -25,7 +25,7 @@ One machine with everything around it, saved as one schematic and printed as one
 
 The spine in the middle of each floor is a brick too. It takes the three lines to all four rows. Rows 1 and 3 have their street on the other side, so their bricks are turned by 180°.
 
-Only the machine in the middle should be new. 68 of the 76 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
+Only the machine in the middle should be new. 69 of the 77 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
 
 ## 2. A new module, step by step
 
@@ -131,6 +131,7 @@ Only the machine in the middle should be new. 68 of the 76 machines are one of f
 | Exporters stopped for no reason | They were all set to redstone mode *High* | Only the one beside the Detector gets *High* |
 | A farm switched itself off | Its Detector sits on the clutch, where the signal means the opposite | There the Detector is set to *above*, and the Importer to *High* |
 | Gunpowder never came out | Washing makes many by-products and the Importer was too slow | Stack Upgrade in the Importer of washing plots and of the planks |
+| The vault took nothing and the storage ran full | A computer cable added by hand lay on the storage cable under the External Storage: the lines in the floor sit lower than you think | Add blocks to a printed brick by printing the brick again, or check it against its file |
 | The disk drive wasn't connected | It doesn't connect through its front | Cable on another side. Check it in the turned file as well |
 | The storage was dark after the print | The slow alternator alone is too weak | All three alternators: 90 FE at 64 rpm, 360 FE each at 256 rpm |
 
@@ -143,10 +144,12 @@ Only the machine in the middle should be new. 68 of the 76 machines are one of f
 | Andesite Alloy had no iron nuggets | Iron rods and sheets had turned them all into ingots | The Detector keeps 16 of the ingredient, so no module empties it |
 | No clay, no terracotta | Nothing made mud, and terracotta wants the clay block while the Clay plot gives balls | A Mud generator (water and dirt, nothing used up) and a pattern for the clay block |
 | The sheep weren't sheared | Nothing crafted Shears | Shears are in the tree now, so the storage crafts them |
+| The exporters on the Disk Drives never ordered a disk | They touched only the drive (with their front), the alternator and each other: they were not on the network | A storage cable along their tops, joined down beside the last drive |
+| The disk order stalled with everything there | The storage was 100% full: crafting needs room for the parts in between | At 95% the computer stops every machine but the power until the new disk is in |
 | The disk orders never started | Other modules took the iron and redstone first: rose quartz alone eats 8 redstone at a time | For what the 64k disks need, the Detectors keep 256 instead of 16. That much stays for the disk orders |
 | The storage filled up before the first 64k disk, and then nothing could move | The generators and the by-products (zinc nuggets, slabs) fill it faster than disks come | The vault gets priority −1, so it fills last. When it is half full, the computer runs only the machines the disks need, until a new disk is in a drive |
 | Too little redstone for processors and disks | Washing crushed iron was the only source | A Redstone crop in part 7: 8 essence make 12 redstone |
-| No slime balls | The site is not a slime chunk, so no slimes appear | Check for a slime chunk before building the farm. Slimes brought in by hand did give slime balls |
+| No slime balls, so no processors and no disks | The site is not a slime chunk, so no slimes appear | A Slime crop in part 7: 3 essence make 8 slime balls. The slime farm still works where there is a slime chunk |
 | Jobs hung and never finished | Patterns were replaced while jobs were running | Wait until the list is empty, then change patterns |
 
 ### Farms
@@ -210,5 +213,4 @@ To check a new order, go through it brick by brick with four questions: can ever
 
 - Red wool, and so string, is slow too, with three sheep.
 - Aluminum plates and wire were never run, because Immersive Engineering wasn't on the test server.
-- Slimes were brought in by hand: the test site is not a slime chunk.
 - The program has not been through a full server restart.

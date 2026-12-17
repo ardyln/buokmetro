@@ -13,8 +13,9 @@ local GROUP = 12    -- machines in a group. It looks at them every tick, so more
 local FILE = ".factory" -- remembers the connections, what you switched off, and the loads it measured
 local FULL, ROOM = 0.5, 0.3 -- when the vault is this full, only the machines the 64k disks need go on running,
                             -- until a new disk is in a Disk Drive or the vault is down to ROOM. FULL = 2 switches this off
+local STUCK = 0.95          -- this full, everything but the power waits, so the disk orders can finish from what is there
 -- The machines the 64k disks need. The new disks are what makes room, so these never stop for a full storage
-local DISKS = { ["Crushed Iron"] = true, ["Crimsite"] = true, ["Red Wool"] = true, ["Iron Nugget"] = true, ["String"] = true, ["Cobblestone"] = true, ["Sand"] = true, ["Nether Quartz"] = true, ["Diorite"] = true, ["Gravel"] = true, ["Glass"] = true, ["Basic Processor"] = true, ["Crushed Gold"] = true, ["Slimeball"] = true, ["Gold Ingot"] = true, ["Silicon"] = true, ["Improved Proc."] = true, ["Advanced Proc."] = true, ["Ochrum"] = true, ["Lava"] = true, ["Diamond"] = true, ["Redstone Essence"] = true }
+local DISKS = { ["Crushed Iron"] = true, ["Crimsite"] = true, ["Red Wool"] = true, ["Iron Nugget"] = true, ["String"] = true, ["Cobblestone"] = true, ["Slime Essence"] = true, ["Sand"] = true, ["Nether Quartz"] = true, ["Diorite"] = true, ["Gravel"] = true, ["Glass"] = true, ["Basic Processor"] = true, ["Crushed Gold"] = true, ["Slimeball"] = true, ["Gold Ingot"] = true, ["Silicon"] = true, ["Improved Proc."] = true, ["Advanced Proc."] = true, ["Ochrum"] = true, ["Lava"] = true, ["Diamond"] = true, ["Redstone Essence"] = true }
 local FIRSTS = {}
 for _, name in ipairs(FIRST) do FIRSTS[name] = true end -- the power comes first, also when the storage is full
 
@@ -34,6 +35,7 @@ local MACHINES = {
   { 1, "Red Wool", nil, "minecraft:red_wool", 3, "left", 768 },
   { 1, "Oak Planks", "minecraft:stripped_oak_log", "minecraft:oak_planks", 2, "left", 256 },
   { 1, "Iron Nugget", "create:crushed_raw_iron", "minecraft:iron_nugget", 2, "right", 384 },
+  { 1, "Slime Essence", nil, "mysticalagriculture:slime_essence", 1, "left", 256, nil, true },
   { 1, "String", "minecraft:red_wool", "minecraft:string", 2, "left", 256 },
   { 1, "Cobblestone", nil, "minecraft:cobblestone", 1, nil, 0, 4 },
   { 1, "Stone", nil, "minecraft:stone", 1, nil, 0, 4 },
@@ -119,6 +121,7 @@ local saved = { links = {}, off = {}, guard = true, sleep = true, stopped = fals
 local power = { load = 0, cap = 0, meter = false }
 local store -- how full the vault is, 0 to 1
 local tight = false -- the vault is full and no new disk has come yet
+local stuck = false -- the vault is so full that crafting has no room
 local tightDisks, lastFill = 0, nil -- the disks when it got full, and how full the vault was when a new disk came
 local dirty, running, screen = false, true, "main"
 
@@ -259,10 +262,11 @@ local function readStore()
     if fine and inside then for _ in pairs(inside) do disks = disks + 1 end end
   end
   if tight then
-    if disks > tightDisks or store < ROOM then tight, lastFill = false, store end
+    if disks > tightDisks or store < ROOM then tight, stuck, lastFill = false, false, store end
   elseif store >= FULL and store > (lastFill or 0) + 0.02 then
     tight, tightDisks = true, disks
   end
+  if tight and store >= STUCK then stuck = true end
   if store < ROOM then lastFill = nil end
 end
 
@@ -351,7 +355,7 @@ local function choose()
     if works(m) then
       if saved.off[m.name] or (saved.stopped and not KEEP[m.name]) then
         m.why = "hand"
-      elseif tight and not DISKS[m.name] and not KEEP[m.name] and not FIRSTS[m.name] then
+      elseif tight and (stuck or not DISKS[m.name]) and not KEEP[m.name] and not FIRSTS[m.name] then
         m.why = "store"
       elseif asleep(m) then
         m.why = "sleep"
