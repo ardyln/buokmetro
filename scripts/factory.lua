@@ -264,7 +264,7 @@ local store, vaultItems -- vault slot fraction 0..1 and total items in the vault
 local vaultUsed, vaultSize, diskCount, diskSlots
 local rsName, rsOnline = nil, false
 local rsStock = {}
-local rsTotalItems, rsMaxDisk, rsMaxExt = 0, 0, 0
+local rsTotalItems, rsUsedDisk, rsMaxDisk, rsMaxExt, rsEnergy = 0, 0, 0, 0, 0
 local tight, stuck = false, false
 local tightDisks, lastFill, lastVaultItems = 0, nil, nil
 local diskSince, diskEst, lastStoreAt = nil, 0, nil
@@ -744,12 +744,12 @@ end
 
 local function readRS()
   if not cfg("rsBridge") then
-    rsOnline, rsStock, rsTotalItems, rsMaxDisk, rsMaxExt = false, {}, 0, 0, 0
+    rsOnline, rsStock, rsTotalItems, rsUsedDisk, rsMaxDisk, rsMaxExt, rsEnergy = false, {}, 0, 0, 0, 0, 0
     return
   end
   local name = findRSBridge()
   if not name then
-    rsOnline, rsStock, rsTotalItems, rsMaxDisk, rsMaxExt = false, {}, 0, 0, 0
+    rsOnline, rsStock, rsTotalItems, rsUsedDisk, rsMaxDisk, rsMaxExt, rsEnergy = false, {}, 0, 0, 0, 0, 0
     return
   end
   local p = peripheral.wrap(name)
@@ -804,16 +804,32 @@ local function readRS()
     end
   end
 
-  local maxD, maxE = 0, 0
-  if p.getMaxItemDiskStorage then
+  local usedD, maxD, maxE, fe = 0, 0, 0, 0
+  if p.getTotalItemStorage then
+    local ok, v = pcall(p.getTotalItemStorage)
+    if ok and type(v) == "number" and v > 0 then maxD = v end
+  elseif p.getMaxItemDiskStorage then
     local ok, v = pcall(p.getMaxItemDiskStorage)
     if ok and type(v) == "number" and v > 0 then maxD = v end
   end
-  if p.getMaxItemExternalStorage then
+  if p.getUsedItemStorage then
+    local ok, v = pcall(p.getUsedItemStorage)
+    if ok and type(v) == "number" and v >= 0 then usedD = v end
+  else
+    usedD = total
+  end
+  if p.getTotalExternalItemStorage then
+    local ok, v = pcall(p.getTotalExternalItemStorage)
+    if ok and type(v) == "number" and v > 0 then maxE = v end
+  elseif p.getMaxItemExternalStorage then
     local ok, v = pcall(p.getMaxItemExternalStorage)
     if ok and type(v) == "number" and v > 0 then maxE = v end
   end
-  rsOnline, rsStock, rsTotalItems, rsMaxDisk, rsMaxExt = true, stock, total, maxD, maxE
+  if p.getEnergyUsage then
+    local ok, v = pcall(p.getEnergyUsage)
+    if ok and type(v) == "number" and v >= 0 then fe = v end
+  end
+  rsOnline, rsStock, rsTotalItems, rsUsedDisk, rsMaxDisk, rsMaxExt, rsEnergy = true, stock, total, usedD, maxD, maxE, fe
 end
 
 -- Returns count of target (if given) and records all seen IDs for auto-detection.
@@ -1542,17 +1558,18 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
     local fullLim = cfg("full")
     local rsCap = (rsMaxDisk or 0) + (rsMaxExt or 0)
     if rsOnline and rsCap > 0 then
-      local rsPct = math.floor(math.min(1, rsTotalItems / rsCap) * 100 + 0.5)
+      local rsPct = math.floor(math.min(1, (rsUsedDisk or 0) / rsCap) * 100 + 0.5)
       local vPct = store and math.floor(store * 100 + 0.5) or nil
       local badge = fullLim >= 2 and " Guard OFF" or stuck and " STUCK" or tight and " DISK" or ""
-      vTxt = " RS2: " .. rsPct .. "% (" .. fmtCompact(rsTotalItems) .. "/" .. fmtCompact(rsCap) .. ")" .. (vPct and ("  Vault: " .. vPct .. "%") or "")
+      local feStr = (rsEnergy and rsEnergy > 0) and ("  " .. fmtCompact(rsEnergy) .. " FE/t") or ""
+      vTxt = " RS2: " .. rsPct .. "% (" .. fmtCompact(rsUsedDisk) .. "/" .. fmtCompact(rsCap) .. ")" .. (vPct and ("  Vault: " .. vPct .. "%") or "") .. feStr
       local rSide = dStr .. badge .. " "
       if w >= #vTxt + #rSide + 1 then
         vTxt = vTxt .. (" "):rep(w - #vTxt - #rSide) .. rSide
       else
         vTxt = (vTxt .. "  " .. rSide .. (" "):rep(w)):sub(1, w)
       end
-      vPart = (tight or stuck) and (store or 1) or math.min(1, math.max(0, rsTotalItems / rsCap))
+      vPart = (tight or stuck) and (store or 1) or math.min(1, math.max(0, (rsUsedDisk or 0) / rsCap))
       vBar = stuck and colors.red or (tight or (store and store >= fullLim)) and colors.orange or colors.cyan
     elseif store then
       local pct = math.floor(store * 100 + 0.5)
