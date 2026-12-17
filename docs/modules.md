@@ -247,6 +247,10 @@ After Part 7 (Diamond crop and Infusion Altar running), upgrade the factory to m
      - `Cobblestone`, `Crimsite`, `Asurine`, `Andesite`, `Veridium`, `Diorite`, `Netherrack`, `Ochrum` (`speed: 2`, no fluid consumed) run at full `64/s`; `Mud` (`speed: 1`, no fluid consumed) runs at `32/s`.
      - `Stone` (`consumeLeft: true`) consumes adjacent water per cycle, but the plot's 2-wide water pool (`wet = [3, 4]`) regenerates indefinitely without draining (`WATER_STILL_PRESENT` verified live).
      - `Obsidian` (`consumeRight: true`) consumes adjacent lava per cycle, supplied by the fluid pipe from Floor 4 Lava.
+3. **Free bonus autocrafting patterns (30 patterns filling the remaining slots of the 18 Autocrafters, `162/162` total in `setup/patterns.py`):**
+   - **Part 8 & RS2:** `sugar`, `speed_upgrade`, `stack_upgrade`, `external_storage`, `interface`, `redstone_block`, `iron_bars`, `peripheral_casing`, `rs_bridge`, `block_gen_diamond`, `wired_modem_full`, `redstone_relay`.
+   - **Create tools & logistics:** `encased_chain_drive`, `speedometer`, `stressometer`, `wrench`, `goggles`, `filter`, `redstone_link`, `content_observer`, `rotation_speed_controller`, `adjustable_chain_gearshift`, `smart_chute`.
+   - **Vanilla redstone, building & tools:** `stone_brick_slab`, `repeater`, `observer`, `piston`, `sticky_piston`, `firework_rocket`, `diamond_pickaxe`.
 
 ## 4. Still open
 
