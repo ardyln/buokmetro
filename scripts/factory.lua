@@ -83,6 +83,7 @@ local MACHINES = {
   { 4, "Precision Mech.", nil, "create:precision_mechanism", 1, "left", 768 },
   { 4, "Aluminium Ingot", nil, "mysticalagriculture:aluminum_essence", 1, "left", 256, nil, true },
   { 4, "Glowstone Dust", nil, "mysticalagriculture:glowstone_essence", 1, "left", 256, nil, true },
+  { 4, "Mud", nil, "minecraft:mud", 1, nil, 0, 4 },
   { 4, "Train Track", "minecraft:stone_slab", "create:track", 2, "left", 1024 },
   { 4, "Sturdy Sheet", "create:powdered_obsidian", "create:sturdy_sheet", 2, "left", 1024 },
   { 4, "Clay", nil, "minecraft:clay_ball", 6, "left", 3072 },

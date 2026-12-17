@@ -21,11 +21,11 @@ One machine with everything around it, saved as one schematic and printed as one
 | **Level −2** | The **computer cable**, in the third row |
 | **Levels 1 to 7** | The machine. Level 7 is the highest you may use: the floor of the brick above is the ceiling |
 | **Every brick has** | Its own floor, walls, windows and lamps, and all three lines from its left edge to its right edge |
-| **Most modules have** | Input chest, machine, output chest, an Exporter that brings the ingredients, an Importer that takes the result, a Detector that says when there is enough, and a Clutch with a Redstone Relay and a Speedometer for the computer |
+| **Most modules have** | Input chest, machine, output chest, an Exporter that brings the ingredients, an Importer that takes the result, a Detector that keeps some of the ingredient for the other modules, and a Clutch with a Redstone Relay and a Speedometer for the computer |
 
 The spine in the middle of each floor is a brick too. It takes the three lines to all four rows. Rows 1 and 3 have their street on the other side, so their bricks are turned by 180°.
 
-Only the machine in the middle should be new. 66 of the 74 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
+Only the machine in the middle should be new. 67 of the 75 machines are one of five templates with another machine or another filter: **A** one in, one out · **B** block generator · **C** assembly belt · **D** crop plot · **E** mixer. Try those first.
 
 ## 2. A new module, step by step
 
@@ -51,7 +51,7 @@ Only the machine in the middle should be new. 66 of the 74 machines are one of f
 - [ ] Does the module beside it still run?
 - [ ] Put in a lot of ingredients at once, at least 64. A module that works with 16 can still jam.
 - [ ] Count what goes in and what comes out.
-- [ ] Does it stop when the storage has enough, and start again when something is taken out?
+- [ ] Does it pause while its ingredient is low, and start again when there is more? Nothing should stop because there is a lot of its product: the storage grows instead
 - [ ] Cut the power and switch it on again. Does it pick up where it was?
 - [ ] Switch it off and on from the computer.
 - [ ] Print it again over the running machine. Nothing may be lost.
@@ -126,7 +126,8 @@ Only the machine in the middle should be new. 66 of the 74 machines are one of f
 |---|---|---|
 | Everything worked, until the old factory was cut off | The new modules had been living on the old storage | Test from an empty storage |
 | A chest swallowed hundreds of items before the Detector said stop | The Exporter is fast, the machine is slow | Regulator Upgrade in the Exporter, set to 8 |
-| Some modules got nothing | Detectors were set to a huge number, so the first module took all the wood | Start every Detector at 256. Raise them later, one at a time |
+| Some modules got nothing | One module took all of an ingredient, for example the wood | Every Detector watches the ingredient its module takes and keeps 16 of it for the others, enough for a few crafts. When only one module takes it, and for charcoal, it keeps none |
+| Most machines sat idle at 256 | The Detectors watched the product and stopped at 256 | No product target: the module goes on as long as its ingredient lasts. Exporters on the Disk Drives keep ordering 64k disks, so the storage grows. Only the generators stop, at 4096 of their block: each makes about 450 a minute, far more than the rest can use |
 | Exporters stopped for no reason | They were all set to redstone mode *High* | Only the one beside the Detector gets *High* |
 | A farm switched itself off | Its Detector sits on the clutch, where the signal means the opposite | There the Detector is set to *above*, and the Importer to *High* |
 | Gunpowder never came out | Washing makes many by-products and the Importer was too slow | Stack Upgrade in the Importer of washing plots and of the planks |
@@ -139,7 +140,10 @@ Only the machine in the middle should be new. 66 of the 74 machines are one of f
 |---|---|---|
 | A machine waited for something only the storage can craft | Its Exporter didn't order it | Autocrafting Upgrade in the Exporter |
 | Brass had no zinc | Gunpowder takes the crushed zinc and returns nuggets, 9 from each | Pattern for 9 nuggets → 1 ingot. The same for copper and gold |
-| Andesite Alloy had no iron nuggets | Iron rods and sheets had turned them all into ingots | Lower the Detectors of the greedy ones |
+| Andesite Alloy had no iron nuggets | Iron rods and sheets had turned them all into ingots | The Detector keeps 16 of the ingredient, so no module empties it |
+| No clay, no terracotta | Nothing made mud, and terracotta wants the clay block while the Clay plot gives balls | A Mud generator (water and dirt, nothing used up) and a pattern for the clay block |
+| The sheep weren't sheared | Nothing crafted Shears | Shears are in the tree now, so the storage crafts them |
+| No slime balls | The site is not a slime chunk, so no slimes appear | Check for a slime chunk before building the farm. Slimes brought in by hand did give slime balls |
 | Jobs hung and never finished | Patterns were replaced while jobs were running | Wait until the list is empty, then change patterns |
 
 ### Farms
@@ -201,7 +205,9 @@ To check a new order, go through it brick by brick with four questions: can ever
 
 ## 4. Still open
 
-- Red wool, and so string and processors, is the slowest chain. A crop for string would help, as it did for wood.
+- Redstone is the slowest chain. It only comes from washing crushed iron, and every processor and every 64k disk takes it, so the disks come slowly. A second iron washer or a redstone crop would help.
+- Red wool, and so string, is slow too, with three sheep.
 - Aluminum plates and wire were never run, because Immersive Engineering wasn't on the test server.
-- Slimes were put in by hand.
+- Slimes were brought in by hand: the test site is not a slime chunk.
+- The exporters on the Disk Drives were placed and set, but no 64k disk was finished in the test: there wasn't enough redstone yet.
 - The program has not been through a full server restart.
