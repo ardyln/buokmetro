@@ -1194,10 +1194,13 @@ function doctor.getPatternIds(p)
 end
 
 function doctor.verifyOne(p, id)
-  if cfg("verifySkipCrystals") and doctor.crystalSkip[id] then
+  local ro = doctor.verify.runOpts or {}
+  local skipCrys = (ro.skipCrystals ~= nil) and ro.skipCrystals or cfg("verifySkipCrystals")
+  local vMode = ro.mode or cfg("verifyMode")
+  if skipCrys and doctor.crystalSkip[id] then
     return "skip", "needs crystal"
   end
-  if cfg("verifyMode") == "check" then
+  if vMode == "check" then
     if not p.isCraftable then return "fail", "no isCraftable" end
     local ok, yes = pcall(p.isCraftable, { name = id })
     return (ok and yes == true) and "pass" or "fail", (ok and yes == true) and "craftable" or "not craftable"
@@ -1211,8 +1214,8 @@ function doctor.verifyOne(p, id)
     return 0
   end
   local before = itemCount()
-  local cnt = cfg("verifyCount")
-  local tLim = cfg("verifyTimeout")
+  local cnt = ro.count or cfg("verifyCount")
+  local tLim = ro.timeout or cfg("verifyTimeout")
   local t0 = now()
   local ok, job, err = pcall(p.craftItem, { name = id, count = cnt })
   if not ok then return "fail", tostring(job):sub(1, 24) end
@@ -1318,13 +1321,15 @@ function doctor.verifyRun()
   vr.running = false
   vr.stop = false
   vr.summary = vr.pass .. "/" .. vr.total .. " OK  " .. vr.fail .. " Fail  " .. vr.skip .. " Skip"
+  local ro = vr.runOpts or {}
   local f = fs.open("verify_report.txt", "w")
   if f then
-    f.writeLine(string.format("SUMMARY total=%d done=%d pass=%d fail=%d skip=%d mode=%s", vr.total, vr.done, vr.pass, vr.fail, vr.skip, tostring(cfg("verifyMode"))))
+    f.writeLine(string.format("SUMMARY total=%d done=%d pass=%d fail=%d skip=%d mode=%s", vr.total, vr.done, vr.pass, vr.fail, vr.skip, tostring(ro.mode or cfg("verifyMode"))))
     for _, ln in ipairs(rep) do f.writeLine(ln) end
     f.writeLine("DONE")
     f.close()
   end
+  vr.runOpts = nil
   readRS()
   doctor.run()
 end
@@ -2153,7 +2158,7 @@ function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
   end
   if y <= maxY then
     rowBg()
-    local shTxt = v.incinActive and "Floor: OPEN (LAVA!)" or "Floor: SAFE (closed)"
+    local shTxt = v.incinActive and (v.leverOn and "Floor: OPEN (LEVER!)" or "Floor: OPEN (LAVA!)") or (cfg("valveEnabled") and "Floor: SAFE (closed)" or "Floor: SAFE (valve off)")
     write(show, x + 2, y, shTxt:sub(1, inner - 13), v.incinActive and colors.red or colors.lime, bg)
     local bTxt = cfg("valveIncin") and "Incin:ON " or "Incin:OFF"
     button(show, x + inner - #bTxt - 2, y, bTxt, { cmd = "cfgToggle", key = "valveIncin" }, false, cfg("valveIncin") and colors.red or colors.black)
@@ -2211,7 +2216,7 @@ function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
     local bx = button(show, x + 2, y, "AutoBnd", { cmd = "valveBindAuto" }, cfg("valveBarrel") == "" and cfg("valveRelay") == "", colors.black)
     bx = button(show, bx, y, "Brl>", { cmd = "valveNextBarrel" }, cfg("valveBarrel") ~= "", colors.black)
     bx = button(show, bx, y, "Rel>", { cmd = "valveNextRelay" }, cfg("valveRelay") ~= "", colors.black)
-    bx = button(show, bx, y, "Sd:" .. (cfg("valveSide") or "front"):sub(1, 3), { cmd = "cfgStep", key = "valveSide", delta = 1 }, false, colors.black)
+    bx = button(show, bx, y, "Sd:" .. (cfg("valveSide") or "front"):sub(1, 3), { cmd = "cfgStep", key = "valveSide", delta = 1, wrap = true }, false, colors.black)
     if bx + 7 <= x + inner then button(show, bx, y, "Close", { cmd = "close" }, false, colors.black) end
     y = y + 1
   end
@@ -2436,12 +2441,8 @@ function UI.drawDoctor(show, x, y, wide, maxY)
       local label = (h.name .. (" "):rep(nameW)):sub(1, nameW)
       local col = h.overShare and colors.orange or (s and s.docPaused) and colors.magenta or colors.white
       write(show, x + 2, y, label .. " " .. string.format("%5s %s", cntStr, pctStr), col, bg)
-      local bx = x + inner - (hasBtn and (s.docPaused or (link(s) and link(s).off) and 5 or 7) or 7) - 1
       if canDmp and not h.id:find("crystal") then
-        local dbx = button(show, x + inner - 12, y, "D", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
-        bx = dbx
-      else
-        bx = x + inner - 8
+        button(show, x + inner - 12, y, "D", { cmd = "valveDump", id = h.id, mode = "batch" }, false, colors.black)
       end
       if hasBtn then
         local paused = s.docPaused or (link(s) and link(s).off)
@@ -3647,9 +3648,11 @@ local function act(what, show)
         show.docTab = show.docTab or "inspect"
         readRS()
         doctor.run()
+        doctor.valveSync()
       end
     elseif cmd == "docTab" then
       show.docTab = what.tab or "inspect"
+      if show.docTab == "valve" then doctor.valveSync() end
     elseif cmd == "docFilter" then
       show.docCtrlOnly = not show.docCtrlOnly
     elseif cmd == "docCycleMode" then
@@ -3705,7 +3708,10 @@ local function act(what, show)
       local steps = OPT[what.key]
       if steps then
         saved.cfg = saved.cfg or {}
-        local nxt = stepIn(steps, cfg(what.key), what.delta, false)
+        if what.key == "valveSide" and doctor.valve.relay then
+          ask(doctor.valve.relay, "setOutput", cfg("valveSide") or "front", false)
+        end
+        local nxt = stepIn(steps, cfg(what.key), what.delta, what.wrap == true)
         saved.cfg[what.key] = (nxt ~= CFG_DEF[what.key]) and nxt or nil
         if what.key == "full" and nxt < 2 and cfg("room") >= nxt then
           local r = math.max(0.1, nxt - 0.1)
@@ -3749,7 +3755,7 @@ local function act(what, show)
       end
     elseif cmd == "valveBindAuto" then
       saved.cfg = saved.cfg or {}
-      saved.cfg.valveBarrel, saved.cfg.valveRelay = nil, nil
+      saved.cfg.valveBarrel, saved.cfg.valveRelay, saved.cfg.valveSide = nil, nil, nil
       learnKnown()
       doctor.valveSync()
       save()
@@ -3772,6 +3778,8 @@ local function act(what, show)
       save()
     elseif cmd == "verifyStart" then
       doctor.verify.onlyFailed = (what.onlyFailed == true)
+      doctor.verify.filter = nil
+      doctor.verify.runOpts = nil
       doctor.verify.stop = false
       doctor.verify.running = true
       show.verPage = 1
@@ -3965,15 +3973,10 @@ local function listen()
       if shows[a] then findScreens() end
     elseif event == "verify_run" then
       local opts = type(a) == "table" and a or {}
-      saved.cfg = saved.cfg or {}
-      if opts.mode ~= nil then saved.cfg.verifyMode = (opts.mode ~= CFG_DEF.verifyMode) and opts.mode or nil end
-      if opts.timeout ~= nil then saved.cfg.verifyTimeout = (opts.timeout ~= CFG_DEF.verifyTimeout) and opts.timeout or nil end
-      if opts.count ~= nil then saved.cfg.verifyCount = (opts.count ~= CFG_DEF.verifyCount) and opts.count or nil end
-      if opts.skipCrystals ~= nil then saved.cfg.verifySkipCrystals = (opts.skipCrystals ~= CFG_DEF.verifySkipCrystals) and opts.skipCrystals or nil end
-      save()
       if fs.exists("verify_report.txt") then fs.delete("verify_report.txt") end
       doctor.verify.onlyFailed = (opts.onlyFailed == true)
       doctor.verify.filter = (opts.filter and opts.filter ~= "") and opts.filter or nil
+      doctor.verify.runOpts = { mode = opts.mode, timeout = opts.timeout, count = opts.count, skipCrystals = opts.skipCrystals }
       doctor.verify.stop = false
       doctor.verify.running = true
     elseif event == "valve_cmd" then
