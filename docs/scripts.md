@@ -126,7 +126,7 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Factory Control
 
-[`scripts/factory.lua`](../scripts/factory.lua), `v0.4.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9).
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.5.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
 
 ### Setting up
 
@@ -155,6 +155,7 @@ With `TOP_INFO = true` on the 8 × 6 monitor, the upper out-of-reach rows displa
 
 - With `DROPDOWN = true` (`SCALE = 1` default on the 8 × 6 monitor, or `0.5` for smaller two-line rows), tap any slot row to open a drop-down panel underneath it showing: slot ID and source (`auto`, `manual`, or `fixed`), ingredient → product, rate per minute, power draw and live RPM, chest fill and RS2 detector reserve note, current state (plus any custom rules), and—for Block Generators and Mystical Agriculture crops—the current tier (`-`/`+`) plus the next tier's rate, gain, and cost. From the panel you can toggle the machine **Off**/**On**, open **What is here?**, open **Tune**, or **Close** (tapping the row again or tapping empty space—including the top static area—also closes it).
 - **Tune (per-slot controls):** Available from **Tune** in any slot's drop-down or on its local sign. Persists per-slot overrides in `.factory`: **Priority** (`Low` / `Normal` / `High`, sets SU allocation order), **Storage** (`Auto` / `Keep` / `Pause` during the `DISK` guard), **Stop-all** (`Pause` / `Keep` when **Stop all** is pressed), **Idle sleep** (`Off`, `30s`–`600s` per-slot timeout, plus **Wake** when asleep/short), **Full stop** (`On` pauses the clutch while the output chest is full to save SU), **Keep ing** (`Off`, `16`–`16k` minimum ingredient reserve in RS2), **Stock cap** (`Off`, `64`–`64k` maximum output stock in RS2, with 5% hysteresis so machines don't chatter), **Power SU** (`-64` / `+64` manual budget or `A` to auto-measure on next start), **Relay side** (`left`/`right`/`front`/`back`/`top`/`bottom` for clutch wiring), and **Reset**. **Keep ing** and **Stock cap** are enforced live whenever an Advanced Peripherals **RS Bridge** (`rs_bridge`) is connected to both the RS2 network and the CC wired network (the physical RS2 Detector threshold shown as `Det: ...` is still changed on the Detector block itself).
+- **Storage Doctor (configurable overage inspector & module toggler):** Tap **Doctor** (**Doc** on narrow screens) on the bottom bar to inspect live RS2 item & fluid fill, free item slots, disk drives, RS2 FE/t usage vs controller buffer (`LOW!` alert on brownout), and the **top 6 storage hogs** dynamically matched to their producing slots. Each hog row has a 1-click **Pause** / **Run** button, alongside **Pause hogs**, **Release**, and a **Mode** switch (`auto` pauses over-share or high-fill hogs automatically with hysteresis; `advise` inspects and lets you toggle manually; `off` disables it). Tap **Cfg** inside the Doctor panel to tune and save `DOCTOR_MODE`, `DOC_HIGH` (80%), `DOC_LOW` (65%), `DOC_CRIT` (92%), `DOC_SHARE` (15% max share per farmed item), `DOC_MIN_FREE` (16k free slots), and `DOC_KEEP_SAFE` (protect Keep/64k-disk modules) in `.factory`.
 - **Settings (factory-wide):** Tap **Settings** (**Cfg** on narrow screens) on the bottom bar to adjust and save `FULL`, `ROOM`, `STUCK`, default `IDLE`, `DISK_GRACE`, `FULL_CHESTS`, `AUTO_DETECT`, `TOP_INFO`, `SIGNS`, and `RS_BRIDGE` directly in `.factory` (with **Reset defaults** to return to the script-top values).
 - Set `DROPDOWN = false` at the top of the script to make tapping a row toggle the machine directly.
 
@@ -168,6 +169,7 @@ The `n/m` number next to a running slot (or below the slot name when `SCALE = 0.
 | `!` | Waits for power (or, on the left of a row, a manual-vs-detected module mismatch) |
 | `x` | You switched it off |
 | `s` | The storage is full: it waits for the next 64k disk |
+| `D` | Paused by Storage Doctor to prevent a storage overage (tap **Doctor** or the slot's **Release** button to override) |
 | `‼` | Its output chest is full |
 | `=` | At software stock cap (`Stock cap` reached via RS Bridge) |
 | `?` | Stuck: it doesn't turn |
@@ -192,7 +194,7 @@ The guard leaves on what the water wheels can carry, so the pumps keep turning. 
 
 ### Changing it
 
-At the top of the script: `SCALE`, `SIGN_SCALE`, `IDLE`, `WINDOW`, `GROUP`, `FIRST`, `KEEP`, `FULL`, `ROOM`, `STUCK`, `DISK_GRACE`, `FULL_CHESTS`, `DISK_ROOM`, `DROPDOWN`, `SIGNS`, `AUTO_DETECT`, `TOP_INFO`, `RS_BRIDGE`, `TIERS`, and the `SLOTS` / `MODULES` tables generated by `setup/machines.py`. `.factory` on the computer holds the slot links and module assignments. Delete it to start over.
+At the top of the script: `SCALE`, `SIGN_SCALE`, `IDLE`, `WINDOW`, `GROUP`, `FIRST`, `KEEP`, `FULL`, `ROOM`, `STUCK`, `DISK_GRACE`, `FULL_CHESTS`, `DISK_ROOM`, `DROPDOWN`, `SIGNS`, `AUTO_DETECT`, `TOP_INFO`, `RS_BRIDGE`, `DOCTOR_MODE`, `DOC_HIGH`, `DOC_LOW`, `DOC_CRIT`, `DOC_SHARE`, `DOC_MIN_FREE`, `DOC_KEEP_SAFE`, `TIERS`, and the `SLOTS` / `MODULES` tables generated by `setup/machines.py`. `.factory` on the computer holds the slot links and module assignments. Delete it to start over.
 
 ---
 
