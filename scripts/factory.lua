@@ -247,7 +247,17 @@ local means = {
 
 local now = os.clock
 local list, byId, slotGrid, order = {}, {}, {}, {}
-local saved = { version = 2, slots = {}, wayfind = {}, guard = true, sleep = true, stopped = false }
+local saved = { version = 2, slots = {}, wayfind = {}, cfg = {}, guard = true, sleep = true, stopped = false }
+local CFG_DEF = {
+  idle = IDLE, full = FULL, room = ROOM, stuck = STUCK,
+  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM,
+  autoDetect = AUTO_DETECT, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN,
+}
+local function cfg(k)
+  local v = saved.cfg and saved.cfg[k]
+  if v ~= nil then return v end
+  return CFG_DEF[k]
+end
 local power = { load = 0, cap = 0, meter = false }
 local store, vaultItems -- vault slot fraction 0..1 and total items in the vault
 local vaultUsed, vaultSize, diskCount, diskSlots
@@ -287,6 +297,40 @@ local function side(s)
   return (l and l.side) or (mod and mod.side) or "left"
 end
 
+local function slotPriority(s)
+  local l, mod = link(s), slotMod(s)
+  if l and l.priority then return l.priority end
+  if mod and FIRSTS[mod.name] then return "high" end
+  return "norm"
+end
+
+local function slotKeep(s)
+  local l, mod = link(s), slotMod(s)
+  if l and l.keep ~= nil then return l.keep end
+  return mod ~= nil and KEEP[mod.name] == true
+end
+
+local function slotStoreRule(s)
+  local l = link(s)
+  return (l and l.storeRule) or "auto"
+end
+
+local function slotIdle(s)
+  local l = link(s)
+  if l and l.idle ~= nil then return l.idle end
+  return cfg("idle")
+end
+
+local function slotFullStop(s)
+  local l = link(s)
+  return l ~= nil and l.fullStop == true
+end
+
+local function clearSlotOverrides(l)
+  if not l then return end
+  l.priority, l.storeRule, l.keep, l.idle, l.fullStop, l.suManual = nil, nil, nil, nil, nil, nil
+end
+
 local function complete(s)
   if not seen(s) then return false end
   local l, mod = link(s), slotMod(s)
@@ -317,14 +361,19 @@ local function rebuildOrder()
   for _, name in ipairs(FIRST) do
     for _, s in ipairs(list) do
       local mod = slotMod(s)
-      if mod and mod.name == name and not taken[s] then
+      if mod and mod.name == name and slotPriority(s) == "high" and not taken[s] then
         order[#order + 1] = s
         taken[s] = true
       end
     end
   end
-  for _, s in ipairs(list) do
-    if not taken[s] then order[#order + 1] = s end
+  for _, prio in ipairs({ "high", "norm", "low" }) do
+    for _, s in ipairs(list) do
+      if not taken[s] and slotPriority(s) == prio then
+        order[#order + 1] = s
+        taken[s] = true
+      end
+    end
   end
 end
 
@@ -382,6 +431,7 @@ local function load()
   saved.version = 2
   saved.slots = saved.slots or {}
   saved.wayfind = saved.wayfind or {}
+  saved.cfg = saved.cfg or {}
   for i, row in ipairs(SLOTS) do
     local s = {
       i = i, id = row.id, floor = row.floor, row = row.row, col = row.col, far = row.far,
@@ -514,7 +564,7 @@ local function matchObs(hw, obs)
 end
 
 local function detectSlot(s)
-  if not AUTO_DETECT or s.fixed then return end
+  if not cfg("autoDetect") or s.fixed then return end
   local l = link(s)
   if not l or #(l.chests or {}) == 0 then return end
   local hw = slotHardware(s)
@@ -553,6 +603,7 @@ local function readChests()
     if seen(s) and l and #(l.chests or {}) > 0 then
       local mod = slotMod(s)
       local busy, full, left, there = false, false, #l.chests, false
+      local usedTot, sizeTot = 0, 0
       local snap = {}
       for _, chest in ipairs(l.chests) do
         jobs[#jobs + 1] = function()
@@ -579,12 +630,17 @@ local function readChests()
               if mod and item.name == mod.item then mine = true end
             end
           end
+          if items and size and size > 0 and not bursts(chest) then
+            usedTot = usedTot + slots
+            sizeTot = sizeTot + size
+          end
           busy = busy or mine
           full = full or (mod ~= nil and not mine and not bursts(chest) and size ~= nil and slots >= size)
           left = left - 1
           if left == 0 then
             s.curItems = snap
             s.full, s.lost = full, not there
+            s.chestUsed, s.chestSize = sizeTot > 0 and usedTot or nil, sizeTot > 0 and sizeTot or nil
             if busy or not mod then s.seen = now() end
             detectSlot(s)
           end
@@ -629,7 +685,9 @@ local function readStore()
     end
   end
 
-  if FULL >= 2 or not store then
+  local fullLim, roomLim, stuckLim = cfg("full"), cfg("room"), cfg("stuck")
+  local graceLim, chestsLim, diskRoomLim = cfg("diskGrace"), cfg("fullChests"), cfg("diskRoom")
+  if fullLim >= 2 or not store then
     tight, stuck = false, false
     return
   end
@@ -641,24 +699,24 @@ local function readStore()
 
   if tight then
     if disks < tightDisks then tightDisks = disks end
-    if disks > tightDisks or store < ROOM then
+    if disks > tightDisks or store < roomLim then
       tight, stuck = false, false
       lastFill, lastVaultItems = store, vaultItems
       diskSince = (disks > tightDisks) and tNow or nil
       diskEst = 0
     end
-  elseif store >= FULL then
+  elseif store >= fullLim then
     local vaultGrew = store > (lastFill or 0) + 0.02 or (lastVaultItems and vaultItems > lastVaultItems + 128)
-    local graceOver = not diskSince or (tNow - diskSince) >= DISK_GRACE
-    local chestsBackedUp = FULL_CHESTS > 0 and graceOver and fullChests >= FULL_CHESTS
-    local diskUsedUp = DISK_ROOM > 0 and diskSince and diskEst >= DISK_ROOM
+    local graceOver = not diskSince or (tNow - diskSince) >= graceLim
+    local chestsBackedUp = chestsLim > 0 and graceOver and fullChests >= chestsLim
+    local diskUsedUp = diskRoomLim > 0 and diskSince and diskEst >= diskRoomLim
     if vaultGrew or chestsBackedUp or diskUsedUp then
       tight, tightDisks = true, disks
       diskSince, diskEst = nil, 0
     end
   end
-  if tight and store >= STUCK then stuck = true end
-  if store < ROOM then
+  if tight and store >= stuckLim then stuck = true end
+  if store < roomLim then
     lastFill, lastVaultItems, diskSince, diskEst = nil, nil, nil, 0
   end
 end
@@ -752,7 +810,8 @@ end
 
 local function asleep(s)
   local l, mod = link(s), slotMod(s)
-  return saved.sleep and mod and mod.item and #(l and l.chests or {}) > 0 and now() - s.seen > IDLE
+  local lim = slotIdle(s)
+  return saved.sleep and lim > 0 and mod and mod.item and #(l and l.chests or {}) > 0 and now() - s.seen > lim
 end
 
 local function overloaded() return power.meter and power.load > power.cap end
@@ -768,15 +827,20 @@ local function choose()
     if works(s) then
       local l, mod = link(s), slotMod(s)
       local mname = mod and mod.name
-      local keepIt = mname and KEEP[mname]
-      local firstIt = mname and FIRSTS[mname]
+      local keepIt = slotKeep(s)
+      local firstIt = (mname and FIRSTS[mname]) or slotPriority(s) == "high"
       local diskIt = mod and mod.disks
+      local sr = slotStoreRule(s)
+      local runDisk = sr == "keep" or (sr == "auto" and (diskIt or keepIt or firstIt))
+      local runStuck = keepIt or (mname and FIRSTS[mname])
       if l.off or (saved.stopped and not keepIt) then
         s.why = "hand"
-      elseif tight and (stuck or not diskIt) and not keepIt and not firstIt then
+      elseif tight and ((stuck and not runStuck) or (not stuck and not runDisk)) then
         s.why = "store"
       elseif asleep(s) then
         s.why = "sleep"
+      elseif slotFullStop(s) and s.full then
+        s.why = "full"
       elseif su(s) > room then
         s.why = "power"
       else
@@ -795,8 +859,9 @@ local function start(s)
   sleep(0.3)
   readPower()
   local took = power.load - before
-  if power.meter and took > 0 and took ~= su(s) then
-    link(s).su = took
+  local l = link(s)
+  if power.meter and l and not l.suManual and took > 0 and took ~= su(s) then
+    l.su = took
     dirty = true
   end
 end
@@ -888,6 +953,8 @@ local function addShow(name, target)
     page = prev and prev.page or 1,
     open = prev and prev.open or nil,
     pick = prev and prev.pick or nil,
+    tune = prev and prev.tune or nil,
+    settings = prev and prev.settings or false,
     pickPage = prev and prev.pickPage or 1,
     mode = prev and prev.mode or "card",
     isSign = isSignMonitor(name, w),
@@ -991,6 +1058,35 @@ local function drawPower(show)
   write(show, cut + 1, 1, text:sub(cut + 1), colors.white, colors.gray)
 end
 
+local IDLE_STEPS = { 0, 30, 60, 120, 300, 600 }
+local PRIO_LIST = { "low", "norm", "high" }
+local PRIO_LABEL = { low = "Low", norm = "Normal", high = "High" }
+local STORE_LIST = { "auto", "keep", "pause" }
+local STORE_LABEL = { auto = "Auto", keep = "Keep", pause = "Pause" }
+local SIDE_LIST = { "left", "right", "front", "back", "top", "bottom" }
+local FULL_STEPS = { 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 2 }
+local ROOM_STEPS = { 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 }
+local STUCK_STEPS = { 0.8, 0.85, 0.9, 0.95, 0.98, 0.99 }
+local GRACE_STEPS = { 15, 30, 60, 120, 300 }
+local CHEST_STEPS = { 0, 1, 2, 3, 4, 6 }
+
+local function fmtIdle(v)
+  return v == 0 and "Off" or (v .. "s")
+end
+
+local function slotRuleSummary(s)
+  local l = link(s)
+  if not l then return nil end
+  local tags = {}
+  if l.priority then tags[#tags + 1] = PRIO_LABEL[l.priority] end
+  if l.storeRule and l.storeRule ~= "auto" then tags[#tags + 1] = "St:" .. STORE_LABEL[l.storeRule] end
+  if l.keep ~= nil then tags[#tags + 1] = l.keep and "Keep" or "NoKeep" end
+  if l.idle ~= nil then tags[#tags + 1] = "Slp:" .. fmtIdle(l.idle) end
+  if l.fullStop then tags[#tags + 1] = "FullStop" end
+  if l.suManual then tags[#tags + 1] = "SU*" end
+  return #tags > 0 and table.concat(tags, ",") or nil
+end
+
 -- Draws the inline drop-down or detail card for slot s; returns lines used.
 local function drawDropPanel(show, s, x, y, wide, maxY)
   local l, mod = link(s), slotMod(s)
@@ -1017,15 +1113,21 @@ local function drawDropPanel(show, s, x, y, wide, maxY)
     y = y + 1
   end
 
+  local st = state(s)
   if mod then
     local inOut = mod.item and (shortId(mod.item) .. " -> " .. shortId(mod.makes)) or ("Makes: " .. shortId(mod.makes))
     if mod.also then inOut = inOut .. " + " .. shortId(mod.also) end
     ln(inOut, colors.white)
     local n, unit = rate(s)
     local rStr = n and (n .. unit .. "/m") or "--"
-    ln("Rate: " .. rStr .. "   Power: " .. thousands(su(s)) .. " SU", colors.lightBlue)
-    local st = state(s)
-    ln("Reserve: " .. mod.reserve .. "   " .. (stateLabel[st] or st), st == "run" and colors.lime or colors.white)
+    local rpmStr = s.speed and ("  " .. math.floor(math.abs(s.speed) + 0.5) .. " RPM") or ""
+    local suTag = thousands(su(s)) .. (l and l.suManual and "* SU" or " SU")
+    ln("Rate: " .. rStr .. "  " .. suTag .. rpmStr, colors.lightBlue)
+    local chStr = s.chestSize and ("  Chest: " .. s.chestUsed .. "/" .. s.chestSize) or ""
+    ln("RS2: " .. mod.reserve .. chStr, colors.lightGray)
+    local rules = slotRuleSummary(s)
+    local stLine = "State: " .. (stateLabel[st] or st) .. (rules and ("  [" .. rules .. "]") or "")
+    ln(stLine, st == "run" and colors.lime or colors.white)
     local curT, nxtT, idx, totT = tierInfo(s)
     if curT then
       if y <= maxY then
@@ -1056,8 +1158,164 @@ local function drawDropPanel(show, s, x, y, wide, maxY)
       bx = button(show, bx, y, s.on and "Off" or "On", { cmd = "toggle", slot = s }, not (l and l.off), colors.black)
     end
     if not s.fixed then
-      bx = button(show, bx, y, "What is here?", { cmd = "pickOpen", slot = s }, false, colors.black)
+      bx = button(show, bx, y, inner >= 36 and "What is here?" or "Mod?", { cmd = "pickOpen", slot = s }, false, colors.black)
     end
+    if l then
+      bx = button(show, bx, y, "Tune", { cmd = "tuneOpen", slot = s }, slotRuleSummary(s) ~= nil, colors.black)
+    end
+    button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
+    y = y + 1
+  end
+  return y - r0
+end
+
+local function drawSlotControls(show, s, x, y, wide, maxY)
+  local l, mod = link(s), slotMod(s)
+  local inner = wide - 2
+  local bg = colors.gray
+  local r0 = y
+  local st = state(s)
+  local function rowBg()
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+  end
+  local function hdr(txt)
+    if y > maxY then return end
+    write(show, x + 1, y, (" " .. txt .. (" "):rep(inner)):sub(1, inner), colors.yellow, colors.blue)
+    y = y + 1
+  end
+
+  hdr(s.id .. " Controls - " .. slotTitle(s))
+
+  if y <= maxY then
+    local pr = slotPriority(s)
+    rowBg()
+    write(show, x + 2, y, "Priority:   " .. PRIO_LABEL[pr] .. (l and l.priority and "*" or ""), pr == "high" and colors.lime or pr == "low" and colors.lightGray or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "<", { cmd = "prio", slot = s, delta = -1 }, false, colors.black)
+    button(show, bx, y, ">", { cmd = "prio", slot = s, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    local sr = slotStoreRule(s)
+    rowBg()
+    write(show, x + 2, y, "Storage:    " .. STORE_LABEL[sr], sr == "keep" and colors.cyan or sr == "pause" and colors.orange or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "<", { cmd = "storeRule", slot = s, delta = -1 }, false, colors.black)
+    button(show, bx, y, ">", { cmd = "storeRule", slot = s, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    local kp = slotKeep(s)
+    rowBg()
+    write(show, x + 2, y, "Stop-all:   " .. (kp and "Keep" or "Pause"), kp and colors.lime or colors.white, bg)
+    button(show, x + inner - 7, y, kp and "Keep" or "Pause", { cmd = "keep", slot = s }, kp, colors.black)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    local idl = slotIdle(s)
+    local isDef = not (l and l.idle ~= nil)
+    rowBg()
+    write(show, x + 2, y, "Idle sleep: " .. fmtIdle(idl) .. (isDef and " (def)" or ""), idl == 0 and colors.orange or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "idle", slot = s, delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "idle", slot = s, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    local fsOn = slotFullStop(s)
+    rowBg()
+    write(show, x + 2, y, "Full stop:  " .. (fsOn and "On" or "Off"), fsOn and colors.lime or colors.white, bg)
+    button(show, x + inner - 5, y, fsOn and "On" or "Off", { cmd = "fullStop", slot = s }, fsOn, colors.black)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    local suVal = su(s)
+    local man = l and l.suManual
+    rowBg()
+    write(show, x + 2, y, "Power SU:   " .. thousands(suVal) .. (man and "*" or " (auto)"), man and colors.yellow or colors.lightBlue, bg)
+    local bx = button(show, x + inner - 11, y, "-", { cmd = "su", slot = s, delta = -64 }, false, colors.black)
+    bx = button(show, bx, y, "+", { cmd = "su", slot = s, delta = 64 }, false, colors.black)
+    button(show, bx, y, "A", { cmd = "suAuto", slot = s }, not man, colors.black)
+    y = y + 1
+  end
+
+  if works(s) and y <= maxY then
+    rowBg()
+    write(show, x + 2, y, "Relay side: " .. side(s), colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "<", { cmd = "relaySide", slot = s, delta = -1 }, false, colors.black)
+    button(show, bx, y, ">", { cmd = "relaySide", slot = s, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    local rNote = "RS2 limit:  " .. (mod and mod.reserve or "none") .. " (at block)"
+    write(show, x + 1, y, (" " .. rNote .. (" "):rep(inner)):sub(1, inner), colors.lightGray, bg)
+    y = y + 1
+  end
+
+  if y <= maxY then
+    rowBg()
+    local bx = x + 2
+    if works(s) then
+      bx = button(show, bx, y, s.on and "Off" or "On", { cmd = "toggle", slot = s }, not (l and l.off), colors.black)
+    end
+    bx = button(show, bx, y, "Info", { cmd = "tuneBack" }, false, colors.black)
+    bx = button(show, bx, y, "Reset", { cmd = "resetSlot", slot = s }, false, colors.black)
+    if (st == "sleep" or st == "short") and bx + 13 <= x + inner then
+      bx = button(show, bx, y, "Wake", { cmd = "wake", slot = s }, false, colors.black)
+    end
+    button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
+    y = y + 1
+  end
+  return y - r0
+end
+
+local function drawSettings(show, x, y, wide, maxY)
+  local inner = wide - 2
+  local bg = colors.gray
+  local r0 = y
+  local function rowBg()
+    write(show, x + 1, y, (" "):rep(inner), colors.white, bg)
+  end
+  if y <= maxY then
+    write(show, x + 1, y, (" Factory Settings (.factory)" .. (" "):rep(inner)):sub(1, inner), colors.yellow, colors.blue)
+    y = y + 1
+  end
+
+  local function stepRow(label, valTxt, key, valCol)
+    if y > maxY then return end
+    rowBg()
+    write(show, x + 2, y, string.format("%-18s %s", label, valTxt), valCol or colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = key, delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "cfgStep", key = key, delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  local function togRow(label, key)
+    if y > maxY then return end
+    local on = cfg(key)
+    rowBg()
+    write(show, x + 2, y, string.format("%-18s %s", label, on and "On" or "Off"), on and colors.lime or colors.lightGray, bg)
+    button(show, x + inner - 5, y, on and "On" or "Off", { cmd = "cfgToggle", key = key }, on, colors.black)
+    y = y + 1
+  end
+
+  local fullV = cfg("full")
+  stepRow("Vault full guard:", fullV >= 2 and "Off" or (math.floor(fullV * 100 + 0.5) .. "%"), "full", fullV >= 2 and colors.orange or colors.cyan)
+  stepRow("Vault room goal:", math.floor(cfg("room") * 100 + 0.5) .. "%", "room", colors.cyan)
+  stepRow("Vault stuck lim:", math.floor(cfg("stuck") * 100 + 0.5) .. "%", "stuck", colors.red)
+  stepRow("Default idle:", fmtIdle(cfg("idle")), "idle", colors.white)
+  stepRow("Disk grace:", cfg("diskGrace") .. "s", "diskGrace", colors.white)
+  local fc = cfg("fullChests")
+  stepRow("Full chests arm:", fc == 0 and "Off" or tostring(fc), "fullChests", colors.white)
+  togRow("Auto-detect:", "autoDetect")
+  togRow("Top overview:", "topInfo")
+  togRow("Slot signs:", "signs")
+
+  if y <= maxY then
+    rowBg()
+    local bx = button(show, x + 2, y, "Reset defaults", { cmd = "cfgReset" }, false, colors.black)
     button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
     y = y + 1
   end
@@ -1119,9 +1377,10 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
   if maxY >= 2 then
     local vTxt, vPart, vBar
     local dStr = diskSlots and ("Disks: " .. (diskCount or 0) .. "/" .. diskSlots) or ("Disks: " .. (diskCount or 0))
+    local fullLim = cfg("full")
     if store then
       local pct = math.floor(store * 100 + 0.5)
-      local badge = FULL >= 2 and " Guard OFF" or stuck and " STUCK" or tight and " DISK" or ""
+      local badge = fullLim >= 2 and " Guard OFF" or stuck and " STUCK" or tight and " DISK" or ""
       vTxt = " Vault: " .. pct .. "% (" .. thousands(vaultUsed or 0) .. "/" .. thousands(vaultSize or 0) .. ")  " .. thousands(vaultItems or 0) .. " items"
       local rSide = dStr .. badge .. " "
       if w >= #vTxt + #rSide + 1 then
@@ -1130,10 +1389,10 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
         vTxt = (vTxt .. "  " .. rSide .. (" "):rep(w)):sub(1, w)
       end
       vPart = math.min(1, math.max(0, store))
-      vBar = stuck and colors.red or (tight or store >= FULL) and colors.orange or colors.cyan
+      vBar = stuck and colors.red or (tight or store >= fullLim) and colors.orange or colors.cyan
     else
       vTxt = " Vault: not connected"
-      local rSide = dStr .. (FULL >= 2 and " Guard OFF " or " ")
+      local rSide = dStr .. (fullLim >= 2 and " Guard OFF " or " ")
       vTxt = w >= #vTxt + #rSide + 1 and (vTxt .. (" "):rep(w - #vTxt - #rSide) .. rSide) or (vTxt .. (" "):rep(w)):sub(1, w)
       vPart, vBar = 0, colors.gray
     end
@@ -1262,7 +1521,7 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
     gPiece("Store ", colors.lightGray)
     if saved.stopped then
       gPiece("STOPPED", colors.red)
-    elseif FULL >= 2 then
+    elseif cfg("full") >= 2 then
       gPiece("OFF", colors.gray)
     elseif stuck then
       gPiece("STUCK", colors.red)
@@ -1372,7 +1631,7 @@ local function drawStaticTop(show, maxY, byFloor, freeCount)
   end
 
   if maxY >= 3 then
-    local msg = DROPDOWN and " Click a slot below for details & controls " or " Click a slot below to toggle on / off "
+    local msg = cfg("dropdown") and " Click a slot below for details & controls " or " Click a slot below to toggle on / off "
     if w < #msg + 4 then msg = " Click below " end
     local padL = math.max(1, math.floor((w - #msg) / 2))
     local padR = math.max(1, w - padL - #msg)
@@ -1384,16 +1643,23 @@ end
 
 local function drawMain(show, isTerm)
   local w, h = show.w, show.h
-  if show.open and not DROPDOWN then show.open = nil; show.pick = nil end
+  local dropOn = cfg("dropdown")
+  if (show.open or show.tune) and not dropOn then show.open, show.pick, show.tune = nil, nil, nil end
 
-  -- Narrow screens (e.g. 51x19 terminal) show a clean full-width drop-down overlay when a slot is open
-  if w < 60 and (show.open or show.pick) then
+  -- Narrow screens (e.g. 51x19 terminal) show a clean full-width overlay when a panel is open
+  if w < 60 and (show.settings or show.open or show.pick or show.tune) then
     drawPower(show)
-    local target = show.pick or show.open
-    if show.pick then
-      drawInlinePicker(show, target, 0, 2, w, h - 1)
+    if show.settings then
+      drawSettings(show, 0, 2, w, h - 1)
     else
-      drawDropPanel(show, target, 0, 2, w, h - 1)
+      local target = show.pick or show.tune or show.open
+      if show.pick then
+        drawInlinePicker(show, target, 0, 2, w, h - 1)
+      elseif show.tune then
+        drawSlotControls(show, target, 0, 2, w, h - 1)
+      else
+        drawDropPanel(show, target, 0, 2, w, h - 1)
+      end
     end
     button(show, 1, h, "Back", { cmd = "close" })
     if isTerm then button(show, 9, h, "Menu", "menu") end
@@ -1403,7 +1669,7 @@ local function drawMain(show, isTerm)
   local byFloor, freeCount, columns = { {}, {}, {}, {} }, { 0, 0, 0, 0 }, { 1, 2, 3, 4 }
   for _, s in ipairs(list) do
     local mod = slotMod(s)
-    if seen(s) or mod or show.open == s or show.pick == s then
+    if seen(s) or mod or show.open == s or show.pick == s or show.tune == s then
       table.insert(byFloor[s.floor], s)
     elseif not partnerOf(s) then
       freeCount[s.floor] = freeCount[s.floor] + 1
@@ -1415,12 +1681,12 @@ local function drawMain(show, isTerm)
   local pages = math.ceil(#columns / fit)
   show.page = math.max(1, math.min(pages, show.page))
   local wide = math.floor(w / fit)
-  local openExtra = (DROPDOWN and wide >= 30 and (show.open or show.pick)) and 10 or 0
+  local openExtra = (dropOn and wide >= 30 and (show.open or show.pick or show.tune)) and 10 or 0
   local step = h >= (most + 4) * 2 + openExtra and 2 or 1
-  local extraReserve = (DROPDOWN and wide >= 30 and h >= most * 2 + 25) and 10 or 0
+  local extraReserve = (dropOn and wide >= 30 and h >= most * 2 + 25) and 10 or 0
   local needClick = 1 + most * step + extraReserve + 2
   local spare = h - needClick
-  local useTopInfo = TOP_INFO and w >= 60 and spare >= 8
+  local useTopInfo = cfg("topInfo") and w >= 60 and spare >= 8
   local top, hasLegend
   if useTopInfo then
     top = spare + 1
@@ -1446,7 +1712,7 @@ local function drawMain(show, isTerm)
         local st = state(s)
         local n, unit = rate(s)
         local title = slotTitle(s)
-        local isOpen = (show.open == s or show.pick == s)
+        local isOpen = (show.open == s or show.pick == s or show.tune == s)
         local bgRow = isOpen and colors.blue or colors.black
         local fgRow = isOpen and colors.white or (st == "run" and colors.white or st == "sleep" and colors.lightGray or colour[st])
         local sym = s.conflict and "!" or mark[st]
@@ -1470,28 +1736,40 @@ local function drawMain(show, isTerm)
         write(show, x + 3, y, (title .. (" "):rep(math.max(0, room))):sub(1, math.max(1, room)), fgRow, bgRow)
         show.zones[#show.zones + 1] = { x = x, y = y, w = wide - 1, what = { cmd = "slot", slot = s } }
         y = y + step
-        if DROPDOWN and wide >= 30 and show.pick == s then
+        if dropOn and wide >= 30 and show.pick == s then
           y = y + drawInlinePicker(show, s, x, y, wide, h - (hasLegend and 2 or 1))
-        elseif DROPDOWN and wide >= 30 and show.open == s then
+        elseif dropOn and wide >= 30 and show.tune == s then
+          y = y + drawSlotControls(show, s, x, y, wide, h - (hasLegend and 2 or 1))
+        elseif dropOn and wide >= 30 and show.open == s then
           y = y + drawDropPanel(show, s, x, y, wide, h - (hasLegend and 2 or 1))
-        elseif DROPDOWN and isOpen then
+        elseif dropOn and isOpen then
           openX, openY = x, y
         end
       end
     end
   end
 
-  if DROPDOWN and wide < 30 and w >= 60 and openX and (show.open or show.pick) then
-    local target = show.pick or show.open
+  if show.settings and w >= 60 then
+    local panelW = 44
+    local px = 1
+    local minPy = top + 1
+    local py = math.max(minPy, h - 12)
+    local panelIdx = #show.zones + 1
+    local used = drawSettings(show, px, py, panelW, h - 2)
+    table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
+  elseif dropOn and wide < 30 and w >= 60 and openX and (show.open or show.pick or show.tune) then
+    local target = show.pick or show.tune or show.open
     local panelW = 42
     local px = math.max(1, math.min(openX, w - panelW + 1))
     local minPy = top + 1
-    local maxPy = show.pick and math.max(minPy, h - 15) or math.max(minPy, h - 11)
+    local maxPy = show.pick and math.max(minPy, h - 15) or show.tune and math.max(minPy, h - 12) or math.max(minPy, h - 11)
     local py = math.max(minPy, math.min(openY, maxPy))
     local panelIdx = #show.zones + 1
     local used
     if show.pick then
       used = drawInlinePicker(show, target, px, py, panelW, h - 2)
+    elseif show.tune then
+      used = drawSlotControls(show, target, px, py, panelW, h - 2)
     else
       used = drawDropPanel(show, target, px, py, panelW, h - 2)
     end
@@ -1515,13 +1793,14 @@ local function drawMain(show, isTerm)
   local bx = button(show, 1, h, saved.stopped and "Start all" or "Stop all", "stop", saved.stopped)
   bx = button(show, bx, h, "Guard " .. (saved.guard and "on" or "off"), "guard", saved.guard)
   bx = button(show, bx, h, "Sleep " .. (saved.sleep and "on" or "off"), "sleep", saved.sleep)
+  bx = button(show, bx, h, w >= 54 and "Settings" or "Cfg", { cmd = "settingsToggle" }, show.settings)
   if isTerm then button(show, bx, h, "Menu", "menu") end
 end
 
 -- ---- per-slot & wayfinding signs
 
 local function signContentKey(name, show)
-  if not SIGNS then return "SIGNS_OFF" end
+  if not cfg("signs") then return "SIGNS_OFF" end
   local wf = saved.wayfind[name]
   if wf then
     local parts = { "WF", tostring(wf) }
@@ -1542,7 +1821,9 @@ local function signContentKey(name, show)
     show.mode, tostring(show.pickPage), s.id,
     mod and mod.name or "?", l and l.source or "?",
     st, tostring(s.on), tostring(l and l.off),
-    tostring(n), tostring(unit), tostring(su(s)),
+    tostring(n), tostring(unit), tostring(su(s)), tostring(l and l.suManual),
+    tostring(slotPriority(s)), tostring(slotStoreRule(s)), tostring(slotKeep(s)),
+    tostring(slotIdle(s)), tostring(slotFullStop(s)), tostring(side(s)),
     tostring(s.conflict or ""), tostring(curT and curT.name or ""),
   }, "|")
 end
@@ -1576,7 +1857,7 @@ end
 
 local function drawSign(name, show)
   local w, h = show.w, show.h
-  if not SIGNS then
+  if not cfg("signs") then
     fillLine(show, 1, colors.gray)
     write(show, 1, 1, " Signs off", colors.lightGray, colors.gray)
     return
@@ -1631,6 +1912,52 @@ local function drawSign(name, show)
   write(show, 1, 1, (" " .. mark[st] .. " " .. title):sub(1, math.max(1, w - #badge - 1)), hdrFg, hdrBg)
   write(show, math.max(1, w - #badge), 1, badge, colors.yellow, hdrBg)
 
+  if show.mode == "tune" then
+    local pr = slotPriority(s)
+    write(show, 1, 2, (" Prio:  " .. PRIO_LABEL[pr]):sub(1, w - 9), pr == "high" and colors.lime or colors.white)
+    local bx = button(show, math.max(2, w - 7), 2, "<", { cmd = "prio", slot = s, delta = -1 })
+    button(show, bx, 2, ">", { cmd = "prio", slot = s, delta = 1 })
+
+    local sr = slotStoreRule(s)
+    write(show, 1, 3, (" Store: " .. STORE_LABEL[sr]):sub(1, w - 9), sr == "keep" and colors.cyan or sr == "pause" and colors.orange or colors.white)
+    bx = button(show, math.max(2, w - 7), 3, "<", { cmd = "storeRule", slot = s, delta = -1 })
+    button(show, bx, 3, ">", { cmd = "storeRule", slot = s, delta = 1 })
+
+    local kp = slotKeep(s)
+    write(show, 1, 4, (" Stop:  " .. (kp and "Keep" or "Pause")):sub(1, w - 9), kp and colors.lime or colors.white)
+    button(show, math.max(2, w - 7), 4, kp and "Keep" or "Pause", { cmd = "keep", slot = s }, kp)
+
+    local idl = slotIdle(s)
+    write(show, 1, 5, (" Sleep: " .. fmtIdle(idl)):sub(1, w - 9), idl == 0 and colors.orange or colors.white)
+    bx = button(show, math.max(2, w - 7), 5, "-", { cmd = "idle", slot = s, delta = -1 })
+    button(show, bx, 5, "+", { cmd = "idle", slot = s, delta = 1 })
+
+    local fsOn = slotFullStop(s)
+    write(show, 1, 6, (" Full:  " .. (fsOn and "On" or "Off")):sub(1, w - 7), fsOn and colors.lime or colors.white)
+    button(show, math.max(2, w - 5), 6, fsOn and "On" or "Off", { cmd = "fullStop", slot = s }, fsOn)
+
+    local man = l and l.suManual
+    write(show, 1, 7, (" SU:    " .. thousands(su(s)) .. (man and "*" or "")):sub(1, w - 12), man and colors.yellow or colors.lightBlue)
+    bx = button(show, math.max(2, w - 11), 7, "-", { cmd = "su", slot = s, delta = -64 })
+    bx = button(show, bx, 7, "+", { cmd = "su", slot = s, delta = 64 })
+    button(show, bx, 7, "A", { cmd = "suAuto", slot = s }, not man)
+
+    if works(s) and h >= 9 then
+      write(show, 1, 8, (" Side:  " .. side(s)):sub(1, w - 9), colors.white)
+      bx = button(show, math.max(2, w - 7), 8, "<", { cmd = "relaySide", slot = s, delta = -1 })
+      button(show, bx, 8, ">", { cmd = "relaySide", slot = s, delta = 1 })
+    end
+    if h >= 10 then
+      write(show, 1, 9, (" RS2: " .. (mod and mod.reserve or "none") .. " (block)"):sub(1, w), colors.lightGray)
+    end
+    bx = button(show, 1, h, "Reset", { cmd = "resetSlot", slot = s })
+    if st == "sleep" or st == "short" then
+      bx = button(show, bx, h, "Wake", { cmd = "wake", slot = s })
+    end
+    button(show, bx, h, "Back", { cmd = "signMode", mode = "detail" })
+    return
+  end
+
   if show.mode == "detail" then
     write(show, 1, 2, (" " .. s.id .. " - " .. (stateLabel[st] or st)):sub(1, w), colour[st])
     if mod then
@@ -1662,7 +1989,8 @@ local function drawSign(name, show)
     end
     local bx = 1
     if works(s) then bx = button(show, bx, h, s.on and "Off" or "On", { cmd = "toggle", slot = s }, not (l and l.off)) end
-    if not s.fixed then bx = button(show, bx, h, "Module?", { cmd = "signMode", mode = "pick" }) end
+    if not s.fixed then bx = button(show, bx, h, "Mod?", { cmd = "signMode", mode = "pick" }) end
+    if l then bx = button(show, bx, h, "Tune", { cmd = "signMode", mode = "tune" }, slotRuleSummary(s) ~= nil) end
     button(show, bx, h, "Back", { cmd = "signMode", mode = "card" })
     return
   end
@@ -1944,13 +2272,38 @@ local function setManualModule(s, name)
   save()
 end
 
+local function stepIn(tbl, cur, delta, wrap)
+  local idx = 1
+  for i, v in ipairs(tbl) do
+    if v == cur then idx = i; break end
+    if type(v) == "number" and type(cur) == "number" and math.abs(v - cur) < 1e-6 then idx = i; break end
+    if type(v) == "number" and type(cur) == "number" and v < cur then idx = i end
+  end
+  local n = idx + delta
+  if wrap then
+    if n < 1 then n = #tbl elseif n > #tbl then n = 1 end
+  else
+    n = math.max(1, math.min(#tbl, n))
+  end
+  return tbl[n]
+end
+
+local CFG_STEPS = {
+  full = FULL_STEPS, room = ROOM_STEPS, stuck = STUCK_STEPS,
+  idle = IDLE_STEPS, diskGrace = GRACE_STEPS, fullChests = CHEST_STEPS,
+}
+
 local function act(what, show)
   if type(what) == "table" and what.cmd then
     local cmd, s = what.cmd, what.slot
     if cmd == "slot" then
-      if DROPDOWN then
-        if show.open == s then show.open = nil; show.pick = nil
-        else show.open = s; show.pick = nil end
+      show.settings = false
+      if cfg("dropdown") then
+        if show.open == s or show.tune == s or show.pick == s then
+          show.open, show.pick, show.tune = nil, nil, nil
+        else
+          show.open, show.pick, show.tune = s, nil, nil
+        end
       elseif works(s) then
         local l = link(s)
         l.off = not l.off or nil
@@ -1958,7 +2311,7 @@ local function act(what, show)
         save()
       end
     elseif cmd == "close" then
-      show.open, show.pick = nil, nil
+      show.open, show.pick, show.tune, show.settings = nil, nil, nil, false
     elseif cmd == "toggle" then
       if works(s) then
         local l = link(s)
@@ -1968,9 +2321,118 @@ local function act(what, show)
       end
     elseif cmd == "pickOpen" then
       show.pick = s
+      show.tune = nil
+      show.settings = false
       show.pickPage = 1
     elseif cmd == "pickBack" then
       show.pick = nil
+    elseif cmd == "tuneOpen" then
+      show.tune = s
+      show.pick = nil
+      show.settings = false
+    elseif cmd == "tuneBack" then
+      show.tune = nil
+    elseif cmd == "prio" then
+      local l, mod = link(s), slotMod(s)
+      if l then
+        local nxt = stepIn(PRIO_LIST, slotPriority(s), what.delta, true)
+        local def = (mod and FIRSTS[mod.name]) and "high" or "norm"
+        l.priority = (nxt ~= def) and nxt or nil
+        rebuildOrder()
+        save()
+      end
+    elseif cmd == "storeRule" then
+      local l = link(s)
+      if l then
+        local nxt = stepIn(STORE_LIST, slotStoreRule(s), what.delta, true)
+        l.storeRule = (nxt ~= "auto") and nxt or nil
+        save()
+      end
+    elseif cmd == "keep" then
+      local l, mod = link(s), slotMod(s)
+      if l then
+        local nxt = not slotKeep(s)
+        local def = (mod ~= nil and KEEP[mod.name] == true)
+        l.keep = (nxt ~= def) and nxt or nil
+        save()
+      end
+    elseif cmd == "idle" then
+      local l = link(s)
+      if l then
+        local nxt = stepIn(IDLE_STEPS, slotIdle(s), what.delta, false)
+        l.idle = (nxt ~= cfg("idle")) and nxt or nil
+        save()
+      end
+    elseif cmd == "fullStop" then
+      local l = link(s)
+      if l then
+        l.fullStop = (not slotFullStop(s)) or nil
+        save()
+      end
+    elseif cmd == "su" then
+      local l = link(s)
+      if l then
+        l.su = math.max(0, su(s) + what.delta)
+        l.suManual = true
+        save()
+      end
+    elseif cmd == "suAuto" then
+      local l = link(s)
+      if l then
+        l.su, l.suManual = nil, nil
+        save()
+      end
+    elseif cmd == "relaySide" then
+      local l = link(s)
+      if l and l.relay then
+        local oldS = side(s)
+        local newS = stepIn(SIDE_LIST, oldS, what.delta, true)
+        if newS ~= oldS then
+          ask(l.relay, "setOutput", oldS, false)
+          l.side = newS
+          set(s, s.on)
+          save()
+        end
+      end
+    elseif cmd == "wake" then
+      if s then s.seen = now() end
+    elseif cmd == "resetSlot" then
+      local l = link(s)
+      if l then
+        clearSlotOverrides(l)
+        l.su = nil
+        rebuildOrder()
+        save()
+      end
+    elseif cmd == "settingsToggle" then
+      show.settings = not show.settings
+      if show.settings then show.open, show.pick, show.tune = nil, nil, nil end
+    elseif cmd == "cfgStep" then
+      local steps = CFG_STEPS[what.key]
+      if steps then
+        saved.cfg = saved.cfg or {}
+        local nxt = stepIn(steps, cfg(what.key), what.delta, false)
+        saved.cfg[what.key] = (nxt ~= CFG_DEF[what.key]) and nxt or nil
+        if what.key == "full" and nxt < 2 and cfg("room") >= nxt then
+          local r = math.max(0.1, nxt - 0.1)
+          saved.cfg.room = (math.abs(r - CFG_DEF.room) > 1e-6) and r or nil
+        elseif what.key == "room" and cfg("full") < 2 and nxt >= cfg("full") then
+          local r = math.max(0.1, cfg("full") - 0.1)
+          saved.cfg.room = (math.abs(r - CFG_DEF.room) > 1e-6) and r or nil
+        end
+        if what.key == "full" or what.key == "room" or what.key == "stuck" then readStore() end
+        save()
+      end
+    elseif cmd == "cfgToggle" then
+      saved.cfg = saved.cfg or {}
+      local nxt = not cfg(what.key)
+      saved.cfg[what.key] = (nxt ~= CFG_DEF[what.key]) and nxt or nil
+      if what.key == "dropdown" and not nxt then show.open, show.pick, show.tune = nil, nil, nil end
+      save()
+    elseif cmd == "cfgReset" then
+      saved.cfg = {}
+      readStore()
+      save()
     elseif cmd == "pickPrev" then
       show.pickPage = math.max(1, show.pickPage - 1)
     elseif cmd == "pickNext" then
@@ -1992,11 +2454,12 @@ local function act(what, show)
       local l = link(s)
       if l and not s.fixed then
         l.module, l.source, s.conflict, s.ignoredConflict = nil, "manual", nil, nil
+        clearSlotOverrides(l)
         s.counts, s.rate = nil, nil
         rebuildOrder()
         save()
       end
-      if what.sign then show.mode = "card" else show.pick = nil; show.open = nil end
+      if what.sign then show.mode = "card" else show.pick, show.open, show.tune = nil, nil, nil end
     elseif cmd == "useConflict" then
       local l = link(s)
       if l and s.conflict then
@@ -2051,6 +2514,7 @@ local function act(what, show)
     local l = link(s)
     if l and not s.fixed then
       l.module, l.source, s.conflict, s.ignoredConflict = nil, nil, nil, nil
+      clearSlotOverrides(l)
       s.counts, s.rate = nil, nil
       rebuildOrder()
       save()
@@ -2081,8 +2545,8 @@ local function pressed(show, x, y)
       return
     end
   end
-  if not show.isSign and (show.open or show.pick) then
-    show.open, show.pick = nil, nil
+  if not show.isSign and (show.open or show.pick or show.tune or show.settings) then
+    show.open, show.pick, show.tune, show.settings = nil, nil, nil, false
   elseif show.isSign and show.mode ~= "card" then
     show.mode = "card"
   end
