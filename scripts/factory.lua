@@ -1,7 +1,7 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
 -- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
-local version = "0.6.0"
+local version = "0.6.1"
 
 -- Settings you can change
 local SCALE = 1            -- text size on the main monitor
@@ -234,7 +234,7 @@ local MODULES = {
   ["Oak Planks"] = { name = "Oak Planks", kind = "io", item = "minecraft:stripped_oak_log", makes = "minecraft:oak_planks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Obsidian"] = { name = "Obsidian", kind = "gen", item = nil, makes = "minecraft:obsidian", also = nil, chests = 1, side = nil, su = 0, times = 1, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:obsidian" } },
   ["Ochrum"] = { name = "Ochrum", kind = "gen", item = nil, makes = "create:ochrum", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "create:ochrum" } },
-  ["Paper"] = { name = "Paper", kind = "io", item = "minecraft:sugar_cane", makes = "minecraft:paper", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Paper"] = { name = "Paper", kind = "io", item = "minecraft:sugar_cane", makes = "minecraft:paper", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Powdered Obsidian"] = { name = "Powdered Obsidian", kind = "io", item = "minecraft:obsidian", makes = "create:powdered_obsidian", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
   ["Precision Mech."] = { name = "Precision Mech.", kind = "asm", item = nil, makes = "create:precision_mechanism", also = nil, chests = 1, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false, extra = { "create:golden_sheet", "create:incomplete_precision_mechanism", "minecraft:gold_nugget", "create:cogwheel", "create:large_cogwheel", "create:shaft", "create:andesite_alloy", "minecraft:iron_nugget", "minecraft:clock" }, idItems = { "create:precision_mechanism", "create:incomplete_precision_mechanism", "minecraft:clock" } },
   ["Red Wool"] = { name = "Red Wool", kind = "own", item = nil, makes = "minecraft:red_wool", also = nil, chests = 3, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "no limit", tierKind = nil, disks = true, extra = { "minecraft:shears" }, idItems = { "minecraft:red_wool", "minecraft:shears" } },
@@ -307,15 +307,16 @@ end
 local power = { load = 0, cap = 0, meter = false }
 local store, vaultItems -- vault slot fraction 0..1 and total items in the vault
 local vaultUsed, vaultSize, diskCount, diskSlots
+local diskExpItemCap, diskExpFluidCap = 0, 0
 local rsName, rsOnline = nil, false
 local rsStock = {}
 local rsTotalItems, rsUsedDisk, rsMaxDisk, rsMaxExt, rsEnergy = 0, 0, 0, 0, 0
 local doctor = {
   active = false, crit = false, powerLow = false,
-  fillPct = 0, fluidPct = 0, freeItems = 0, paused = 0,
+  fillPct = 0, fluidPct = 0, freeItems = 0, paused = 0, uninitDisks = 0,
   feStored = 0, feCap = 0, fluidUsed = 0, fluidCap = 0,
   hogs = {}, manualHold = {}, autoHold = {},
-  valve = { barrel = nil, relay = nil, brlItems = 0, incinActive = false, leverOn = false, lastMsg = "Ready", busy = false, lastAutoAt = 0, candsB = {}, candsR = {} },
+  valve = { barrel = nil, relay = nil, brlItems = 0, incinActive = false, leverOn = false, ambiguousB = false, ambiguousR = false, primedRelay = nil, lastMsg = "Ready", busy = false, lastAutoAt = 0, candsB = {}, candsR = {} },
   verify = { running = false, stop = false, onlyFailed = false, done = 0, total = 0, pass = 0, fail = 0, skip = 0, cur = "", summary = "Not run yet", fails = {} },
   stock = { items = {}, lastRun = 0, msg = "Idle" },
   crystalSkip = {
@@ -326,7 +327,7 @@ local doctor = {
   },
 }
 local tight, stuck = false, false
-local tightDisks, lastFill, lastVaultItems = 0, nil, nil
+local tightDisks, tightCap, lastFill, lastVaultItems = 0, 0, nil, nil
 local diskSince, diskEst, lastStoreAt = nil, 0, nil
 local dirty, running, screen = false, true, "main"
 local signOwner = {} -- monitor peripheral name -> slot
@@ -735,15 +736,36 @@ local function readStore()
     end
   end
   store, vaultItems, vaultUsed, vaultSize = nil, nil, nil, nil
-  local disks, slotsTotal = 0, 0
+  local DISK_ITEM_CAPS = {
+    ["refinedstorage:1k_storage_disk"] = 1024,
+    ["refinedstorage:4k_storage_disk"] = 4096,
+    ["refinedstorage:16k_storage_disk"] = 16384,
+    ["refinedstorage:64k_storage_disk"] = 65536,
+  }
+  local DISK_FLUID_CAPS = {
+    ["refinedstorage:64b_fluid_storage_disk"] = 64000,
+    ["refinedstorage:256b_fluid_storage_disk"] = 256000,
+    ["refinedstorage:1024b_fluid_storage_disk"] = 1024000,
+    ["refinedstorage:4096b_fluid_storage_disk"] = 4096000,
+  }
+  local disks, slotsTotal, expItemCap, expFluidCap = 0, 0, 0, 0
   for _, d in ipairs({ peripheral.find("inventory", function(name) return name:find("disk_drive") end) }) do
     local fine, inside, dSize = pcall(function() return d.list(), d.size() end)
     if fine then
       if type(dSize) == "number" then slotsTotal = slotsTotal + dSize end
-      if type(inside) == "table" then for _ in pairs(inside) do disks = disks + 1 end end
+      if type(inside) == "table" then
+        for _, it in pairs(inside) do
+          disks = disks + 1
+          if it.name then
+            local cnt = it.count or 1
+            if DISK_ITEM_CAPS[it.name] then expItemCap = expItemCap + DISK_ITEM_CAPS[it.name] * cnt end
+            if DISK_FLUID_CAPS[it.name] then expFluidCap = expFluidCap + DISK_FLUID_CAPS[it.name] * cnt end
+          end
+        end
+      end
     end
   end
-  diskCount, diskSlots = disks, slotsTotal
+  diskCount, diskSlots, diskExpItemCap, diskExpFluidCap = disks, slotsTotal, expItemCap, expFluidCap
 
   local vault = peripheral.find("inventory", function(name) return name:find("item_vault") end)
   if vault then
@@ -773,10 +795,13 @@ local function readStore()
 
   if tight then
     if disks < tightDisks then tightDisks = disks end
-    if disks > tightDisks or store < roomLim then
+    if rsOnline and (rsMaxDisk or 0) < (tightCap or 0) then tightCap = rsMaxDisk or 0 end
+    local capGrew = rsOnline and (rsMaxDisk or 0) > (tightCap or 0)
+    local diskAdded = rsOnline and (capGrew or (diskExpItemCap <= (rsMaxDisk or 0) and disks > tightDisks)) or (not rsOnline and disks > tightDisks)
+    if diskAdded or store < roomLim then
       tight, stuck = false, false
       lastFill, lastVaultItems = store, vaultItems
-      diskSince = (disks > tightDisks) and tNow or nil
+      diskSince = diskAdded and tNow or nil
       diskEst = 0
     end
   elseif store >= fullLim then
@@ -785,7 +810,7 @@ local function readStore()
     local chestsBackedUp = chestsLim > 0 and graceOver and fullChests >= chestsLim
     local diskUsedUp = diskRoomLim > 0 and diskSince and diskEst >= diskRoomLim
     if vaultGrew or chestsBackedUp or diskUsedUp then
-      tight, tightDisks = true, disks
+      tight, tightDisks, tightCap = true, disks, rsOnline and (rsMaxDisk or 0) or 0
       diskSince, diskEst = nil, 0
     end
   end
@@ -932,6 +957,9 @@ function doctor.run()
   doctor.fluidPct = math.floor(math.min(1, math.max(0, flFill)) * 100 + 0.5)
   doctor.freeItems = freeItems
   doctor.powerLow = powerLow
+  local missItem = (rsOnline and diskExpItemCap > (rsMaxDisk or 0)) and math.max(1, math.ceil((diskExpItemCap - (rsMaxDisk or 0)) / 65536)) or 0
+  local missFluid = (rsOnline and diskExpFluidCap > (doctor.fluidCap or 0)) and math.max(1, math.ceil((diskExpFluidCap - (doctor.fluidCap or 0)) / 4096000)) or 0
+  doctor.uninitDisks = missItem + missFluid
 
   -- Map each RS2 item id to controllable producer slots (and note detector-capped gen slots)
   local prodByItem, genByItem = {}, {}
@@ -1093,8 +1121,10 @@ function doctor.findValve()
   doctor.valve.candsB = candsB
   doctor.valve.candsR = candsR
   local bindB, bindR = cfg("valveBarrel"), cfg("valveRelay")
-  doctor.valve.barrel = (bindB ~= "" and peripheral.isPresent(bindB)) and bindB or candsB[1]
-  doctor.valve.relay = (bindR ~= "" and peripheral.isPresent(bindR)) and bindR or candsR[1]
+  doctor.valve.barrel = (bindB ~= "" and peripheral.isPresent(bindB)) and bindB or (#candsB == 1 and candsB[1] or nil)
+  doctor.valve.relay = (bindR ~= "" and peripheral.isPresent(bindR)) and bindR or (#candsR == 1 and candsR[1] or nil)
+  doctor.valve.ambiguousB = (doctor.valve.barrel == nil and #candsB > 1)
+  doctor.valve.ambiguousR = (doctor.valve.relay == nil and #candsR > 1)
   return doctor.valve.barrel, doctor.valve.relay
 end
 
@@ -1104,6 +1134,18 @@ function doctor.valveSync()
   local pcIncin = cfg("valveEnabled") and (cfg("valveIncin") == true)
   local sideV = cfg("valveSide") or "front"
   if relay then
+    v.leverOn = (not pcIncin) and (ask(relay, "getInput", sideV) == true) or false
+    if not pcIncin and not v.leverOn and cfg("valvePrimed") ~= relay and v.primedRelay ~= relay then
+      ask(relay, "setOutput", sideV, true)
+      sleep(0.25)
+      ask(relay, "setOutput", sideV, false)
+      saved.cfg = saved.cfg or {}
+      saved.cfg.valvePrimed = relay
+      v.primedRelay = relay
+      save()
+    else
+      v.primedRelay = cfg("valvePrimed") or v.primedRelay
+    end
     ask(relay, "setOutput", sideV, pcIncin)
     v.leverOn = (not pcIncin) and (ask(relay, "getInput", sideV) == true) or false
   else
@@ -1377,8 +1419,39 @@ function doctor.stockTick(force)
   st.msg = ordered > 0 and ("Crafting +" .. ordered) or "OK"
 end
 
+-- Dispatch an external text command (from `factory_cmd.txt` or a Command Computer's `computer_command`).
+local function dispatchCmd(rawA, subArg)
+  if type(rawA) ~= "string" then return false end
+  local cmd = rawA:match("^%S+") or ""
+  local sub = type(subArg) == "string" and subArg or rawA:match("^%S+%s+(%S+)")
+  if cmd == "verify_run" then
+    os.queueEvent("verify_run", {
+      onlyFailed = (sub == "retry"),
+      mode = (sub == "check") and "check" or nil,
+    })
+  elseif cmd == "valve_status" then
+    os.queueEvent("valve_cmd", { op = "status" })
+  elseif cmd == "valve_incin_on" then
+    os.queueEvent("valve_cmd", { op = "incin", on = true })
+  elseif cmd == "valve_incin_off" then
+    os.queueEvent("valve_cmd", { op = "incin", on = false })
+  elseif cmd == "stock_now" then
+    os.queueEvent("valve_cmd", { op = "stockNow" })
+  else
+    return false
+  end
+  return true
+end
+
 function doctor.loop()
   while running do
+    if fs.exists("factory_cmd.txt") then
+      local f = fs.open("factory_cmd.txt", "r")
+      local body = f and f.readAll() or ""
+      if f then f.close() end
+      fs.delete("factory_cmd.txt")
+      for line in body:gmatch("[^\r\n]+") do dispatchCmd(line) end
+    end
     doctor.valveSync()
     if doctor.verify.running then
       doctor.verifyRun()
@@ -2150,8 +2223,8 @@ function UI.drawDoctorValve(show, x, y, inner, maxY, bg)
   end
   if y <= maxY then
     rowBg()
-    local bStr = big and ("Drop barrel: " .. (v.barrel and ("Ready (" .. v.brlItems .. " items)") or ("Missing (" .. #v.candsB .. ")"))) or ("Barrel:" .. (v.barrel and ("OK(" .. v.brlItems .. ")") or "None"))
-    local rStr = big and ("Lava switch: " .. (v.relay and "Ready" or ("Missing (" .. #v.candsR .. ")"))) or ("Relay:" .. (v.relay and "OK" or "None"))
+    local bStr = big and ("Drop barrel: " .. (v.barrel and ("Ready (" .. v.brlItems .. " items)") or (v.ambiguousB and ("Pick (" .. #v.candsB .. ")") or ("Missing (" .. #v.candsB .. ")")))) or ("Barrel:" .. (v.barrel and ("OK(" .. v.brlItems .. ")") or (v.ambiguousB and ("Pick(" .. #v.candsB .. ")") or "None")))
+    local rStr = big and ("Lava switch: " .. (v.relay and "Ready" or (v.ambiguousR and ("Pick (" .. #v.candsR .. ")") or ("Missing (" .. #v.candsR .. ")")))) or ("Relay:" .. (v.relay and "OK" or (v.ambiguousR and ("Pick(" .. #v.candsR .. ")") or "None")))
     local iStr = v.incinActive and (v.leverOn and (big and "LEVER ON!" or "LEVER!") or (big and "LAVA ON!" or "LAVA!")) or "SAFE"
     write(show, x + 2, y, (bStr .. (big and "   " or "  ") .. rStr):sub(1, math.max(10, inner - #iStr - 4)), (v.barrel and v.relay) and colors.lime or colors.orange, bg)
     write(show, math.max(x + 2, x + inner - #iStr - 1), y, iStr, v.incinActive and colors.red or colors.lime, bg)
@@ -2418,10 +2491,11 @@ function UI.drawDoctor(show, x, y, wide, maxY)
 
   if y <= maxY then
     rowBg()
-    local dStr = (big and "Disks: " or "Disk:") .. (diskCount or 0) .. "/" .. (diskSlots or 0)
+    local uTag = ((doctor.uninitDisks or 0) > 0) and (" UNINIT:" .. doctor.uninitDisks) or ""
+    local dStr = (big and "Disks: " or "Disk:") .. (diskCount or 0) .. "/" .. (diskSlots or 0) .. uTag
     if rsOnline then
       local pTxt = big and (" Power: " .. fmtCompact(rsEnergy) .. " FE/t   Buffer: " .. fmtCompact(doctor.feStored) .. "/" .. fmtCompact(doctor.feCap) .. (doctor.powerLow and " LOW!" or " OK") .. "   " .. dStr) or (" Power:" .. fmtCompact(rsEnergy) .. "/t  Buf:" .. fmtCompact(doctor.feStored) .. "/" .. fmtCompact(doctor.feCap) .. (doctor.powerLow and "!" or " OK") .. "  " .. dStr)
-      local pCol = doctor.powerLow and colors.red or colors.lightBlue
+      local pCol = (doctor.powerLow or (doctor.uninitDisks or 0) > 0) and colors.red or colors.lightBlue
       write(show, x + 1, y, pTxt:sub(1, inner), pCol, bg)
     else
       write(show, x + 2, y, (dStr .. "   Paused: " .. doctor.paused):sub(1, inner - 1), colors.lightGray, bg)
@@ -4016,17 +4090,26 @@ local function listen()
       elseif opts.op == "stockNow" then
         doctor.stockTick(true)
       elseif opts.op == "status" then
+        readStore()
+        readRS()
+        doctor.run()
         local f = fs.open("valve_status.txt", "w")
         if f then
           f.write(textutils.serialize({
             barrel = doctor.valve.barrel, relay = doctor.valve.relay,
             brlItems = doctor.valve.brlItems, incinActive = doctor.valve.incinActive,
-            leverOn = doctor.valve.leverOn, lastMsg = doctor.valve.lastMsg,
+            leverOn = doctor.valve.leverOn, ambiguousB = doctor.valve.ambiguousB,
+            ambiguousR = doctor.valve.ambiguousR, primedRelay = doctor.valve.primedRelay,
+            uninitDisks = doctor.uninitDisks, diskExpItemCap = diskExpItemCap,
+            rsMaxDisk = rsMaxDisk, diskExpFluidCap = diskExpFluidCap,
+            fluidCap = doctor.fluidCap, lastMsg = doctor.valve.lastMsg,
             stock = doctor.stock, candsB = doctor.valve.candsB, candsR = doctor.valve.candsR,
           }))
           f.close()
         end
       end
+    elseif event == "computer_command" then
+      if not dispatchCmd(a, b) then redraw = false end
     else
       redraw = false
     end

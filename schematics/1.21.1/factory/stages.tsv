@@ -102,9 +102,6 @@ part	order	floor	file	dx	dy	dz	rotation
 7	5041	4	f4_infusion_altar.nbt	1	27	48	none
 7	5041	4	f4_ingot_aluminum.nbt	1	27	16	none
 7	5041	4	f4_track.nbt	9	27	47	180
-7	9000	4	brick_empty_slot_last_rows2and4.nbt	55	27	16	none
-7	9000	4	brick_empty_slot_rows1and3.nbt	10	27	0	none
-7	9000	4	brick_empty_slot_rows1and3.nbt	1	27	0	none
 7	9000	4	brick_empty_slot_rows2and4.nbt	19	27	16	none
 7	9000	4	brick_empty_slot_rows2and4.nbt	10	27	48	none
 7	9000	4	brick_left_wall_rows1and2.nbt	0	27	0	none
