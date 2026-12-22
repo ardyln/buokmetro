@@ -126,7 +126,7 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Factory Control
 
-[`scripts/factory.lua`](../scripts/factory.lua), `v0.6.5`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.6.6`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
 
 ### Restarts and server stops
 
@@ -135,6 +135,7 @@ The program needs nobody after a server start: the computer starts by itself, wa
 - **Never restart, break or cut off the computer with Ctrl+R while the storage crafts something the *computer* ordered.** With Advanced Peripherals 0.7.62b that crashes the whole server (`NotAttachedException` in `RSCraftJob`). Only Auto-Stock and the pattern test order through the computer. Use **Settings → Restart safely**: it waits for open crafts, cancels them after a minute, and restarts then. **Quit** waits too. Stopping the server or leaving is safe.
 - If the server does go down while the computer restarts, the computer can come back switched off. Right-click it once.
 - **Watchdog** (`WATCHDOG = 120`, 0 = off, also in Settings): ComputerCraft keeps only 256 waiting events per computer. When hundreds of devices connect at once an answer can get lost, and in v0.6.4 the program then showed every unit as *not found* for good. Now a part that hangs is started again.
+- **The boiler's fuel is never paused:** when the storage is almost full, the Storage Doctor switches off nearly everything. It used to switch off Charcoal and Oak Log too. Then the boiler went out and the whole factory stood still. Now everything with high priority goes on (by default Fast Alternators, Oak Log, Charcoal), and so do the ingredients of a 64k disk while there are fewer than 1,024 of them. Otherwise a full storage could never get a new disk.
 
 ### Setting up
 

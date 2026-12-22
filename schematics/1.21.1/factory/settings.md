@@ -8,7 +8,7 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 - **Autocrafting Upgrade** only does something once its pattern is in an Autocrafter ([patterns.md](patterns.md)).
 - The Regulator Upgrade is told its item and its number by right-clicking with it in the hand.
 
-238 blocks in all.
+267 blocks in all.
 
 ## Part 2
 
@@ -17,13 +17,13 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 32, +2, 55 | **asurine** · Under 4,096 |
-| Importer | 31, +2, 55 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 55 | redstone mode High |
 | Detector | 32, +2, 56 | **asurine** · Under 4,096 |
-| Importer | 31, +2, 56 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 56 | redstone mode High |
 | Detector | 32, +2, 57 | **asurine** · Under 4,096 |
-| Importer | 31, +2, 57 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 57 | redstone mode High |
 | Detector | 32, +2, 58 | **asurine** · Under 4,096 |
-| Importer | 31, +2, 58 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 58 | redstone mode High |
 
 **Oak Log** · `f1_oak_log.nbt`
 
@@ -54,26 +54,26 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 23, +2, 23 | **crimsite** · Under 4,096 |
-| Importer | 22, +2, 23 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 23 | redstone mode High |
 | Detector | 23, +2, 24 | **crimsite** · Under 4,096 |
-| Importer | 22, +2, 24 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 24 | redstone mode High |
 | Detector | 23, +2, 25 | **crimsite** · Under 4,096 |
-| Importer | 22, +2, 25 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 25 | redstone mode High |
 | Detector | 23, +2, 26 | **crimsite** · Under 4,096 |
-| Importer | 22, +2, 26 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 26 | redstone mode High |
 
 **Stone** · `f1_stone.nbt`
 
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 20, +2, 55 | **stone** · Under 4,096 |
-| Importer | 21, +2, 55 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 55 | redstone mode High |
 | Detector | 20, +2, 56 | **stone** · Under 4,096 |
-| Importer | 21, +2, 56 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 56 | redstone mode High |
 | Detector | 20, +2, 57 | **stone** · Under 4,096 |
-| Importer | 21, +2, 57 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 57 | redstone mode High |
 | Detector | 20, +2, 58 | **stone** · Under 4,096 |
-| Importer | 21, +2, 58 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 58 | redstone mode High |
 
 **Gunpowder** · `f1_gunpowder.nbt`
 
@@ -95,13 +95,13 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 14, +2, 55 | **cobblestone** · Under 4,096 |
-| Importer | 13, +2, 55 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 55 | redstone mode High |
 | Detector | 14, +2, 56 | **cobblestone** · Under 4,096 |
-| Importer | 13, +2, 56 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 56 | redstone mode High |
 | Detector | 14, +2, 57 | **cobblestone** · Under 4,096 |
-| Importer | 13, +2, 57 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 57 | redstone mode High |
 | Detector | 14, +2, 58 | **cobblestone** · Under 4,096 |
-| Importer | 13, +2, 58 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 58 | redstone mode High |
 
 **Stripped Oak Log** · `f1_stripped_oak_log.nbt`
 
@@ -168,13 +168,13 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 23, +12, 23 | **andesite** · Under 4,096 |
-| Importer | 22, +12, 23 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 23 | redstone mode High |
 | Detector | 23, +12, 24 | **andesite** · Under 4,096 |
-| Importer | 22, +12, 24 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 24 | redstone mode High |
 | Detector | 23, +12, 25 | **andesite** · Under 4,096 |
-| Importer | 22, +12, 25 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 25 | redstone mode High |
 | Detector | 23, +12, 26 | **andesite** · Under 4,096 |
-| Importer | 22, +12, 26 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 26 | redstone mode High |
 
 **Kelp** · `f2_kelp.nbt`
 
@@ -257,26 +257,26 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 5, +12, 55 | **veridium** · Under 4,096 |
-| Importer | 4, +12, 55 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 55 | redstone mode High |
 | Detector | 5, +12, 56 | **veridium** · Under 4,096 |
-| Importer | 4, +12, 56 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 56 | redstone mode High |
 | Detector | 5, +12, 57 | **veridium** · Under 4,096 |
-| Importer | 4, +12, 57 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 57 | redstone mode High |
 | Detector | 5, +12, 58 | **veridium** · Under 4,096 |
-| Importer | 4, +12, 58 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 58 | redstone mode High |
 
 **Ochrum** · `f3_ochrum.nbt`
 
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 32, +22, 55 | **ochrum** · Under 4,096 |
-| Importer | 31, +22, 55 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 55 | redstone mode High |
 | Detector | 32, +22, 56 | **ochrum** · Under 4,096 |
-| Importer | 31, +22, 56 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 56 | redstone mode High |
 | Detector | 32, +22, 57 | **ochrum** · Under 4,096 |
-| Importer | 31, +22, 57 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 57 | redstone mode High |
 | Detector | 32, +22, 58 | **ochrum** · Under 4,096 |
-| Importer | 31, +22, 58 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 58 | redstone mode High |
 
 **Crushed Raw Gold, Electrum Nugget** · `f3_crushed_raw_gold.nbt`
 
@@ -300,7 +300,7 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Exporter | 41, +20, 43 | **raw improved processor** · redstone mode High · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Detector | 40, +20, 43 | **string** · Above 16 |
+| Detector | 40, +20, 43 | **improved processor** · Under 256 |
 | Importer | 41, +19, 35 | Stack Upgrade |
 
 **Advanced Processor** · `f3_advanced_processor.nbt`
@@ -308,7 +308,7 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Exporter | 50, +20, 43 | **raw advanced processor** · redstone mode High · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Detector | 49, +20, 43 | **string** · Above 16 |
+| Detector | 49, +20, 43 | **advanced processor** · Under 256 |
 | Importer | 50, +19, 35 | Stack Upgrade |
 
 **Silicon** · `f3_silicon.nbt`
@@ -330,7 +330,7 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Exporter | 58, +20, 52 | **raw basic processor** · redstone mode High · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Detector | 59, +20, 52 | **string** · Above 16 |
+| Detector | 59, +20, 52 | **basic processor** · Under 256 |
 | Importer | 58, +19, 60 | Stack Upgrade |
 
 **Copper Wire** · `f3_copper_wire.nbt`
@@ -347,16 +347,27 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Exporter | 4, +20, 52 | **iron ingot** · redstone mode High · Regulator Upgrade set to 8, Autocrafting Upgrade |
 | Detector | 5, +20, 52 | **iron nugget** · Above 1,024 |
 
-**Storage and control** · `f3_storage.nbt`
+## Part 7
+
+**Wood Essence** · `f2_wood_essence.nbt`
 
 | Block | dx, y, dz | Set |
 |---|---|---|
-| Exporter | 30, +21, 9 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 29, +21, 9 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 28, +21, 9 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 27, +21, 9 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
+| Importer | 3, +10, 39 | redstone mode High |
+| Detector | 3, +10, 40 | **wood essence** · Under 1,000,000,000 (always on) |
 
-## Part 7
+**Lava** · `f4_lava_bucket.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Detector | 35, +30, 11 | **lava** · Above 1,000,000,000 (never on) |
+
+**Redstone Essence** · `f4_redstone_essence.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 3, +30, 7 | redstone mode High |
+| Detector | 3, +30, 8 | **redstone essence** · Under 1,000,000,000 (always on) |
 
 **Glowstone Dust** · `f4_glowstone_dust.nbt`
 
@@ -413,12 +424,6 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 |---|---|---|
 | Importer | 33, +30, 56 | redstone mode High |
 | Detector | 33, +30, 55 | **diamond essence** · Under 1,000,000,000 (always on) |
-
-**Lava** · `f4_lava_bucket.nbt`
-
-| Block | dx, y, dz | Set |
-|---|---|---|
-| Detector | 35, +30, 11 | **lava** · Above 1,000,000,000 (never on) |
 
 **Aluminium Plate** · `f4_plate_aluminum.nbt`
 
@@ -478,20 +483,13 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 59, +32, 23 | **mud** · Under 4,096 |
-| Importer | 58, +32, 23 | redstone mode High · Stack Upgrade |
+| Importer | 58, +32, 23 | redstone mode High |
 | Detector | 59, +32, 24 | **mud** · Under 4,096 |
-| Importer | 58, +32, 24 | redstone mode High · Stack Upgrade |
+| Importer | 58, +32, 24 | redstone mode High |
 | Detector | 59, +32, 25 | **mud** · Under 4,096 |
-| Importer | 58, +32, 25 | redstone mode High · Stack Upgrade |
+| Importer | 58, +32, 25 | redstone mode High |
 | Detector | 59, +32, 26 | **mud** · Under 4,096 |
-| Importer | 58, +32, 26 | redstone mode High · Stack Upgrade |
-
-**Redstone Essence** · `f4_redstone_essence.nbt`
-
-| Block | dx, y, dz | Set |
-|---|---|---|
-| Importer | 3, +30, 7 | redstone mode High |
-| Detector | 3, +30, 8 | **redstone essence** · Under 1,000,000,000 (always on) |
+| Importer | 58, +32, 26 | redstone mode High |
 
 **Slime Essence** · `f1_slime_essence.nbt`
 
@@ -507,19 +505,12 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Importer | 3, +1, 39 | redstone mode High |
 | Detector | 3, +1, 40 | **bamboo** · Under 1,000,000,000 (always on) |
 
-**Wood Essence** · `f2_wood_essence.nbt`
-
-| Block | dx, y, dz | Set |
-|---|---|---|
-| Importer | 3, +10, 39 | redstone mode High |
-| Detector | 3, +10, 40 | **wood essence** · Under 1,000,000,000 (always on) |
-
 **Obsidian** · `f3_obsidian.nbt`
 
 | Block | dx, y, dz | Set |
 |---|---|---|
 | Detector | 5, +22, 40 | **obsidian** · Under 4,096 |
-| Importer | 6, +22, 40 | redstone mode High · Stack Upgrade |
+| Importer | 6, +22, 40 | redstone mode High |
 
 **Aluminium Ingot** · `f4_ingot_aluminum.nbt`
 
@@ -562,19 +553,6 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 | Exporter | 24, +9, 8 | **charcoal** |
 | Exporter | 24, +9, 7 | **charcoal** |
 
-**Storage and control** · `f3_storage_max.nbt`
-
-| Block | dx, y, dz | Set |
-|---|---|---|
-| Exporter | 17, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 16, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 15, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 14, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 13, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 12, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 11, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-| Exporter | 10, +21, 6 | **controller** · Regulator Upgrade set to 8, Autocrafting Upgrade |
-
 **Crushed Raw Iron** · `f1_crushed_raw_iron_max.nbt`
 
 | Block | dx, y, dz | Set |
@@ -609,3 +587,99 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 |---|---|---|
 | Exporter | 59, +13, 5 | **diorite** · redstone mode High · Regulator Upgrade set to 8 |
 | Detector | 58, +13, 5 | **diorite** · Above 0 |
+
+**Cobblestone** · `f1_cobblestone_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 13, +2, 55 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 56 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 57 | redstone mode High · Stack Upgrade |
+| Importer | 13, +2, 58 | redstone mode High · Stack Upgrade |
+
+**Stone** · `f1_stone_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 21, +2, 55 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 56 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 57 | redstone mode High · Stack Upgrade |
+| Importer | 21, +2, 58 | redstone mode High · Stack Upgrade |
+
+**Crimsite** · `f1_crimsite_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 22, +2, 23 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 24 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 25 | redstone mode High · Stack Upgrade |
+| Importer | 22, +2, 26 | redstone mode High · Stack Upgrade |
+
+**Asurine** · `f1_asurine_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 31, +2, 55 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 56 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 57 | redstone mode High · Stack Upgrade |
+| Importer | 31, +2, 58 | redstone mode High · Stack Upgrade |
+
+**Andesite** · `f2_andesite_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 22, +12, 23 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 24 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 25 | redstone mode High · Stack Upgrade |
+| Importer | 22, +12, 26 | redstone mode High · Stack Upgrade |
+
+**Veridium** · `f2_veridium_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 4, +12, 55 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 56 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 57 | redstone mode High · Stack Upgrade |
+| Importer | 4, +12, 58 | redstone mode High · Stack Upgrade |
+
+**Diorite** · `f2_diorite_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 58, +12, 55 | redstone mode High · Stack Upgrade |
+| Importer | 58, +12, 56 | redstone mode High · Stack Upgrade |
+| Importer | 58, +12, 57 | redstone mode High · Stack Upgrade |
+| Importer | 58, +12, 58 | redstone mode High · Stack Upgrade |
+
+**Netherrack** · `f2_netherrack_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 59, +12, 40 | redstone mode High · Stack Upgrade |
+| Importer | 59, +12, 39 | redstone mode High · Stack Upgrade |
+| Importer | 59, +12, 38 | redstone mode High · Stack Upgrade |
+| Importer | 59, +12, 37 | redstone mode High · Stack Upgrade |
+
+**Ochrum** · `f3_ochrum_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 31, +22, 55 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 56 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 57 | redstone mode High · Stack Upgrade |
+| Importer | 31, +22, 58 | redstone mode High · Stack Upgrade |
+
+**Obsidian** · `f3_obsidian_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 6, +22, 40 | redstone mode High · Stack Upgrade |
+
+**Mud** · `f4_mud_max.nbt`
+
+| Block | dx, y, dz | Set |
+|---|---|---|
+| Importer | 58, +32, 23 | redstone mode High · Stack Upgrade |
+| Importer | 58, +32, 24 | redstone mode High · Stack Upgrade |
+| Importer | 58, +32, 25 | redstone mode High · Stack Upgrade |
+| Importer | 58, +32, 26 | redstone mode High · Stack Upgrade |
