@@ -139,7 +139,7 @@ The program needs nobody after a server start: the computer starts by itself, wa
 
 ### Setting up
 
-1. Print the storage room (with its 8 × 6 advanced monitor) and part 7 of the floor plan: the computer, wired modems, Redstone Relays, and any per-slot or wayfinding signs.
+1. Print the storage room (with its 8 × 6 advanced monitor) and everything up to part 7: the computer, wired modems, Redstone Relays, and any per-slot or wayfinding signs.
 2. Right-click the modems in the storage room until they light up red: the one under the computer, the one next to the Stressometer, the one on the Item Vault, behind the RS Bridge, on the overflow valve barrel and incinerator relay at the back, and the four (or more in Part 8) behind the Disk Drives. Set the External Storage on the vault to priority −1, so the vault fills last. Leave the one above the relay for step 4.
 3. Put the script on the computer as `factory`: drag the file onto its screen, or
 
