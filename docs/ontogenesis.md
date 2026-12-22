@@ -36,7 +36,7 @@ Optional client-side QoL mods tested alongside the pack: `jei-1.21.1-neoforge-19
    git clone -b factory https://github.com/ardyln/buokmetro.git
    cd buokmetro
    ```
-2. Copy all **119** `.nbt` schematics from [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory) into your Schematicannon schematics folder:
+2. Copy all **133** `.nbt` schematics from [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory) into your Schematicannon schematics folder:
    - **Singleplayer:** `<instance>/schematics/`
    - **Multiplayer server:** `<server>/schematics/uploaded/<your-player-name>/` (or place via a client upload)
 3. *(Optional)* View the interactive **Floor Plan** and **Dependency Tree** locally in your browser:
@@ -72,7 +72,7 @@ On Floor 3, `f3_slime_ball.nbt` spans local offsets `dx = 46..62`, `dz = 0..15`,
 - **106 / 109** pads sit in chunk `(OX/16 + 3, OZ/16)`.
 - **3 / 109** edge pads sit in chunk `(OX/16 + 2, OZ/16)`.
 
-Run this small Python 3 script with your world seed (zero external dependencies; mirrors Minecraft Java Edition's slime-chunk RNG) to pick a single or double slime-chunk origin `(OX, OZ)`:
+Run this small Python 3 script with your world seed (zero external dependencies; mirrors Minecraft Java Edition's slime-chunk RNG) to pick an origin `(OX, OZ)`. It puts sites first where the slime farm stands on a slime chunk and **no other chunk of the factory is one**: a second slime chunk under the building means slimes between the machines, and light does not stop them.
 
 ```python
 import sys
@@ -95,12 +95,11 @@ for ox in range(-512, 513, 16):
     for oz in range(-512, 513, 16):
         cx, cz = ox // 16, oz // 16
         if is_slime(seed, cx + 3, cz):
-            dbl = is_slime(seed, cx + 2, cz)
-            hits.append((0 if dbl else 1, ox * ox + oz * oz, ox, oz, cx + 3, cz, dbl))
+            others = sum(is_slime(seed, cx + a, cz + b) for a in range(4) for b in range(4)) - 1
+            hits.append((others, ox * ox + oz * oz, ox, oz, cx + 3, cz))
 
-for _, _, ox, oz, sx, sz, dbl in sorted(hits)[:10]:
-    kind = f"DOUBLE ({sx-1},{sz})+({sx},{sz})" if dbl else f"SINGLE ({sx},{sz})"
-    print(f"OX={ox:4d}, OZ={oz:4d}  slime_chunk={kind}")
+for others, _, ox, oz, sx, sz in sorted(hits)[:10]:
+    print(f"OX={ox:4d}, OZ={oz:4d}  farm on slime chunk ({sx},{sz}), {others} other slime chunks under the factory")
 ```
 
 ---
@@ -112,13 +111,13 @@ Starting a fresh monster-enabled world was part of preparing this handover, so t
 - **Zombie-proof Floor 1 east entrances:** All 4 east doorways at `dx = 62`, `dz = 15, 16, 47, 48` use a recessed **double Iron Door** (`facing=west`) instead of wooden oak doors:
   - **Outside (`dx = 63`, `dy = 1` above `Y0`, i.e. layer `l = 2`):** A `stone_button` mounted on the adjacent stone-brick door jamb (zombies cannot break or open iron doors and mobs cannot press buttons).
   - **Inside (`dx = 61`, `dy = 0` = `Y0 - 1`, walkway layer `l = 1`):** A `stone_pressure_plate` on the walkway (auto-opens when walking out, auto-closes behind you, ignores dropped items).
-- **Lighting (`0` dark tiles):** All 4 floors now have `0` unlit spawnable tiles (including two extra lanterns inside Floor 2 `Steam power`), and the Floor 4 roof uses bottom `stone_brick_slab`s and `glass` so no hostile mobs spawn on top. *(Note: in Minecraft Java, natural slimes below `Y = 40` ignore block light on full blocks, so any additional slime chunks in your random seed that intersect the 64 × 64 footprint can also spawn slimes inside lower floors even with `0` dark tiles.)*
+- **Lighting (`0` dark tiles):** All 4 floors now have `0` unlit spawnable tiles (including two extra lanterns inside Floor 2 `Steam power`), and the Floor 4 roof uses bottom `stone_brick_slab`s and `glass` so no hostile mobs spawn on top. *(Note: in Minecraft Java, natural slimes below `Y = 40` ignore block light on full blocks, so any additional slime chunks in your random seed that intersect the 64 × 64 footprint can also spawn slimes inside lower floors even with `0` dark tiles. In the chunk of the slime farm the floors are glass where that is possible, because nothing spawns on glass. For the rest, pick a site without a second slime chunk, see above.)*
 
 ---
 
 ## 4. Ontogenesis Print Order (Parts 2 → 8)
 
-The exact brick-by-brick build sequence is recorded in [`schematics/1.21.1/factory/stages.tsv`](../schematics/1.21.1/factory/stages.tsv) (`160` steps, duplicate Floor 4 empty-slot placeholders removed). For every row:
+The exact brick-by-brick build sequence is recorded in [`schematics/1.21.1/factory/stages.tsv`](../schematics/1.21.1/factory/stages.tsv) (`172` steps, duplicate Floor 4 empty-slot placeholders removed). For every row:
 
 $$\text{world anchor} = (OX + dx,\; Y_0 + dy,\; OZ + dz),\quad \text{rotation} \in \{\text{none},\, 180\}$$
 
@@ -133,13 +132,15 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 3. **Part 4 → 4.1 (Steam Power) → 4.2 — Brass Age & Level-4 Boiler:**
    - Gold modules bring total load to `11,968 / 12,288 SU` right before `4.1` (`f2_power.nbt`).
    - **Ignition trick (`4.1`):** Before connecting `Steam power` (`dx=19..35, dz=0..15`), place a temporary lever/redstone block on the two gold-plot clutches so Water Power stays under `12,288 SU` while pouring the boiler's water pools and igniting its 4 Blaze Burners with Charcoal. Remove those levers once the 4 Steam Engines spin (`+65,536 SU` -> `77,824 SU` total), then finish `4.2`. *(If Charcoal burns out during `4.2` before Part 5's RS2 Charcoal Exporters are online, clutch down branch machines below `12,288 SU` so Water Power restarts the boiler's water pumps and deployers.)*
+   - **Charcoal by hand:** keep a stack or two of Charcoal with you until part 5. When the burners go out before the storage delivers, everything stops. Put Charcoal into the deployers by hand and it starts again.
 4. **Part 5 — Storage & Control + Natural Slime Farm (Floor 3):**
    - Print Floor 3 frame + `f3_storage.nbt` (`dx=19, dz=0, rot=180`), `f3_slime_ball.nbt`, and remaining Floor 3 modules.
    - **By hand after print:**
      - **Slime farm:** Pour the 3 water sources opposite the Mechanical Drills, and place a **Carved Pumpkin** atop the `4` `iron_block` T-body inside `f3_slime_ball` (`f3_slime_ball.nbt` leaves that top block air so the Iron Golem spawns immediately when you place the pumpkin).
      - **Storage Overflow Valve:** Pour the **lava source** under the piston-held cobblestone floor (`l=0` beneath the Smart Chute pit inside `Storage and control`). Cycle the manual **lever** ON then OFF once after pouring lava (or let `factory.lua` `v0.6.1+` auto-prime the relay once bound) so the sticky piston extends the cobblestone floor into `SAFE` pickup mode with the lever unpowered.
-     - **Storage Disks & External Storage:** Keep a player-touched starter `64k_storage_disk` + `4096b_fluid_storage_disk` in Disk Drive 1 (hold crafted disks in a player inventory once so RS2 `2.0.9` assigns `refinedstorage:storage_reference`; Exporter-crafted disks left untouched add `0` capacity, and leaving empty Drive Exporters active with `Autocrafting Upgrade` will continuously burn iron/quartz-enriched iron). Set External Storage priority on the Item Vault to `-1` (so the vault fills last), and seed RS2 filters/detectors/Regulator Upgrades (`floors.py` rules summarized in [`docs/modules.md`](modules.md), keeping `>= 16` reserve on shared `red_wool` / `sand` / `sugar_cane` if running on-demand crafting tests).
-5. **Part 6 — Autocrafting & `factory.lua` v0.6.1:**
+     - **Storage Disks & External Storage:** Keep a player-touched starter `64k_storage_disk` + `4096b_fluid_storage_disk` in Disk Drive 1 (hold crafted disks in a player inventory once so RS2 `2.0.9` assigns `refinedstorage:storage_reference`; Exporter-crafted disks left untouched add `0` capacity, and leaving empty Drive Exporters active with `Autocrafting Upgrade` will continuously burn iron/quartz-enriched iron). Set External Storage priority on the Item Vault to `-1` (so the vault fills last), and set every Exporter, Importer and Detector: the cannon places them **empty**. The full list, plot by plot in printing order, is in [`settings.md`](../schematics/1.21.1/factory/settings.md) (238 blocks over all parts; do each plot right after you print it, keeping `>= 16` reserve on shared `red_wool` / `sand` / `sugar_cane` if running on-demand crafting tests).
+5. **Part 6 — Autocrafting & `factory.lua` v0.6.5:**
+   - **Brass funnels for the fans (by hand, 14 plots):** in every plot with fans (washing and smelting: iron nugget, copper, zinc and gold ingot, silicon, glass, smooth stone, charcoal, gunpowder, dried kelp, the three processors, and terracotta in part 7), break the andesite funnel beside the **input** chest and put a brass one there. An andesite funnel hands over single items, a brass one everything at once, and the fans do up to 16 items as fast as one. Iron nuggets went from about 200 to 560 a minute with the same power. The cannon doesn't do this for you, because it protects the old funnel.
    - Load all **162** base crafting patterns from [`schematics/1.21.1/factory/patterns.md`](../schematics/1.21.1/factory/patterns.md) into the `18` floor-3 Autocrafters (`l = 1..2`), and put an `Autocrafting Upgrade` into every Exporter whose needed ingredient is crafted by RS2.
    - Right-click all **Wired Modems** along the CC network until each turns red, turn on **RS Bridge**, and install [`scripts/factory.lua`](../scripts/factory.lua) as `startup.lua` on the Storage room Advanced Computer facing the `8×6` monitor (`82×40` at `SCALE = 1`):
      ```lua
@@ -148,14 +149,22 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
      ```
    - Open `Setup` on the monitor (or run `auto_detect`) so `factory.lua` links every slot, speed/stress monitor, redstone relay, RS Bridge, and Overflow Valve. (Note: `factory.lua` `v0.6.1` refuses to auto-bind an Overflow Valve relay while unrelated module relays are still unlinked — bind the Overflow relay in **Doctor → Overflow** if setting up incrementally.)
 6. **Part 7 — Floor 4 Roof, Mystical Agriculture Farms & Bamboo:**
+   - **Slime Essence** (`f1_slime_essence.nbt`) goes over `brick_empty_double_slot_row3_first.nbt` from part 2. Don't use two single empty slots there: the wall between them stays and blocks the crop.
    - Print all `63` Part 7 bricks (`stage` 7) + Floor 4 slab/glass roof: `64` crops + growers (`Inferium` through `Diamond`, `Wood`, `Redstone`, `Slime`, `Glowstone`, `Light Blue Dye`, `Aluminium Ingot`), `f1_bamboo.nbt` (16 RPM saw arm), `f4_plate_aluminum.nbt`, `f4_wire_aluminum.nbt`, `Train Track`, `Precision Mechanism`, `Infusion Altar`.
-   - **No extra seeds & water-before-reprint rule:** For `Diamond`, `Glowstone Dust`, `Light Blue Dye`, and `Aluminium Ingot`, plant an initial small batch (`~8` seeds with `Skip missing blocks`), **pour the central water block and light** before reprinting the full 51-seed plot (otherwise dry farmland reverts to dirt mid-print). Pour lava in the Dripstone Lava Farm (`22` cauldrons) and Obsidian pipe inlets; put a Stick in `f4_clay`'s upper deployers; set RS2 `Autocrafting Upgrade` on newly added Exporters (notably `f4_plate_aluminum` and `f4_wire_aluminum`) and enable all Floor 4 wired modems. *(Power note: connecting all Floor 4 RS2 nodes raises network draw to **`~1,936 FE/t`**, exceeding Part 5's `810 FE/t` 3-Alternator supply and `1,000 FE` single-Controller buffer until `8 001` + `8 002` bring online 17 Alternators (`5,850 FE/t`) and 8 Controllers.)*
+   - **No extra seeds & water-before-reprint rule:** For `Diamond`, `Glowstone Dust`, `Light Blue Dye`, and `Aluminium Ingot`, plant an initial small batch (`~8` seeds with `Skip missing blocks`), **pour the central water block and light** before reprinting the full 51-seed plot (otherwise dry farmland reverts to dirt mid-print). Pour lava in the Dripstone Lava Farm (`22` cauldrons) and Obsidian pipe inlets; put a Stick in `f4_clay`'s upper deployers; set RS2 `Autocrafting Upgrade` on newly added Exporters (notably `f4_plate_aluminum` and `f4_wire_aluminum`) and enable all Floor 4 wired modems. *(Power note: connecting all Floor 4 RS2 nodes raises network draw to **`~1,936 FE/t`**, exceeding Part 5's `810 FE/t` 3-Alternator supply and `1,000 FE` single-Controller buffer until `8 001` + `8 002` bring online 15 Alternators (`5,130 FE/t`) and 7 Controllers.)*
 7. **Part 8 — Max Ontogenesis (`f2_power_max`, `f3_storage_max`, Supremium Farmland, Diamond Block Generators):**
    - **First (`8 001`):** **Wrench/dismantle the old `f2_power.nbt` boiler machinery first** (`65` old blocks are omitted in `f2_power_max.nbt`, `42` block entities change, and updating `encased_chain_drive` in place leaves Create's rotation graph disconnected), then print `f2_power_max.nbt` (`18` Steam Engines across two `3×3×4` Level-9 boilers = `294,912 SU`, `307,200 SU` total), pour the 12 new boiler water pools, set all `18` bottom Charcoal Exporters (`minecraft:charcoal`, always-active), clutch down non-boiler loads `< 12,288 SU` to feed initial Charcoal, and un-clutch once both boilers reach `ActiveHeat: 9`.
-   - **Second (`8 002`):** Print `f3_storage_max.nbt` in place with **Protect Block Entities ON** (`36` Autocrafters total, `12` Disk Drives total, `8` RS Controllers, `17` Alternators = `5,850 FE/t`, Autocrafter Manager & Monitor — un-browns Floor 4 IE automation immediately), right-click the 19 new wired modems, load the `12` Part 8 overflow patterns (`slots 162..173` in [`patterns.md`](../schematics/1.21.1/factory/patterns.md)), put `4× Speed Upgrade` in all `36` Autocrafters, and hold newly crafted `64k_storage_disk` / `4096b_fluid_storage_disk` items once in player inventory before inserting into Drives 5–12 (or keep empty Drive Exporters off until ready).
+   - **Second (`8 002`):** Print `f3_storage_max.nbt` in place with **Protect Block Entities ON** (`36` Autocrafters total, `12` Disk Drives total, `7` RS Controllers, `15` Alternators = `5,130 FE/t`, Autocrafter Manager & Monitor — un-browns Floor 4 IE automation immediately), right-click the 19 new wired modems, load the `12` Part 8 overflow patterns (`slots 162..173` in [`patterns.md`](../schematics/1.21.1/factory/patterns.md)), put `4× Speed Upgrade` in all `36` Autocrafters, and hold newly crafted `64k_storage_disk` / `4096b_fluid_storage_disk` items once in player inventory before inserting into Drives 5–12 (or keep empty Drive Exporters off until ready).
+   - **Second lanes (`8 010..018`):** Print the nine `_max` files for the four ore crushers, quartz, stripped logs, gravel, copper sheets and aluminium plates over the running plots. Saws, presses and mills work item by item, so only a second lane makes them faster. The new Exporters and Detectors are in [`settings.md`](../schematics/1.21.1/factory/settings.md).
    - **Third (`8 100..170`):** Craft 1 Master Infusion Crystal and upgrade all 8 Mystical Agriculture plots to `Supremium Farmland` (`f2_inferium_essence_max.nbt` first, then the other 7 including `f4_ingot_aluminum_max.nbt`).
    - **Fourth (`8 200..300`):** Break the old `block_gen_stone` blocks or toggle **Protect Block Entities OFF** when printing the 11 cobblegen upgrades (`Cobblestone` through `Mud`) so all `41` `block_gen_diamond` entities place cleanly, and put a `Stack Upgrade` in each Importer.
+   - Have plain **Dirt** ready for the farmland (the cannon asks for dirt), and never print `f1_oak_log.nbt`, `f1_bamboo.nbt`, `f2_kelp.nbt` or a base crop file again while its arm turns: the cannon builds a second arm inside the first. The `_max` crop files leave out the arm, its bearing and the redstone block that stops it, so the arm keeps turning while you print.
+   - **Fifth, module displays (`8 401..404`):** Print `f1..f4_slot_signs_max.nbt`. Every slot gets a 2 × 1 display at eye height on the left wall, with its modem below. Start `factory`, open **Connect slots** and right-click the display modems in walking order: each one takes the next slot by itself. The free slots get one too.
    - Run **Rescan / Setup** in `factory.lua` so all 74 modules + Overflow Valve + Storage Doctor (`Storage`, `Overflow`, `Patterns`, `Auto-Stock`, `Rules`) are active.
+
+### If you print a module into a free slot
+
+The empty-slot floor carries the power line past the slot with encased shafts. The cannon protects them, so the new module stands there without power. Break the encased shaft in the floor at the module's front corner, where its chain drive belongs, and print the module once more.
 
 ---
 
@@ -174,8 +183,9 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 3. **Immersive Engineering Full Chain (Parts 7–8):** Verified live after `8 001` + `8 002` un-browned Floor 4 RS2 power: `aluminum_essence` -> `ingot_aluminum` -> `plate_aluminum` (Press) -> `wire_aluminum` (`46..58`, Saw) -> live autocrafting of `connector_redstone`, `wirecoil_redstone`, and `connector_bundled`, plus `bamboo` -> `scaffolding` & `bamboo_block`.
 4. **Safer Doors & Midnight Mob Safety:** Verified over a 16s midnight zombie siege that all 4 Floor 1 east `iron_door`s resist zombies (`0` breaches), exterior `stone_button` + interior `stone_pressure_plate` operate cleanly, and **`0` non-slime hostile mobs** spawned across Floors 1–4 or on the roof in a 60s midnight scan (`0` mobs of any kind on the roof).
 5. **174-Pattern Live Verification (`factory.lua` v0.6.1):** Verified all **`170 / 170`** non-skipped patterns live (`4` infusion-crystal essence tiers skipped; `168/170` in `82.0s` + full `170/170` union with `>= 16` buffer on `red_wool` / `sand` / `sugar_cane` and Disk Drive Exporters paused during verification).
-6. **Overflow Valve + Full Server Restart:** Verified SAFE pickup, CC relay incinerator toggle (`factory.lua` v0.6.1 auto-primes piston on first bind), hardware lever override, and unattended server restart (`factory.lua` v0.6.1 auto-boot, `.factory` reload, `307,200 SU` boilers, `8` Controllers, `3.8ms` avg MSPT, `0` errors).
+6. **Overflow Valve + Full Server Restart:** Verified SAFE pickup, CC relay incinerator toggle (`factory.lua` v0.6.1 auto-primes piston on first bind), hardware lever override, and unattended server restart (`factory.lua` v0.6.1 auto-boot, `.factory` reload, `307,200 SU` boilers, `8` Controllers at that time, `3.8ms` avg MSPT, `0` errors).
 7. **Clean-Slate Bootstrap Re-Verification (Fresh Seed `-5787724107136608727`, `DOUBLE (2,-6)+(3,-6)` at `OX=0, Y0=-60, OZ=-96`):** Verified end-to-end Parts 2 → 8 from scratch with the updated schematics and `factory.lua` `v0.6.1`: all `160` build steps, patched `f3_slime_ball.nbt` (`4/4 iron_block` + `air` until pumpkin placed, natural slime spawns inside `f3_slime_ball`), `ambiguousR` safe relay binding, `valveSync()` SAFE auto-prime, `uninitDisks` guard (`0 -> 1 -> 0`), `factory_cmd.txt` command dispatch, `8 001` dismantle → `307,200 SU` (`ActiveHeat: 9`), `8 200..300` (`41/41 block_gen_diamond`), `170/170` live patterns (`4` infusion crystals skipped), and clean server restart with `0` CC/RS2/Create runtime errors.
+8. **Second independent run (seed `1221`, `OX=-64, Y0=-60, OZ=0`, `factory.lua` `v0.6.4`):** Parts 2 → 8 printed and running. Found and fixed: the kelp arm took a block of the tank rim with it; the eight new Disk Drives had no cable at the end of their row and stayed off; one dark strip in the storage room; three times more alternators than needed held all the power; Detectors kept 256 silicon, sand and wool "for the disks" from the very modules that make the disk parts (processors 8 → 138 in 3½ minutes after the fix); wood, redstone and ingots waited as essence and nuggets because nobody ordered them (now Auto-Stock); fans were fed single items. With `v0.6.5`: the `_max` crop files stopped all eight crop arms (fixed), the program lost every unit after a server start (fixed), a computer restart with an open craft crashed the server (safe restart, Auto-Stock off), and new Detector rules for wood, quartz, iron nuggets and string (casings 1.5 → 12, Precision Mechanisms 1 → 7 a minute). No monster but slimes got in during ten minutes of midnight. Patterns: none broken; the test orders everything at once, so some only ran out of material. **Not tested in that run:** the changed print order in `f2_power.nbt`, the double empty slot under the slime crop, and a paid build in survival.
 
 ---
 

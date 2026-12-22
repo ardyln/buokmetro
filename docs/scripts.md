@@ -126,7 +126,15 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Factory Control
 
-[`scripts/factory.lua`](../scripts/factory.lua), `v0.6.1`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.6.5`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
+
+### Restarts and server stops
+
+The program needs nobody after a server start: the computer starts by itself, waits until all cables have answered (`SETTLE = 3` seconds without a new device), and then goes on. Tested with 78 linked units: three server starts, stops, unloaded chunks and one hard kill, each with crafts open. Every unit was back after at most 10 seconds.
+
+- **Never restart, break or cut off the computer with Ctrl+R while the storage crafts something the *computer* ordered.** With Advanced Peripherals 0.7.62b that crashes the whole server (`NotAttachedException` in `RSCraftJob`). Only Auto-Stock and the pattern test order through the computer. Use **Settings → Restart safely**: it waits for open crafts, cancels them after a minute, and restarts then. **Quit** waits too. Stopping the server or leaving is safe.
+- If the server does go down while the computer restarts, the computer can come back switched off. Right-click it once.
+- **Watchdog** (`WATCHDOG = 120`, 0 = off, also in Settings): ComputerCraft keeps only 256 waiting events per computer. When hundreds of devices connect at once an answer can get lost, and in v0.6.4 the program then showed every unit as *not found* for good. Now a part that hangs is started again.
 
 ### Setting up
 
@@ -146,7 +154,8 @@ You don't have to connect everything at once. An unlinked slot shows `-` and run
 ### Auto-detect and manual picking
 
 - When a slot is linked, the program inspects the items or fluids seen in its chests/barrels/tanks/interfaces (`AUTO_DETECT = true`). When only one module type fits both the hardware shape and the items seen, it assigns that module automatically (`[A]`).
-- If chests are empty or shared ingredients are ambiguous, the slot stays unassigned (`What is here?`) until you pick a module (`[M]`) from the **What is here?** button in the slot's drop-down or on its sign.
+- As long as the chests are empty or fit several modules, the slot gets the name of the module that the floor plan puts there, if its wired parts match (`PLAN_LABELS = true`, **Empty units by plan** in Settings). As soon as the chests show something else, the real module takes its place, so you can still put any module anywhere.
+- With `PLAN_LABELS = false`, or when the parts don't match the plan, the slot stays unassigned (`What is here?`) until you pick a module (`[M]`) from the **What is here?** button in the slot's drop-down or on its sign.
 - A manual pick stays until you change it. If auto-detect later sees a different module unambiguously, the drop-down and sign keep the manual pick and show a `! Looks like …` notice with **Use** and **Keep** buttons instead of flipping silently.
 
 ### The main monitor and drop-downs
@@ -159,7 +168,7 @@ With `TOP_INFO = true` on the 8 × 6 monitor, the upper out-of-reach rows displa
   - **Storage** (`Items` on narrow screens): Inspects live RS2 storage % & capacity, free slots, fluid %, disk drives (flagging `UNINIT:n` in red if any drive holds an uninitialized crafted disk without RS2 capacity, and refusing to drop the storage guard until RS2 item capacity actually grows), and power FE/t vs controller buffer (`LOW!` alert on brownout), and lists the **largest items** matched to their producing slots (`All items` / `Machines only` filter, 1-click **Pause** / **Resume** / **Dump** per item, **Pause top**, **Resume all**, and **Mode** switch: `Auto`, `Manual`, or `Off`).
   - **Overflow** (`Valve` on narrow screens): Safely binds unlinked drop barrel & lava switch relay peripherals (`Auto-find` only auto-binds when unambiguous so unrelated module relays are never hijacked; otherwise use **Next barrel** / **Next relay** / **Relay side**), primes the Overflow Valve piston into `SAFE` pickup mode once on initial relay binding, exports overflow batches via `rs_bridge.exportItem` (**Dump** batch / **Dump excess** down to `valveKeep`), lets you toggle **Burn items** (closed safe pickup pit vs retracting the piston floor to burn drops in lava, also showing when the physical lever overrides burning), and optionally auto-dumps the top non-keep hog above `valveAutoDump`.
   - **Patterns** (`Tests` on narrow screens): Configurable live pattern verifier across all `174` RS2 autocrafting patterns (**Test all**, **Retry failed**, **Stop**, **Cancel jobs**, paginated results, `verify_report.txt`, plus writing `verify_run` / `valve_status` / `valve_incin_on` / `valve_incin_off` / `stock_now` to `factory_cmd.txt` on any computer—or `/computercraft queue <id> ...` on a Command Computer). Supports **Craft test** (`rs_bridge.craftItem`, checking both completion flags and immediate RS2 stock-delta so 1-tick crafting-table completions under AP `0.7.62b` are caught accurately) and **Check only** (`isCraftable`), configurable amount (`verifyCount`), timeout (`verifyTimeout`), skipping infusion-crystal essence tiers (`verifySkipCrystals`), and auto-canceling unfinished tasks (`verifyAutoCancel`).
-  - **Auto-Stock** (`Stock` on narrow screens): Configurable periodic Auto-Stock (`stockEnabled`, `stockInterval` default `30 s`, `stockScaffolding` default `256`, `stockBambooBlock` default `0`) that orders RS2 crafts automatically whenever stock dips below target (falling back to single-craft steps if a full batch cannot yet be planned), with **Craft now** for immediate execution.
+  - **Auto-Stock** (`Stock` on narrow screens; **off by default**, see [Restarts](#restarts-and-server-stops)): Configurable periodic Auto-Stock (`stockEnabled`, `stockInterval` default `30 s`, `stockBatch` default `256`) that orders RS2 crafts whenever stock dips below target: scaffolding (`256`), redstone (`1024`), oak logs, copper, gold and zinc ingots (`512` each), bamboo blocks (`0` = off). The factory runs without it: the Exporters with an Autocrafting Upgrade order what their machines need. When the storage refuses an order because something is missing, the next one is a quarter as big; when it goes through, twice as big. More items can be added to `stockList` at the top of the script. Leave out what an Exporter orders for its own machine (iron ingots, clay, rose quartz, raw processors), with **Craft now** for immediate execution.
   - **Rules:** Live tuning for `DOCTOR.mode` (`Auto-pause mode`), `high` (`Pause hogs above`, `80%`), `low` (`Resume hogs below`, `65%`), `crit` (`Stop all above`, `92%`), `share` (`Max share per item`, `15%`), `minFree` (`Keep free space`, `16k`), and `keepSafe` (`Protect 64k disks`), plus **Reset defaults**.
 - **Settings (factory-wide):** Tap **Settings** (**Cfg** on narrow screens) on the bottom bar to adjust and save `FULL`, `ROOM`, `STUCK`, default `IDLE`, `DISK_GRACE`, `FULL_CHESTS`, `AUTO_DETECT`, `TOP_INFO`, `SIGNS`, and `RS_BRIDGE` directly in `.factory` (with **Reset defaults** to return to the script-top values).
 - Set `DROPDOWN = false` at the top of the script to make tapping a row toggle the machine directly.
@@ -182,7 +191,12 @@ The `n/m` number next to a running slot (or below the slot name when `SCALE = 0.
 
 ### Per-slot and wayfinding signs
 
-With `SIGNS = true`, any small monitor (`< 45` chars wide) linked to a slot acts as that slot's local sign, and monitors listed in `saved.wayfind` act as floor wayfinding boards. Signs only redraw when their displayed content changes, show card / detail / tune / module-picker screens on touch, and write `Factory off` when the program exits cleanly.
+With `SIGNS = true`, any small monitor (`< 45` chars wide) linked to a slot acts as that slot's local sign, and monitors listed in `saved.wayfind` act as floor wayfinding boards. In Part 8 of the floor plan every slot has a 2 × 1 display at eye height. The display shows the module, its state and its rate in large letters; tap it for details, settings and the module picker, page by page.
+
+- **Linking the displays:** with **Connect slots** open, right-click the display modems in walking order. A new display goes to the slot that is chosen and the program moves on to the next one (`SIGN_WALK = true`, **Displays link in order** in Settings). A display that belongs to no slot yet offers the next free slot when you tap it.
+- **Text size:** `SIGN_SCALE = 1` for the card, `SIGN_DETAIL = 1` for the pages behind it. `0.5` fits more, `1.5` is larger.
+
+Signs only redraw when their displayed content changes, show card / detail / tune / module-picker screens on touch, and write `Factory off` when the program exits cleanly.
 
 ### Guards and toggles
 
@@ -199,7 +213,7 @@ The guard leaves on what the water wheels can carry, so the pumps keep turning. 
 
 ### Changing it
 
-At the top of the script: `SCALE`, `SIGN_SCALE`, `IDLE`, `WINDOW`, `GROUP`, `FIRST`, `KEEP`, `FULL`, `ROOM`, `STUCK`, `DISK_GRACE`, `FULL_CHESTS`, `DISK_ROOM`, `DROPDOWN`, `SIGNS`, `AUTO_DETECT`, `TOP_INFO`, `RS_BRIDGE`, `DOCTOR` (`mode`, `high`, `low`, `crit`, `share`, `minFree`, `keepSafe`, `valveEnabled`, `valveBarrel`, `valveRelay`, `valveSide`, `valveBatch`, `valveAutoDump`, `valveKeep`, `valveIncin`, `verifyEnabled`, `verifyMode`, `verifyCount`, `verifyTimeout`, `verifySkipCrystals`, `verifyAutoCancel`, `stockEnabled`, `stockInterval`, `stockScaffolding`, `stockBambooBlock`, `stockList`), `TIERS`, and the `SLOTS` / `MODULES` tables generated by `setup/machines.py`. `.factory` on the computer holds the slot links, module assignments, and live configuration overrides. Delete it to start over.
+At the top of the script: `SCALE`, `SIGN_SCALE`, `SIGN_DETAIL`, `SIGN_WALK`, `SIGN_FRESH`, `SIGN_WIDE`, `IDLE`, `WINDOW`, `GROUP`, `FIRST`, `KEEP`, `FULL`, `ROOM`, `STUCK`, `DISK_GRACE`, `FULL_CHESTS`, `DISK_ROOM`, `DROPDOWN`, `SIGNS`, `AUTO_DETECT`, `PLAN_LABELS`, `DISK_FREE`, `TOP_INFO`, `RS_BRIDGE`, `DOCTOR` (`mode`, `high`, `low`, `crit`, `share`, `minFree`, `keepSafe`, `valveEnabled`, `valveBarrel`, `valveRelay`, `valveSide`, `valveBatch`, `valveAutoDump`, `valveKeep`, `valveIncin`, `verifyEnabled`, `verifyMode`, `verifyCount`, `verifyTimeout`, `verifySkipCrystals`, `verifyAutoCancel`, `stockEnabled`, `stockInterval`, `stockScaffolding`, `stockBambooBlock`, `stockList`), `TIERS`, and the `SLOTS` / `MODULES` tables generated by `setup/machines.py`. `.factory` on the computer holds the slot links, module assignments, and live configuration overrides. Delete it to start over.
 
 ---
 

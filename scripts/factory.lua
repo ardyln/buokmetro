@@ -1,11 +1,14 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
 -- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
-local version = "0.6.1"
+local version = "0.6.5"
 
 -- Settings you can change
 local SCALE = 1            -- text size on the main monitor
-local SIGN_SCALE = 0.5     -- text size on per-slot and wayfinding signs
+local SIGN_SCALE = 1       -- text size on per-slot and wayfinding signs
+local SIGN_DETAIL = 1      -- text size on a slot sign after you tap it. 0.5 fits everything on one page, but it is hard to read
+local SIGN_FRESH = 20      -- seconds a new sign shows which slot it belongs to
+local SIGN_WIDE = 3        -- a monitor up to this many blocks wide is a sign, a wider one shows the main screen
 local IDLE = 120           -- seconds without ingredients before a machine goes to sleep
 local FIRST = { "Fast Alternators", "Oak Log", "Charcoal" } -- these get power first, then slots in order
 local KEEP = { ["Fast Alternators"] = true }                -- "Stop all" leaves these on: they run the storage
@@ -17,8 +20,13 @@ local STUCK = 0.95         -- at this vault fill, everything except power waits 
 local DISK_GRACE = 60      -- seconds after a new disk goes in before backed-up output chests re-arm the guard
 local FULL_CHESTS = 2      -- how many backed-up output chests re-arm the guard when the vault stays full (0 = off)
 local DISK_ROOM = 65536    -- estimated items produced after a new disk before re-arming (0 = off)
+local DISK_FREE = 0.8      -- while the storage disks are less full than this, a full vault alone stops nothing (0 = off)
 local DROPDOWN = true      -- true: tapping a slot on the main monitor opens a detail panel; false: toggles off/on directly
 local SIGNS = true         -- true: drive per-slot and wayfinding signs; false: switch signs off
+local SIGN_WALK = true     -- true: new slot signs link themselves in slot order, walk past them and switch on their modems; false: a sign goes to the slot chosen in Connect slots
+local PLAN_LABELS = true   -- true: until its chests show what it is, a linked slot is called what the floor plan puts there
+local SETTLE = 3           -- after a start: go on once no new device has shown up for this many seconds (0 = do not wait)
+local WATCHDOG = 120       -- a part of the program that has not answered for this many seconds is started again (0 = off)
 local AUTO_DETECT = true   -- true: identify modules from slot inventories when unambiguous
 local TOP_INFO = true      -- true: show static overview at the top and push clickable slots down into player reach
 local RS_BRIDGE = true     -- true: use Advanced Peripherals RS Bridge when connected for live stock & Keep/Cap limits
@@ -47,13 +55,25 @@ local DOCTOR = {           -- Storage Doctor, Overflow Valve, Pattern Verifier &
   verifySkipCrystals = true, -- true: skip infusion_crystal essence-tier recipes (prudentium..supremium)
   verifyAutoCancel = true, -- true: cancel timed-out / stopped RS2 test craft jobs automatically
   -- Configurable Auto-Stock (keeps Scaffolding and optional targets stocked in RS2)
-  stockEnabled = true,     -- true: periodically top up configured Auto-Stock items via RS2 autocrafting
+  -- WARNING: with Advanced Peripherals 0.7.62b the whole server crashes when the computer is restarted, broken or cut
+  -- off from the RS Bridge while a craft it ordered is still open. So use Settings > "Restart safely", never Ctrl+R
+  stockEnabled = false,    -- true: periodically top up configured Auto-Stock items via RS2 autocrafting
   stockInterval = 30,      -- seconds between auto-stock checks
+  stockBatch = 256,        -- most items of one kind ordered in one check
   stockScaffolding = 256,  -- target stock for minecraft:scaffolding (0 = off)
   stockBambooBlock = 0,    -- target stock for minecraft:bamboo_block (0 = off)
   stockList = {
     { id = "minecraft:scaffolding", key = "stockScaffolding", label = "Scaffolding" },
     { id = "minecraft:bamboo_block", key = "stockBambooBlock", label = "Bamboo Block" },
+    -- A module makes these, and the storage can make them too (wood and redstone from essence, metal
+    -- from the crushers' nuggets). Nobody orders that by itself, so it would pile up beside a module
+    -- that waits. goal = target stock (0 = off). Not here: what an exporter orders for its own machine
+    -- (iron ingots, clay, rose quartz, raw processors); a stock of those eats what its detector watches
+    { id = "minecraft:redstone", key = "stockRedstone", label = "Redstone", goal = 1024 },
+    { id = "minecraft:oak_log", key = "stockOakLog", label = "Oak Log", goal = 512 },
+    { id = "minecraft:copper_ingot", key = "stockCopperIngot", label = "Copper Ingot", goal = 512 },
+    { id = "minecraft:gold_ingot", key = "stockGoldIngot", label = "Gold Ingot", goal = 512 },
+    { id = "create:zinc_ingot", key = "stockZincIngot", label = "Zinc Ingot", goal = 512 },
   },
 }
 
@@ -80,108 +100,108 @@ local TIERS = {
 local SLOTS = {
 -- BEGIN SLOTS
   { id = "F3-ST-ALT", floor = 3, row = 1, col = 0, far = true, label = "Storage - Alternators", fixed = "Fast Alternators" },
-  { id = "F1-R1-S1", floor = 1, row = 1, col = 1, far = true },
+  { id = "F1-R1-S1", floor = 1, row = 1, col = 1, far = true, plan = "Sugar Cane" },
   { id = "F1-R1-S2", floor = 1, row = 1, col = 2, far = true },
-  { id = "F1-R1-S5", floor = 1, row = 1, col = 5, far = true },
+  { id = "F1-R1-S5", floor = 1, row = 1, col = 5, far = true, plan = "Oak Log" },
   { id = "F1-R1-S6", floor = 1, row = 1, col = 6, far = true },
-  { id = "F1-R1-S7", floor = 1, row = 1, col = 7, far = true },
-  { id = "F1-R2-S1", floor = 1, row = 2, col = 1, far = false },
-  { id = "F1-R2-S2", floor = 1, row = 2, col = 2, far = false },
-  { id = "F1-R2-S3", floor = 1, row = 2, col = 3, far = false },
-  { id = "F1-R2-S5", floor = 1, row = 2, col = 5, far = false },
-  { id = "F1-R2-S6", floor = 1, row = 2, col = 6, far = false },
-  { id = "F1-R2-S7", floor = 1, row = 2, col = 7, far = false },
-  { id = "F1-R3-S1", floor = 1, row = 3, col = 1, far = true },
+  { id = "F1-R1-S7", floor = 1, row = 1, col = 7, far = true, plan = "Crushed Iron" },
+  { id = "F1-R2-S1", floor = 1, row = 2, col = 1, far = false, plan = "Crushed Zinc" },
+  { id = "F1-R2-S2", floor = 1, row = 2, col = 2, far = false, plan = "Stripped Oak Log" },
+  { id = "F1-R2-S3", floor = 1, row = 2, col = 3, far = false, plan = "Crimsite" },
+  { id = "F1-R2-S5", floor = 1, row = 2, col = 5, far = false, plan = "Red Wool" },
+  { id = "F1-R2-S6", floor = 1, row = 2, col = 6, far = false, plan = "Oak Planks" },
+  { id = "F1-R2-S7", floor = 1, row = 2, col = 7, far = false, plan = "Iron Nugget" },
+  { id = "F1-R3-S1", floor = 1, row = 3, col = 1, far = true, plan = "Bamboo" },
   { id = "F1-R3-S2", floor = 1, row = 3, col = 2, far = true },
-  { id = "F1-R3-S5", floor = 1, row = 3, col = 5, far = true },
+  { id = "F1-R3-S5", floor = 1, row = 3, col = 5, far = true, plan = "Slime Essence" },
   { id = "F1-R3-S6", floor = 1, row = 3, col = 6, far = true },
   { id = "F1-R3-S7", floor = 1, row = 3, col = 7, far = true },
-  { id = "F1-R4-S1", floor = 1, row = 4, col = 1, far = false },
-  { id = "F1-R4-S2", floor = 1, row = 4, col = 2, far = false },
-  { id = "F1-R4-S3", floor = 1, row = 4, col = 3, far = false },
-  { id = "F1-R4-S4", floor = 1, row = 4, col = 4, far = false },
-  { id = "F1-R4-S5", floor = 1, row = 4, col = 5, far = false },
-  { id = "F1-R4-S6", floor = 1, row = 4, col = 6, far = false },
-  { id = "F1-R4-S7", floor = 1, row = 4, col = 7, far = false },
-  { id = "F2-R1-S1", floor = 2, row = 1, col = 1, far = true },
+  { id = "F1-R4-S1", floor = 1, row = 4, col = 1, far = false, plan = "String" },
+  { id = "F1-R4-S2", floor = 1, row = 4, col = 2, far = false, plan = "Cobblestone" },
+  { id = "F1-R4-S3", floor = 1, row = 4, col = 3, far = false, plan = "Stone" },
+  { id = "F1-R4-S4", floor = 1, row = 4, col = 4, far = false, plan = "Asurine" },
+  { id = "F1-R4-S5", floor = 1, row = 4, col = 5, far = false, plan = "Smooth Stone" },
+  { id = "F1-R4-S6", floor = 1, row = 4, col = 6, far = false, plan = "Gunpowder" },
+  { id = "F1-R4-S7", floor = 1, row = 4, col = 7, far = false, plan = "Stone Bricks" },
+  { id = "F2-R1-S1", floor = 2, row = 1, col = 1, far = true, plan = "Inferium Essence" },
   { id = "F2-R1-S2", floor = 2, row = 1, col = 2, far = true },
-  { id = "F2-R1-S5", floor = 2, row = 1, col = 5, far = true },
-  { id = "F2-R1-S6", floor = 2, row = 1, col = 6, far = true },
-  { id = "F2-R1-S7", floor = 2, row = 1, col = 7, far = true },
-  { id = "F2-R2-S1", floor = 2, row = 2, col = 1, far = false },
-  { id = "F2-R2-S2", floor = 2, row = 2, col = 2, far = false },
-  { id = "F2-R2-S3", floor = 2, row = 2, col = 3, far = false },
-  { id = "F2-R2-S5", floor = 2, row = 2, col = 5, far = false },
-  { id = "F2-R2-S6", floor = 2, row = 2, col = 6, far = false },
-  { id = "F2-R2-S7", floor = 2, row = 2, col = 7, far = false },
-  { id = "F2-R3-S1", floor = 2, row = 3, col = 1, far = true },
+  { id = "F2-R1-S5", floor = 2, row = 1, col = 5, far = true, plan = "Sand" },
+  { id = "F2-R1-S6", floor = 2, row = 1, col = 6, far = true, plan = "Crushed Copper" },
+  { id = "F2-R1-S7", floor = 2, row = 1, col = 7, far = true, plan = "Nether Quartz" },
+  { id = "F2-R2-S1", floor = 2, row = 2, col = 1, far = false, plan = "Gravel" },
+  { id = "F2-R2-S2", floor = 2, row = 2, col = 2, far = false, plan = "Andesite Alloy" },
+  { id = "F2-R2-S3", floor = 2, row = 2, col = 3, far = false, plan = "Andesite" },
+  { id = "F2-R2-S5", floor = 2, row = 2, col = 5, far = false, plan = "Iron Sheet" },
+  { id = "F2-R2-S6", floor = 2, row = 2, col = 6, far = false, plan = "Kelp" },
+  { id = "F2-R2-S7", floor = 2, row = 2, col = 7, far = false, plan = "Shaft" },
+  { id = "F2-R3-S1", floor = 2, row = 3, col = 1, far = true, plan = "Wood Essence" },
   { id = "F2-R3-S2", floor = 2, row = 3, col = 2, far = true },
   { id = "F2-R3-S3", floor = 2, row = 3, col = 3, far = true },
-  { id = "F2-R3-S5", floor = 2, row = 3, col = 5, far = true },
-  { id = "F2-R3-S6", floor = 2, row = 3, col = 6, far = true },
-  { id = "F2-R3-S7", floor = 2, row = 3, col = 7, far = true },
-  { id = "F2-R4-S1", floor = 2, row = 4, col = 1, far = false },
-  { id = "F2-R4-S2", floor = 2, row = 4, col = 2, far = false },
-  { id = "F2-R4-S3", floor = 2, row = 4, col = 3, far = false },
-  { id = "F2-R4-S4", floor = 2, row = 4, col = 4, far = false },
-  { id = "F2-R4-S5", floor = 2, row = 4, col = 5, far = false },
-  { id = "F2-R4-S6", floor = 2, row = 4, col = 6, far = false },
-  { id = "F2-R4-S7", floor = 2, row = 4, col = 7, far = false },
-  { id = "F3-R1-S5", floor = 3, row = 1, col = 5, far = true },
-  { id = "F3-R1-S6", floor = 3, row = 1, col = 6, far = true },
+  { id = "F2-R3-S5", floor = 2, row = 3, col = 5, far = true, plan = "Charcoal" },
+  { id = "F2-R3-S6", floor = 2, row = 3, col = 6, far = true, plan = "Golden Sheet" },
+  { id = "F2-R3-S7", floor = 2, row = 3, col = 7, far = true, plan = "Netherrack" },
+  { id = "F2-R4-S1", floor = 2, row = 4, col = 1, far = false, plan = "Veridium" },
+  { id = "F2-R4-S2", floor = 2, row = 4, col = 2, far = false, plan = "Glass" },
+  { id = "F2-R4-S3", floor = 2, row = 4, col = 3, far = false, plan = "Dried Kelp" },
+  { id = "F2-R4-S4", floor = 2, row = 4, col = 4, far = false, plan = "Andesite Casing" },
+  { id = "F2-R4-S5", floor = 2, row = 4, col = 5, far = false, plan = "Copper Ingot" },
+  { id = "F2-R4-S6", floor = 2, row = 4, col = 6, far = false, plan = "Paper" },
+  { id = "F2-R4-S7", floor = 2, row = 4, col = 7, far = false, plan = "Diorite" },
+  { id = "F3-R1-S5", floor = 3, row = 1, col = 5, far = true, plan = "Crushed Gold" },
+  { id = "F3-R1-S6", floor = 3, row = 1, col = 6, far = true, plan = "Slimeball" },
   { id = "F3-R1-S7", floor = 3, row = 1, col = 7, far = true },
-  { id = "F3-R2-S1", floor = 3, row = 2, col = 1, far = false },
-  { id = "F3-R2-S2", floor = 3, row = 2, col = 2, far = false },
-  { id = "F3-R2-S3", floor = 3, row = 2, col = 3, far = false },
-  { id = "F3-R2-S5", floor = 3, row = 2, col = 5, far = false },
-  { id = "F3-R2-S6", floor = 3, row = 2, col = 6, far = false },
-  { id = "F3-R2-S7", floor = 3, row = 2, col = 7, far = false },
-  { id = "F3-R3-S1", floor = 3, row = 3, col = 1, far = true },
-  { id = "F3-R3-S2", floor = 3, row = 3, col = 2, far = true },
-  { id = "F3-R3-S3", floor = 3, row = 3, col = 3, far = true },
-  { id = "F3-R3-S5", floor = 3, row = 3, col = 5, far = true },
-  { id = "F3-R3-S6", floor = 3, row = 3, col = 6, far = true },
-  { id = "F3-R3-S7", floor = 3, row = 3, col = 7, far = true },
-  { id = "F3-R4-S1", floor = 3, row = 4, col = 1, far = false },
-  { id = "F3-R4-S2", floor = 3, row = 4, col = 2, far = false },
-  { id = "F3-R4-S3", floor = 3, row = 4, col = 3, far = false },
-  { id = "F3-R4-S4", floor = 3, row = 4, col = 4, far = false },
-  { id = "F3-R4-S5", floor = 3, row = 4, col = 5, far = false },
-  { id = "F3-R4-S6", floor = 3, row = 4, col = 6, far = false },
-  { id = "F3-R4-S7", floor = 3, row = 4, col = 7, far = false },
-  { id = "F4-R1-S1", floor = 4, row = 1, col = 1, far = true },
+  { id = "F3-R2-S1", floor = 3, row = 2, col = 1, far = false, plan = "Zinc Ingot" },
+  { id = "F3-R2-S2", floor = 3, row = 2, col = 2, far = false, plan = "Brass Ingot" },
+  { id = "F3-R2-S3", floor = 3, row = 2, col = 3, far = false, plan = "Rose Quartz" },
+  { id = "F3-R2-S5", floor = 3, row = 2, col = 5, far = false, plan = "Copper Sheet" },
+  { id = "F3-R2-S6", floor = 3, row = 2, col = 6, far = false, plan = "Brass Sheet" },
+  { id = "F3-R2-S7", floor = 3, row = 2, col = 7, far = false, plan = "Brass Casing" },
+  { id = "F3-R3-S1", floor = 3, row = 3, col = 1, far = true, plan = "Obsidian" },
+  { id = "F3-R3-S2", floor = 3, row = 3, col = 2, far = true, plan = "Powdered Obsidian" },
+  { id = "F3-R3-S3", floor = 3, row = 3, col = 3, far = true, plan = "Train Casing" },
+  { id = "F3-R3-S5", floor = 3, row = 3, col = 5, far = true, plan = "Improved Proc." },
+  { id = "F3-R3-S6", floor = 3, row = 3, col = 6, far = true, plan = "Advanced Proc." },
+  { id = "F3-R3-S7", floor = 3, row = 3, col = 7, far = true, plan = "Copper Wire" },
+  { id = "F3-R4-S1", floor = 3, row = 4, col = 1, far = false, plan = "Iron Rod" },
+  { id = "F3-R4-S2", floor = 3, row = 4, col = 2, far = false, plan = "Mech. Crafter" },
+  { id = "F3-R4-S3", floor = 3, row = 4, col = 3, far = false, plan = "Copper Casing" },
+  { id = "F3-R4-S4", floor = 3, row = 4, col = 4, far = false, plan = "Ochrum" },
+  { id = "F3-R4-S5", floor = 3, row = 4, col = 5, far = false, plan = "Gold Ingot" },
+  { id = "F3-R4-S6", floor = 3, row = 4, col = 6, far = false, plan = "Silicon" },
+  { id = "F3-R4-S7", floor = 3, row = 4, col = 7, far = false, plan = "Basic Processor" },
+  { id = "F4-R1-S1", floor = 4, row = 1, col = 1, far = true, plan = "Redstone Essence" },
   { id = "F4-R1-S2", floor = 4, row = 1, col = 2, far = true },
-  { id = "F4-R1-S3", floor = 4, row = 1, col = 3, far = true },
+  { id = "F4-R1-S3", floor = 4, row = 1, col = 3, far = true, plan = "Lava" },
   { id = "F4-R1-S4", floor = 4, row = 1, col = 4, far = true },
-  { id = "F4-R1-S5", floor = 4, row = 1, col = 5, far = true },
+  { id = "F4-R1-S5", floor = 4, row = 1, col = 5, far = true, plan = "Light Blue Dye" },
   { id = "F4-R1-S6", floor = 4, row = 1, col = 6, far = true },
-  { id = "F4-R1-S7", floor = 4, row = 1, col = 7, far = true },
-  { id = "F4-R2-S1", floor = 4, row = 2, col = 1, far = false },
+  { id = "F4-R1-S7", floor = 4, row = 1, col = 7, far = true, plan = "Precision Mech." },
+  { id = "F4-R2-S1", floor = 4, row = 2, col = 1, far = false, plan = "Aluminium Ingot" },
   { id = "F4-R2-S2", floor = 4, row = 2, col = 2, far = false },
   { id = "F4-R2-S3", floor = 4, row = 2, col = 3, far = false },
-  { id = "F4-R2-S5", floor = 4, row = 2, col = 5, far = false },
+  { id = "F4-R2-S5", floor = 4, row = 2, col = 5, far = false, plan = "Glowstone Dust" },
   { id = "F4-R2-S6", floor = 4, row = 2, col = 6, far = false },
-  { id = "F4-R2-S7", floor = 4, row = 2, col = 7, far = false },
-  { id = "F4-R3-S1", floor = 4, row = 3, col = 1, far = true },
-  { id = "F4-R3-S2", floor = 4, row = 3, col = 2, far = true },
-  { id = "F4-R3-S3", floor = 4, row = 3, col = 3, far = true },
-  { id = "F4-R3-S5", floor = 4, row = 3, col = 5, far = true },
-  { id = "F4-R3-S6", floor = 4, row = 3, col = 6, far = true },
-  { id = "F4-R3-S7", floor = 4, row = 3, col = 7, far = true },
+  { id = "F4-R2-S7", floor = 4, row = 2, col = 7, far = false, plan = "Mud" },
+  { id = "F4-R3-S1", floor = 4, row = 3, col = 1, far = true, plan = "Train Track" },
+  { id = "F4-R3-S2", floor = 4, row = 3, col = 2, far = true, plan = "Sturdy Sheet" },
+  { id = "F4-R3-S3", floor = 4, row = 3, col = 3, far = true, plan = "Clay" },
+  { id = "F4-R3-S5", floor = 4, row = 3, col = 5, far = true, plan = "Terracotta" },
+  { id = "F4-R3-S6", floor = 4, row = 3, col = 6, far = true, plan = "Aluminium Plate" },
+  { id = "F4-R3-S7", floor = 4, row = 3, col = 7, far = true, plan = "Aluminium Wire" },
   { id = "F4-R4-S1", floor = 4, row = 4, col = 1, far = false },
   { id = "F4-R4-S2", floor = 4, row = 4, col = 2, far = false },
-  { id = "F4-R4-S3", floor = 4, row = 4, col = 3, far = false },
+  { id = "F4-R4-S3", floor = 4, row = 4, col = 3, far = false, plan = "Diamond" },
   { id = "F4-R4-S4", floor = 4, row = 4, col = 4, far = false },
-  { id = "F4-R4-S5", floor = 4, row = 4, col = 5, far = false },
-  { id = "F4-R4-S6", floor = 4, row = 4, col = 6, far = false },
-  { id = "F4-R4-S7", floor = 4, row = 4, col = 7, far = false },
+  { id = "F4-R4-S5", floor = 4, row = 4, col = 5, far = false, plan = "Stone Slab" },
+  { id = "F4-R4-S6", floor = 4, row = 4, col = 6, far = false, plan = "Brick Stairs" },
+  { id = "F4-R4-S7", floor = 4, row = 4, col = 7, far = false, plan = "Cut Asurine" },
 -- END SLOTS
 }
 
 -- Module catalog keyed by module type (generated by setup/machines.py)
 local MODULES = {
 -- BEGIN MODULES
-  ["Advanced Proc."] = { name = "Advanced Proc.", kind = "io", item = "refinedstorage:raw_advanced_processor", makes = "refinedstorage:advanced_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Advanced Proc."] = { name = "Advanced Proc.", kind = "io", item = "refinedstorage:raw_advanced_processor", makes = "refinedstorage:advanced_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "leave 16 string", tierKind = nil, disks = true },
   ["Aluminium Ingot"] = { name = "Aluminium Ingot", kind = "crop", item = nil, makes = "mysticalagriculture:aluminum_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:aluminum_seeds" } },
   ["Aluminium Plate"] = { name = "Aluminium Plate", kind = "io", item = "immersiveengineering:ingot_aluminum", makes = "immersiveengineering:plate_aluminum", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
   ["Aluminium Wire"] = { name = "Aluminium Wire", kind = "io", item = "immersiveengineering:plate_aluminum", makes = "immersiveengineering:wire_aluminum", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
@@ -190,12 +210,12 @@ local MODULES = {
   ["Andesite Casing"] = { name = "Andesite Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:andesite_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Asurine"] = { name = "Asurine", kind = "gen", item = nil, makes = "create:asurine", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "create:asurine" } },
   ["Bamboo"] = { name = "Bamboo", kind = "crop", item = nil, makes = "minecraft:bamboo", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false },
-  ["Basic Processor"] = { name = "Basic Processor", kind = "io", item = "refinedstorage:raw_basic_processor", makes = "refinedstorage:basic_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Basic Processor"] = { name = "Basic Processor", kind = "io", item = "refinedstorage:raw_basic_processor", makes = "refinedstorage:basic_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "leave 16 string", tierKind = nil, disks = true },
   ["Brass Casing"] = { name = "Brass Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:brass_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Brass Ingot"] = { name = "Brass Ingot", kind = "mix", item = "minecraft:copper_ingot", makes = "create:brass_ingot", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Brass Sheet"] = { name = "Brass Sheet", kind = "io", item = "create:brass_ingot", makes = "create:brass_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
   ["Brick Stairs"] = { name = "Brick Stairs", kind = "io", item = "minecraft:stone_bricks", makes = "minecraft:stone_brick_stairs", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
-  ["Charcoal"] = { name = "Charcoal", kind = "io", item = "minecraft:oak_log", makes = "minecraft:charcoal", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
+  ["Charcoal"] = { name = "Charcoal", kind = "io", item = "minecraft:oak_log", makes = "minecraft:charcoal", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "stock 512", tierKind = nil, disks = false },
   ["Clay"] = { name = "Clay", kind = "own", item = nil, makes = "minecraft:clay_ball", also = nil, chests = 6, side = "left", su = 3072, times = 1, arm = false, width = 1, reserve = "no limit", tierKind = nil, disks = false, extra = { "minecraft:stick", "minecraft:mud", "minecraft:clay" }, idItems = { "minecraft:clay_ball", "minecraft:stick", "minecraft:mud" } },
   ["Cobblestone"] = { name = "Cobblestone", kind = "gen", item = nil, makes = "minecraft:cobblestone", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "minecraft:cobblestone" } },
   ["Copper Casing"] = { name = "Copper Casing", kind = "asm", item = "minecraft:stripped_oak_log", makes = "create:copper_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
@@ -212,17 +232,17 @@ local MODULES = {
   ["Diorite"] = { name = "Diorite", kind = "gen", item = nil, makes = "minecraft:diorite", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "minecraft:diorite" } },
   ["Dried Kelp"] = { name = "Dried Kelp", kind = "io", item = "minecraft:kelp", makes = "minecraft:dried_kelp", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
   ["Fast Alternators"] = { name = "Fast Alternators", kind = "power", item = nil, makes = nil, also = nil, chests = 0, side = "left", su = 32768, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
-  ["Glass"] = { name = "Glass", kind = "io", item = "minecraft:sand", makes = "minecraft:glass", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Glass"] = { name = "Glass", kind = "io", item = "minecraft:sand", makes = "minecraft:glass", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = true },
   ["Glowstone Dust"] = { name = "Glowstone Dust", kind = "crop", item = nil, makes = "mysticalagriculture:glowstone_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:glowstone_seeds" } },
   ["Gold Ingot"] = { name = "Gold Ingot", kind = "io", item = "create:crushed_raw_gold", makes = "minecraft:gold_ingot", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
   ["Golden Sheet"] = { name = "Golden Sheet", kind = "io", item = "minecraft:gold_ingot", makes = "create:golden_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
   ["Gravel"] = { name = "Gravel", kind = "io", item = "minecraft:cobblestone", makes = "minecraft:gravel", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
-  ["Gunpowder"] = { name = "Gunpowder", kind = "io", item = "create:crushed_raw_zinc", makes = "minecraft:gunpowder", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
-  ["Improved Proc."] = { name = "Improved Proc.", kind = "io", item = "refinedstorage:raw_improved_processor", makes = "refinedstorage:improved_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Gunpowder"] = { name = "Gunpowder", kind = "io", item = "create:crushed_raw_zinc", makes = "minecraft:gunpowder", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false, extra = { "create:zinc_nugget" } },
+  ["Improved Proc."] = { name = "Improved Proc.", kind = "io", item = "refinedstorage:raw_improved_processor", makes = "refinedstorage:improved_processor", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "leave 16 string", tierKind = nil, disks = true },
   ["Inferium Essence"] = { name = "Inferium Essence", kind = "crop", item = nil, makes = "mysticalagriculture:inferium_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:inferium_seeds" } },
-  ["Iron Nugget"] = { name = "Iron Nugget", kind = "io", item = "create:crushed_raw_iron", makes = "minecraft:iron_nugget", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
-  ["Iron Rod"] = { name = "Iron Rod", kind = "io", item = "minecraft:iron_ingot", makes = "createaddition:iron_rod", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
-  ["Iron Sheet"] = { name = "Iron Sheet", kind = "io", item = "minecraft:iron_ingot", makes = "create:iron_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
+  ["Iron Nugget"] = { name = "Iron Nugget", kind = "io", item = "create:crushed_raw_iron", makes = "minecraft:iron_nugget", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true, extra = { "minecraft:redstone" } },
+  ["Iron Rod"] = { name = "Iron Rod", kind = "io", item = "minecraft:iron_ingot", makes = "createaddition:iron_rod", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 1024", tierKind = nil, disks = false },
+  ["Iron Sheet"] = { name = "Iron Sheet", kind = "io", item = "minecraft:iron_ingot", makes = "create:iron_sheet", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 1024", tierKind = nil, disks = false },
   ["Kelp"] = { name = "Kelp", kind = "own", item = nil, makes = "minecraft:kelp", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 1, reserve = "no limit", tierKind = nil, disks = false },
   ["Lava"] = { name = "Lava", kind = "own", item = nil, makes = "minecraft:lava", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = false, width = 2, reserve = "no limit", tierKind = nil, disks = true },
   ["Light Blue Dye"] = { name = "Light Blue Dye", kind = "crop", item = nil, makes = "mysticalagriculture:dye_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:dye_seeds" } },
@@ -231,31 +251,31 @@ local MODULES = {
   ["Nether Quartz"] = { name = "Nether Quartz", kind = "io", item = "minecraft:diorite", makes = "minecraft:quartz", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true },
   ["Netherrack"] = { name = "Netherrack", kind = "gen", item = nil, makes = "minecraft:netherrack", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:netherrack" } },
   ["Oak Log"] = { name = "Oak Log", kind = "own", item = nil, makes = "minecraft:oak_log", also = nil, chests = 1, side = "left", su = 64, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false, extra = { "minecraft:oak_sapling", "minecraft:apple", "minecraft:stick" }, idItems = { "minecraft:oak_log", "minecraft:oak_sapling", "minecraft:apple" } },
-  ["Oak Planks"] = { name = "Oak Planks", kind = "io", item = "minecraft:stripped_oak_log", makes = "minecraft:oak_planks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Oak Planks"] = { name = "Oak Planks", kind = "io", item = "minecraft:stripped_oak_log", makes = "minecraft:oak_planks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "stock 256", tierKind = nil, disks = false },
   ["Obsidian"] = { name = "Obsidian", kind = "gen", item = nil, makes = "minecraft:obsidian", also = nil, chests = 1, side = nil, su = 0, times = 1, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:obsidian" } },
   ["Ochrum"] = { name = "Ochrum", kind = "gen", item = nil, makes = "create:ochrum", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = true, idItems = { "create:ochrum" } },
-  ["Paper"] = { name = "Paper", kind = "io", item = "minecraft:sugar_cane", makes = "minecraft:paper", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Paper"] = { name = "Paper", kind = "io", item = "minecraft:sugar_cane", makes = "minecraft:paper", also = nil, chests = 2, side = "left", su = 512, times = 1, arm = false, width = 1, reserve = "keep 32", tierKind = nil, disks = false },
   ["Powdered Obsidian"] = { name = "Powdered Obsidian", kind = "io", item = "minecraft:obsidian", makes = "create:powdered_obsidian", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
-  ["Precision Mech."] = { name = "Precision Mech.", kind = "asm", item = nil, makes = "create:precision_mechanism", also = nil, chests = 1, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false, extra = { "create:golden_sheet", "create:incomplete_precision_mechanism", "minecraft:gold_nugget", "create:cogwheel", "create:large_cogwheel", "create:shaft", "create:andesite_alloy", "minecraft:iron_nugget", "minecraft:clock" }, idItems = { "create:precision_mechanism", "create:incomplete_precision_mechanism", "minecraft:clock" } },
+  ["Precision Mech."] = { name = "Precision Mech.", kind = "asm", item = nil, makes = "create:precision_mechanism", also = nil, chests = 1, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "leave 64 oak planks", tierKind = nil, disks = false, extra = { "create:golden_sheet", "create:incomplete_precision_mechanism", "minecraft:gold_nugget", "create:cogwheel", "create:large_cogwheel", "create:shaft", "create:andesite_alloy", "minecraft:iron_nugget", "minecraft:clock" }, idItems = { "create:precision_mechanism", "create:incomplete_precision_mechanism", "minecraft:clock" } },
   ["Red Wool"] = { name = "Red Wool", kind = "own", item = nil, makes = "minecraft:red_wool", also = nil, chests = 3, side = "left", su = 768, times = 1, arm = false, width = 1, reserve = "no limit", tierKind = nil, disks = true, extra = { "minecraft:shears" }, idItems = { "minecraft:red_wool", "minecraft:shears" } },
   ["Redstone Essence"] = { name = "Redstone Essence", kind = "crop", item = nil, makes = "mysticalagriculture:redstone_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = true, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:redstone_seeds" } },
   ["Rose Quartz"] = { name = "Rose Quartz", kind = "asm", item = "create:rose_quartz", makes = "create:polished_rose_quartz", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = false },
   ["Sand"] = { name = "Sand", kind = "io", item = "minecraft:gravel", makes = "minecraft:sand", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = true, extra = { "minecraft:flint", "minecraft:clay_ball" } },
   ["Shaft"] = { name = "Shaft", kind = "io", item = "create:andesite_alloy", makes = "create:shaft", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
-  ["Silicon"] = { name = "Silicon", kind = "io", item = "minecraft:quartz", makes = "refinedstorage:silicon", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
+  ["Silicon"] = { name = "Silicon", kind = "io", item = "minecraft:quartz", makes = "refinedstorage:silicon", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 64", tierKind = nil, disks = true },
   ["Slime Essence"] = { name = "Slime Essence", kind = "crop", item = nil, makes = "mysticalagriculture:slime_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = true, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:slime_seeds" } },
   ["Slimeball"] = { name = "Slimeball", kind = "own", item = nil, makes = "minecraft:slime_ball", also = nil, chests = 1, side = "left", su = 1536, times = 1, arm = false, width = 2, reserve = "no limit", tierKind = nil, disks = true },
-  ["Smooth Stone"] = { name = "Smooth Stone", kind = "io", item = "minecraft:stone", makes = "minecraft:smooth_stone", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Smooth Stone"] = { name = "Smooth Stone", kind = "io", item = "minecraft:stone", makes = "minecraft:smooth_stone", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 64", tierKind = nil, disks = false },
   ["Stone"] = { name = "Stone", kind = "gen", item = nil, makes = "minecraft:stone", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "minecraft:stone" } },
-  ["Stone Bricks"] = { name = "Stone Bricks", kind = "io", item = "minecraft:stone", makes = "minecraft:stone_bricks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
-  ["Stone Slab"] = { name = "Stone Slab", kind = "io", item = "minecraft:stone", makes = "minecraft:stone_slab", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
-  ["String"] = { name = "String", kind = "io", item = "minecraft:red_wool", makes = "minecraft:string", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 256", tierKind = nil, disks = true },
-  ["Stripped Oak Log"] = { name = "Stripped Oak Log", kind = "io", item = "minecraft:oak_log", makes = "minecraft:stripped_oak_log", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
+  ["Stone Bricks"] = { name = "Stone Bricks", kind = "io", item = "minecraft:stone", makes = "minecraft:stone_bricks", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 64", tierKind = nil, disks = false },
+  ["Stone Slab"] = { name = "Stone Slab", kind = "io", item = "minecraft:stone", makes = "minecraft:stone_slab", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 64", tierKind = nil, disks = false },
+  ["String"] = { name = "String", kind = "io", item = "minecraft:red_wool", makes = "minecraft:string", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = true },
+  ["Stripped Oak Log"] = { name = "Stripped Oak Log", kind = "io", item = "minecraft:oak_log", makes = "minecraft:stripped_oak_log", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "always on", tierKind = nil, disks = false },
   ["Sturdy Sheet"] = { name = "Sturdy Sheet", kind = "asm", item = "create:powdered_obsidian", makes = "create:sturdy_sheet", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:unprocessed_obsidian_sheet" } },
   ["Sugar Cane"] = { name = "Sugar Cane", kind = "crop", item = nil, makes = "minecraft:sugar_cane", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = nil, disks = false },
   ["Terracotta"] = { name = "Terracotta", kind = "io", item = "minecraft:clay", makes = "minecraft:terracotta", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false },
   ["Train Casing"] = { name = "Train Casing", kind = "asm", item = "create:brass_casing", makes = "create:railway_casing", also = nil, chests = 2, side = "left", su = 256, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
-  ["Train Track"] = { name = "Train Track", kind = "asm", item = "minecraft:stone_slab", makes = "create:track", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "none", tierKind = nil, disks = false, extra = { "create:incomplete_track" } },
+  ["Train Track"] = { name = "Train Track", kind = "asm", item = "minecraft:stone_slab", makes = "create:track", also = nil, chests = 2, side = "left", su = 1024, times = 1, arm = false, width = 1, reserve = "leave 16 sturdy sheet", tierKind = nil, disks = false, extra = { "create:incomplete_track" } },
   ["Veridium"] = { name = "Veridium", kind = "gen", item = nil, makes = "create:veridium", also = nil, chests = 1, side = nil, su = 0, times = 4, arm = false, width = 1, reserve = "cap 4096", tierKind = "gen", disks = false, idItems = { "create:veridium" } },
   ["Wood Essence"] = { name = "Wood Essence", kind = "crop", item = nil, makes = "mysticalagriculture:wood_essence", also = nil, chests = 1, side = "left", su = 256, times = 1, arm = true, width = 2, reserve = "no limit", tierKind = "crop", disks = false, extra = { "mysticalagriculture:fertilized_essence" }, idItems = { "mysticalagriculture:wood_seeds" } },
   ["Zinc Ingot"] = { name = "Zinc Ingot", kind = "io", item = "create:crushed_raw_zinc", makes = "create:zinc_ingot", also = nil, chests = 2, side = "right", su = 384, times = 1, arm = false, width = 1, reserve = "keep 16", tierKind = nil, disks = false },
@@ -286,8 +306,8 @@ local list, byId, slotGrid, order = {}, {}, {}, {}
 local saved = { version = 2, slots = {}, wayfind = {}, cfg = {}, guard = true, sleep = true, stopped = false }
 local CFG_DEF = {
   idle = IDLE, full = FULL, room = ROOM, stuck = STUCK,
-  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM,
-  autoDetect = AUTO_DETECT, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN, rsBridge = RS_BRIDGE,
+  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM, diskFree = DISK_FREE, signWalk = SIGN_WALK, watchdog = WATCHDOG,
+  autoDetect = AUTO_DETECT, planLabels = PLAN_LABELS, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN, rsBridge = RS_BRIDGE,
   docMode = DOCTOR.mode, docHigh = DOCTOR.high, docLow = DOCTOR.low, docCrit = DOCTOR.crit,
   docShare = DOCTOR.share, docMinFree = DOCTOR.minFree, docKeepSafe = DOCTOR.keepSafe,
   valveEnabled = DOCTOR.valveEnabled, valveBarrel = DOCTOR.valveBarrel, valveRelay = DOCTOR.valveRelay,
@@ -299,6 +319,8 @@ local CFG_DEF = {
   stockEnabled = DOCTOR.stockEnabled, stockInterval = DOCTOR.stockInterval,
   stockScaffolding = DOCTOR.stockScaffolding, stockBambooBlock = DOCTOR.stockBambooBlock,
 }
+CFG_DEF.stockBatch = DOCTOR.stockBatch
+for _, e in ipairs(DOCTOR.stockList) do if e.goal then CFG_DEF[e.key] = e.goal end end
 local function cfg(k)
   local v = saved.cfg and saved.cfg[k]
   if v ~= nil then return v end
@@ -318,7 +340,7 @@ local doctor = {
   hogs = {}, manualHold = {}, autoHold = {},
   valve = { barrel = nil, relay = nil, brlItems = 0, incinActive = false, leverOn = false, ambiguousB = false, ambiguousR = false, primedRelay = nil, lastMsg = "Ready", busy = false, lastAutoAt = 0, candsB = {}, candsR = {} },
   verify = { running = false, stop = false, onlyFailed = false, done = 0, total = 0, pass = 0, fail = 0, skip = 0, cur = "", summary = "Not run yet", fails = {} },
-  stock = { items = {}, lastRun = 0, msg = "Idle" },
+  stock = { items = {}, size = {}, jobs = {}, lastRun = 0, msg = "Idle" },
   crystalSkip = {
     ["mysticalagriculture:prudentium_essence"] = true,
     ["mysticalagriculture:tertium_essence"] = true,
@@ -510,7 +532,7 @@ local function load()
   for i, row in ipairs(SLOTS) do
     local s = {
       i = i, id = row.id, floor = row.floor, row = row.row, col = row.col, far = row.far,
-      label = row.label, fixed = row.fixed,
+      label = row.label, fixed = row.fixed, plan = row.plan,
       on = true, seen = now(), curItems = {}, recentItems = {},
     }
     list[i] = s
@@ -651,7 +673,17 @@ local function detectSlot(s)
     end
     det = matchObs(hw, recent)
   end
-  if not det then return end
+  if not det then
+    -- nothing to go by yet: the floor plan's module, if the parts in the slot fit it. What the
+    -- chests show later wins, so a module that stands somewhere else gets its own name
+    local plan = s.plan and MODULES[s.plan]
+    if cfg("planLabels") and plan and not l.module and not l.source and hwMatches(plan, hw) then
+      l.module, l.source = s.plan, "plan"
+      dirty = true
+      rebuildOrder()
+    end
+    return
+  end
   if l.source ~= "manual" then
     if l.module ~= det or l.source ~= "auto" then
       l.module = det
@@ -785,6 +817,13 @@ local function readStore()
   local graceLim, chestsLim, diskRoomLim = cfg("diskGrace"), cfg("fullChests"), cfg("diskRoom")
   if fullLim >= 2 or not store then
     tight, stuck = false, false
+    return
+  end
+
+  -- the disks still have room: a full vault alone is no reason to stop anything
+  if rsOnline and (rsMaxDisk or 0) > 0 and (rsUsedDisk or 0) < rsMaxDisk * cfg("diskFree") then
+    tight, stuck = false, false
+    lastFill, lastVaultItems, diskSince, diskEst = store, vaultItems, nil, 0
     return
   end
 
@@ -1259,7 +1298,7 @@ function doctor.verifyOne(p, id)
   local cnt = ro.count or cfg("verifyCount")
   local tLim = ro.timeout or cfg("verifyTimeout")
   local t0 = now()
-  local ok, job, err = pcall(p.craftItem, { name = id, count = cnt })
+  local ok, job, err = doctor.order(p, { name = id, count = cnt })
   if not ok then return "fail", tostring(job):sub(1, 24) end
   if not job then return "fail", tostring(err or "rejected"):sub(1, 24) end
 
@@ -1346,6 +1385,7 @@ function doctor.verifyRun()
   for _, id in ipairs(todo) do
     if not running or vr.stop then break end
     vr.cur = shortId(id)
+    doctor.beat.doctor = now()
     local res, msg = doctor.verifyOne(p, id)
     vr.done = vr.done + 1
     rep[#rep + 1] = res:upper() .. " " .. id .. " " .. (msg or "")
@@ -1376,6 +1416,48 @@ function doctor.verifyRun()
   doctor.run()
 end
 
+-- Every craft goes through here, so the program knows which ones are still open
+doctor.open, doctor.beat, doctor.hung = {}, {}, { n = 0 }
+function doctor.order(p, what)
+  local ok, job, err = pcall(p.craftItem, what)
+  if ok and type(job) == "table" then table.insert(doctor.open, job) end
+  return ok, job, err
+end
+
+function doctor.openJobs()
+  for i = #doctor.open, 1, -1 do
+    for _, f in ipairs({ "isDone", "isJobDone", "isCanceled", "isJobCanceled", "isCalculationNotSuccessful" }) do
+      local job = doctor.open[i]
+      if job and job[f] and select(2, pcall(job[f])) == true then table.remove(doctor.open, i) end
+    end
+  end
+  return #doctor.open
+end
+
+-- Waits until no craft is open. true = safe to turn the computer off
+function doctor.finishJobs(limit)
+  local till, p = now() + limit, rsName and peripheral.wrap(rsName)
+  while doctor.openJobs() > 0 and now() < till do sleep(0.5) end
+  if #doctor.open > 0 then
+    for _, job in ipairs(doctor.open) do if job.cancel then pcall(job.cancel) end end
+    if p and p.cancelCraftingTasks then pcall(p.cancelCraftingTasks, {}) end
+    till = now() + 10
+    while doctor.openJobs() > 0 and now() < till do sleep(0.5) end
+  end
+  sleep(1)
+  return #doctor.open == 0
+end
+
+-- The computer keeps only 256 waiting events. When many devices connect at once, an answer can get lost and the
+-- part of the program that waits for it hangs for good. This finds such a part
+function doctor.stalled()
+  local limit = cfg("watchdog")
+  if limit <= 0 then return nil end
+  for name, at in pairs(doctor.beat) do
+    if now() - at > limit then return name end
+  end
+end
+
 function doctor.stockTick(force)
   local st = doctor.stock
   if not cfg("stockEnabled") then st.msg = "Off"; return end
@@ -1399,16 +1481,21 @@ function doctor.stockTick(force)
       elseif p.isCraftable and (select(2, pcall(p.isCraftable, { name = entry.id })) ~= true) then
         itemSt = "nopat"
       elseif p.craftItem then
-        local batch = math.min(goal - cur, 64)
-        local ok, job = pcall(p.craftItem, { name = entry.id, count = batch })
-        if ok and type(job) == "table" and job.isCalculationNotSuccessful and job.isCalculationNotSuccessful() and batch > 1 then
-          ok, job = pcall(p.craftItem, { name = entry.id, count = 1 })
+        -- The storage works out only after the order whether it has enough. So look at how the last
+        -- order went: refused = ask for a quarter of it next time, accepted = twice as much again
+        local size, last = st.size[entry.id] or 64, st.jobs[entry.id]
+        local refused = false
+        if type(last) == "table" and last.isCalculationNotSuccessful then
+          local good, bad = pcall(last.isCalculationNotSuccessful)
+          refused = good and bad == true
+          size = refused and math.floor(size / 4) or size * 2
         end
-        if ok and type(job) == "table" and job.isCalculationNotSuccessful and job.isCalculationNotSuccessful() then
-          itemSt = "miss"
-        elseif ok and job then
-          itemSt = "craft"
-          ordered = ordered + 1
+        size = math.max(1, math.min(size, cfg("stockBatch")))
+        local ok, job = doctor.order(p, { name = entry.id, count = math.min(goal - cur, size) })
+        st.size[entry.id], st.jobs[entry.id] = size, ok and job or nil
+        if ok and job then
+          itemSt = (refused and size == 1) and "miss" or "craft"
+          if itemSt == "craft" then ordered = ordered + 1 end
         else
           itemSt = "wait"
         end
@@ -1445,6 +1532,7 @@ end
 
 function doctor.loop()
   while running do
+    doctor.beat.doctor = now()
     if fs.exists("factory_cmd.txt") then
       local f = fs.open("factory_cmd.txt", "r")
       local body = f and f.readAll() or ""
@@ -1491,6 +1579,7 @@ local function docked(chest) return (ask(chest, "size") or 0) > 0 end
 local function counting()
   local last, at = {}, 0
   while running do
+    doctor.beat.counting = now()
     local group, others = {}, {}
     for _, s in ipairs(list) do
       local l = link(s)
@@ -1572,7 +1661,7 @@ local function choose()
       local firstIt = (mname and FIRSTS[mname]) or slotPriority(s) == "high"
       local diskIt = mod and mod.disks
       local sr = slotStoreRule(s)
-      local runDisk = sr == "keep" or (sr == "auto" and (diskIt or keepIt or firstIt))
+      local runDisk = sr == "keep" or (sr == "auto" and (not mod or diskIt or keepIt or firstIt))
       local runStuck = keepIt or (mname and FIRSTS[mname])
       local keepMin = slotKeepMin(s)
       local capMax = slotCapMax(s)
@@ -1634,6 +1723,7 @@ end
 local function control()
   local calm
   while running do
+    doctor.beat.control = now()
     exclusive(function()
       readPower()
       local want, off, nextOne = choose(), {}, nil
@@ -1664,6 +1754,7 @@ end
 local function watch()
   local round = 0
   while running do
+    doctor.beat.watch = now()
     readMachines()
     if round % 3 == 0 then
       readChests()
@@ -1692,6 +1783,7 @@ local function state(s)
   return "run"
 end
 
+local UI = {}
 local stateLabel = {}
 for _, pair in ipairs(means) do stateLabel[pair[1]] = pair[2] end
 stateLabel.none = "not connected"
@@ -1704,7 +1796,6 @@ local DIRECT = { top = true, bottom = true, left = true, right = true, front = t
 local function isSignMonitor(name, w)
   if name == "term" then return false end
   if signOwner[name] or saved.wayfind[name] then return true end
-  if not DIRECT[name] and w < 45 then return true end
   return false
 end
 
@@ -1723,11 +1814,30 @@ local function addShow(name, target, signOverride)
     docTab = prev and prev.docTab or "inspect",
     docCtrlOnly = prev and prev.docCtrlOnly or false,
     verPage = prev and prev.verPage or 1,
+    stockPage = prev and prev.stockPage or 1,
     pickPage = prev and prev.pickPage or 1,
     mode = prev and prev.mode or "card",
+    fresh = prev and prev.fresh or nil,
+    name = name, rowPage = prev and prev.rowPage or 1,
     isSign = (signOverride ~= nil) and signOverride or isSignMonitor(name, w),
     lastKey = nil,
   }
+end
+
+-- big text on the card, small text where there is a lot to read or tap
+function UI.signScale(name, show)
+  if saved.wayfind[name] or not cfg("signs") then return SIGN_SCALE end
+  if not signOwner[name] or show and (show.fresh or show.mode ~= "card") then return SIGN_DETAIL end
+  return SIGN_SCALE
+end
+
+function UI.rescale(show)
+  local monitor = peripheral.wrap(show.name)
+  local want = UI.signScale(show.name, show)
+  if monitor and monitor.setTextScale and math.abs(monitor.getTextScale() - want) > 0.01 then
+    monitor.setTextScale(want)
+    addShow(show.name, monitor, true)
+  end
 end
 
 local function findScreens()
@@ -1741,8 +1851,8 @@ local function findScreens()
       local w0, _ = monitor.getSize()
       local scale = (monitor.getTextScale and monitor.getTextScale()) or SCALE
       local w1 = w0 * scale
-      local sign = signOwner[name] ~= nil or saved.wayfind[name] ~= nil or (not DIRECT[name] and w1 < 25)
-      local wantScale = sign and SIGN_SCALE or SCALE
+      local sign = signOwner[name] ~= nil or saved.wayfind[name] ~= nil or (not DIRECT[name] and w1 < SIGN_WIDE * 10 + 4)
+      local wantScale = sign and UI.signScale(name, prevs[name]) or SCALE
       if not monitor.getTextScale or math.abs(scale - wantScale) > 0.01 then
         monitor.setTextScale(wantScale)
       end
@@ -1842,6 +1952,8 @@ local OPT = {
   room = { 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 },
   stuck = { 0.8, 0.85, 0.9, 0.95, 0.98, 0.99 },
   diskGrace = { 15, 30, 60, 120, 300 },
+  watchdog = { 0, 60, 120, 300, 600 },
+  diskFree = { 0, 0.5, 0.65, 0.8, 0.9, 0.95 },
   fullChests = { 0, 1, 2, 3, 4, 6 },
   keepMin = { 0, 16, 64, 256, 1024, 4096, 16384 },
   capMax = { 0, 64, 256, 1024, 4096, 16384, 65536 },
@@ -1859,8 +1971,9 @@ local OPT = {
   stockInterval = { 10, 15, 30, 60, 120 },
   stockScaffolding = { 0, 64, 128, 256, 512, 1024, 2048, 4096 },
   stockBambooBlock = { 0, 64, 128, 256, 512, 1024, 2048, 4096 },
+  stockBatch = { 16, 64, 128, 256, 512, 1024 },
 }
-local UI = {}
+for _, e in ipairs(DOCTOR.stockList) do OPT[e.key] = OPT[e.key] or OPT.stockScaffolding end
 
 local function fmtIdle(v)
   return v == 0 and "Off" or (v .. "s")
@@ -2120,6 +2233,7 @@ function UI.drawSlotControls(show, s, x, y, wide, maxY)
   return y - r0
 end
 
+UI.settingsRows = 16 -- the title, 14 settings and the buttons
 function UI.drawSettings(show, x, y, wide, maxY)
   local inner = wide - 2
   local bg = colors.gray
@@ -2154,17 +2268,24 @@ function UI.drawSettings(show, x, y, wide, maxY)
   stepRow("Vault room goal:", math.floor(cfg("room") * 100 + 0.5) .. "%", "room", colors.cyan)
   stepRow("Vault stuck lim:", math.floor(cfg("stuck") * 100 + 0.5) .. "%", "stuck", colors.red)
   stepRow("Default idle:", fmtIdle(cfg("idle")), "idle", colors.white)
+  local df = cfg("diskFree")
+  stepRow("Guard waits till disk:", df == 0 and "Off" or (math.floor(df * 100 + 0.5) .. "%"), "diskFree", colors.cyan)
   stepRow("Disk grace:", cfg("diskGrace") .. "s", "diskGrace", colors.white)
   local fc = cfg("fullChests")
   stepRow("Full chests arm:", fc == 0 and "Off" or tostring(fc), "fullChests", colors.white)
   togRow("Auto-detect:", "autoDetect")
+  togRow("Empty units by plan:", "planLabels")
+  togRow("Displays link in order:", "signWalk")
   togRow("Top overview:", "topInfo")
   togRow("Slot signs:", "signs")
   togRow("RS2 bridge:", "rsBridge")
+  local wd = cfg("watchdog")
+  stepRow("Watchdog:", (wd == 0 and "Off" or wd .. "s") .. (doctor.hung.n > 0 and "  (" .. doctor.hung.n .. "x " .. doctor.hung.name .. ")" or ""), "watchdog", colors.white)
 
   if y <= maxY then
     rowBg()
-    local bx = button(show, x + 2, y, "Reset defaults", { cmd = "cfgReset" }, false, colors.black)
+    local bx = button(show, x + 2, y, "Restart safely", { cmd = "restart" }, false, colors.black)
+    bx = button(show, bx, y, "Reset defaults", { cmd = "cfgReset" }, false, colors.black)
     button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
     y = y + 1
   end
@@ -2412,7 +2533,20 @@ function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
     button(show, bx, y, "+", { cmd = "cfgStep", key = "stockInterval", delta = 1 }, false, colors.black)
     y = y + 1
   end
-  for _, entry in ipairs(DOCTOR.stockList) do
+  if y <= maxY then
+    rowBg()
+    local bv = cfg("stockBatch")
+    write(show, x + 2, y, (big and "Most of one item per check: " or "Per check: ") .. bv, colors.white, bg)
+    local bx = button(show, x + inner - 7, y, "-", { cmd = "cfgStep", key = "stockBatch", delta = -1 }, false, colors.black)
+    button(show, bx, y, "+", { cmd = "cfgStep", key = "stockBatch", delta = 1 }, false, colors.black)
+    y = y + 1
+  end
+  -- the list is longer than most screens: pages, with room kept for the last two lines
+  local rows = math.max(1, maxY - 1 - y)
+  local pages = math.max(1, math.ceil(#DOCTOR.stockList / rows))
+  local page = math.min(show.stockPage or 1, pages)
+  for i = (page - 1) * rows + 1, math.min(#DOCTOR.stockList, page * rows) do
+    local entry = DOCTOR.stockList[i]
     if y > maxY - 2 then break end
     rowBg()
     local goal = cfg(entry.key) or 0
@@ -2437,6 +2571,7 @@ function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
   if y <= maxY then
     rowBg()
     local bx = button(show, x + 2, y, "Craft now", { cmd = "stockNow" }, false, colors.black)
+    if pages > 1 then bx = button(show, bx, y, (big and "More " or "") .. page .. "/" .. pages, { cmd = "stockPage", page = page % pages + 1 }, false, colors.black) end
     bx = button(show, bx, y, big and "Overflow" or "Valve", { cmd = "docTab", tab = "valve" }, false, colors.black)
     bx = button(show, bx, y, big and "Storage" or "Items", { cmd = "docTab", tab = "inspect" }, false, colors.black)
     button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
@@ -2677,7 +2812,7 @@ function UI.drawStaticTop(show, maxY, byFloor, freeCount)
       local st = state(s)
       if cnt[st] ~= nil then cnt[st] = cnt[st] + 1 end
       if flStats[s.floor] and flStats[s.floor][st] ~= nil then flStats[s.floor][st] = flStats[s.floor][st] + 1 end
-      if s.fixed or (l and l.source == "auto") then
+      if s.fixed or (l and (l.source == "auto" or l.source == "plan")) then
         autoN = autoN + 1
       elseif l and l.source == "manual" and mod then
         manN = manN + 1
@@ -3037,7 +3172,7 @@ local function drawMain(show, isTerm)
     local panelW = 44
     local px = 1
     local minPy = top + 1
-    local py = math.max(minPy, h - 13)
+    local py = math.max(minPy, h - 1 - UI.settingsRows) -- as low as it can go with every row on the screen
     local panelIdx = #show.zones + 1
     local used = UI.drawSettings(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
@@ -3106,7 +3241,11 @@ local function signContentKey(name, show)
     return table.concat(parts, "|")
   end
   local s = signOwner[name]
-  if not s then return "UNLINKED|" .. show.w .. "x" .. show.h end
+  if not s then
+    local free = UI.signSlot and UI.signSlot()
+    return "UNLINKED|" .. show.w .. "x" .. show.h .. (free and free.id or "")
+  end
+  if show.fresh or show.mode == "slot" then return "SLOT|" .. s.id .. (show.rowPage or 1) end
   local l, mod = link(s), slotMod(s)
   local st = state(s)
   local n, unit = rate(s)
@@ -3118,7 +3257,7 @@ local function signContentKey(name, show)
     tostring(n), tostring(unit), tostring(su(s)), tostring(l and l.suManual),
     tostring(slotPriority(s)), tostring(slotStoreRule(s)), tostring(slotKeep(s)),
     tostring(slotIdle(s)), tostring(slotFullStop(s)), tostring(side(s)),
-    tostring(slotKeepMin(s)), tostring(slotCapMax(s)), tostring(rsOnline),
+    tostring(slotKeepMin(s)), tostring(slotCapMax(s)), tostring(rsOnline), tostring(show.rowPage),
     rsOnline and mod and mod.makes and tostring(rsStock[mod.makes] or 0) or "",
     tostring(s.conflict or ""), tostring(curT and curT.name or ""),
   }, "|")
@@ -3151,6 +3290,89 @@ local function drawWayfindSign(show, floorNum)
   end
 end
 
+-- the pages of a small sign: a list with a few lines at a time, and one line of buttons below
+function UI.signRows(name, show, s)
+  local l, mod, st, rows = link(s), slotMod(s), state(s), {}
+  local function row(text, tint, ...) rows[#rows + 1] = { text, tint or colors.white, ... } end
+  local function step(text, tint, cmd, a, b) row(text, tint, { a or "-", { cmd = cmd, slot = s, delta = -1 } }, { b or "+", { cmd = cmd, slot = s, delta = 1 } }) end
+  if show.mode == "pick" then
+    row("Find it yourself", colors.lime, { cmd = "setAuto", slot = s, sign = true })
+    row("Nothing here", colors.orange, { cmd = "setFree", slot = s, sign = true })
+    for _, mname in ipairs(MODULE_NAMES) do
+      local cur = l and l.module == mname
+      row((cur and "\16" or "") .. mname, cur and colors.lime or colors.white, { cmd = "setMod", slot = s, name = mname, sign = true })
+    end
+  elseif show.mode == "tune" then
+    step("Prio " .. OPT.prioLbl[slotPriority(s)], nil, "prio", "<", ">")
+    step("Vault " .. OPT.storeLbl[slotStoreRule(s)], nil, "storeRule", "<", ">")
+    step("Sleep " .. fmtIdle(slotIdle(s)), nil, "idle")
+    if mod and mod.item then step("Keep " .. fmtLimit(slotKeepMin(s)), nil, "keepMin") end
+    if mod and mod.makes then step("Cap " .. fmtLimit(slotCapMax(s)), nil, "capMax") end
+    if works(s) then step("Side " .. side(s), nil, "relaySide", "<", ">") end
+    row("Stop all " .. (slotKeep(s) and "no" or "yes"), nil, { "Set", { cmd = "keep", slot = s } })
+    row("Full: " .. (slotFullStop(s) and "stop" or "run"), nil, { "Set", { cmd = "fullStop", slot = s } })
+    row(thousands(su(s)) .. " SU" .. (l and l.suManual and "*" or ""), nil, { "-", { cmd = "su", slot = s, delta = -64 } }, { "+", { cmd = "su", slot = s, delta = 64 } })
+    row("Measure SU again", colors.lightBlue, { cmd = "suAuto", slot = s })
+    row("Reset settings", colors.orange, { cmd = "resetSlot", slot = s })
+  else
+    if s.conflict then
+      row(s.conflict .. "?", colors.orange)
+      row("Wrong module?", colors.orange, { "Yes", { cmd = "useConflict", slot = s } }, { "No", { cmd = "keepConflict", slot = s } })
+    end
+    if works(s) then row(stateLabel[st] or st, colour[st], { (l and l.off) and "Start" or "Stop", { cmd = "toggle", slot = s } }) else row(stateLabel[st] or st, colour[st]) end
+    if st == "sleep" or st == "short" then row("Wake it up", colors.lightBlue, { cmd = "wake", slot = s }) end
+    if mod then
+      local n, unit = rate(s)
+      row("Makes " .. (n and (n .. unit .. "/min") or "?"))
+      if rsOnline and mod.makes then row("Stock " .. fmtCompact(rsStock[mod.makes] or 0), colors.cyan) end
+      if rsOnline and mod.item then row("Needs " .. shortId(mod.item), colors.lightGray); row(" of it: " .. fmtCompact(rsStock[mod.item] or 0), colors.lightGray) end
+      row(thousands(su(s)) .. " SU", colors.lightBlue)
+      local tier = tierInfo(s)
+      if tier then step(tier.name, nil, "tier") end
+    end
+    row("Settings...", colors.yellow, { cmd = "signMode", mode = "tune" })
+    if not s.fixed then row("What is here?...", colors.yellow, { cmd = "signMode", mode = "pick" }) end
+    row("Which slot?...", colors.yellow, { cmd = "signMode", mode = "slot" })
+  end
+  return rows
+end
+
+function UI.smallSign(name, show, s)
+  local w, h = show.w, show.h
+  if show.fresh or show.mode == "slot" then
+    write(show, 1, 1, "This sign is for", colors.lightGray)
+    write(show, 1, 2, "Floor " .. s.floor .. " Row " .. s.row, colors.yellow)
+    write(show, 1, 3, "Slot " .. s.col, colors.yellow)
+    local bx = button(show, 1, h, "<", { cmd = "signMove", name = name, slot = s, delta = -1 })
+    bx = button(show, bx, h, ">", { cmd = "signMove", name = name, slot = s, delta = 1 })
+    button(show, bx, h, "OK", { cmd = "signMode", mode = "card" }, true)
+    return
+  end
+  local rows, per = UI.signRows(name, show, s), h - 1
+  local pages = math.max(1, math.ceil(#rows / per))
+  show.rowPage = ((show.rowPage or 1) - 1) % pages + 1
+  for i = 1, per do
+    local r = rows[(show.rowPage - 1) * per + i]
+    if not r then break end
+    write(show, 1, i, r[1], r[2])
+    if r[3] and r[3].cmd then
+      show.zones[#show.zones + 1] = { x = 1, y = i, w = w, what = r[3] }
+    elseif r[3] then
+      local x = w + 2
+      for k = 3, #r do x = x - #r[k][1] - 3 end
+      write(show, x - 1, i, (" "):rep(w))
+      for k = 3, #r do x = button(show, x, i, r[k][1], r[k][2]) end
+    end
+  end
+  local bx = button(show, 1, h, "Back", { cmd = "signMode", mode = (show.mode == "tune" or show.mode == "pick") and slotMod(s) and "detail" or "card" }, true)
+  if pages > 1 then
+    bx = button(show, bx, h, "<", { cmd = "signPage", delta = -1 })
+    button(show, bx, h, ">", { cmd = "signPage", delta = 1 })
+    local t = show.rowPage .. "/" .. pages
+    write(show, w - #t + 1, h, t, colors.lightGray)
+  end
+end
+
 local function drawSign(name, show)
   local w, h = show.w, show.h
   if not cfg("signs") then
@@ -3164,7 +3386,21 @@ local function drawSign(name, show)
   if not s then
     fillLine(show, 1, colors.gray)
     write(show, 1, 1, " Unlinked sign", colors.yellow, colors.gray)
-    write(show, 2, 3, "Use Connect slots on PC", colors.lightGray)
+    write(show, 1, 2, "Whose is this?", colors.lightGray)
+    local free = UI.signSlot and UI.signSlot()
+    if free then button(show, 1, math.min(5, h), free.id .. "?", { cmd = "signMove", name = name, slot = free, delta = 0 }, true) end
+    return
+  end
+  if h < 9 and (show.fresh or show.mode ~= "card") then UI.smallSign(name, show, s); return end
+  if show.fresh or show.mode == "slot" then
+    fillLine(show, 1, colors.blue)
+    write(show, 1, 1, " Sign of slot", colors.white, colors.blue)
+    write(show, 2, 3, "Floor " .. s.floor .. "  Row " .. s.row .. "  Slot " .. s.col, colors.yellow)
+    write(show, 2, 4, s.id, colors.lightGray)
+    write(show, 2, 6, "Not right? Move it:", colors.lightGray)
+    local bx = button(show, 2, 7, "<", { cmd = "signMove", name = name, slot = s, delta = -1 })
+    button(show, bx, 7, ">", { cmd = "signMove", name = name, slot = s, delta = 1 })
+    button(show, 1, h, "OK", { cmd = "signMode", mode = "card" }, true)
     return
   end
 
@@ -3303,12 +3539,36 @@ local function drawSign(name, show)
     if works(s) then bx = button(show, bx, h, s.on and "Off" or "On", { cmd = "toggle", slot = s }, not (l and l.off)) end
     if not s.fixed then bx = button(show, bx, h, "Mod?", { cmd = "signMode", mode = "pick" }) end
     if l then bx = button(show, bx, h, "Tune", { cmd = "signMode", mode = "tune" }, slotRuleSummary(s) ~= nil) end
+    if w >= 34 then bx = button(show, bx, h, "Slot?", { cmd = "signMode", mode = "slot" }) end
     button(show, bx, h, "Back", { cmd = "signMode", mode = "card" })
+    return
+  end
+
+  local _, big = partnerOf(s)
+  if not mod and (big or not seen(s)) then
+    fillLine(show, 1, colors.gray)
+    write(show, 1, 1, big and "2nd half of" or "Free plot", colors.white, colors.gray)
+    write(show, 1, 2, big and big.name or "", colors.white)
+    write(show, 1, h, s.id, colors.lightGray)
+    show.zones[#show.zones + 1] = { x = 1, y = 1, w = w, h = h, what = { cmd = "signMode", mode = "slot" } }
     return
   end
 
   -- Card mode (default compact sign view); register fallback zone first so buttons override it
   show.zones[#show.zones + 1] = { x = 1, y = 1, w = w, h = h, what = { cmd = "signMode", mode = mod and "detail" or "pick" } }
+  if h < 9 then
+    local n, unit = rate(s)
+    fillLine(show, 1, hdrBg)
+    write(show, 1, 1, title, hdrFg, hdrBg)
+    write(show, 1, 2, stateLabel[st] or st, colour[st])
+    if s.conflict then write(show, 1, 3, s.conflict .. "?", colors.orange)
+    elseif not mod then write(show, 1, 3, "Tap to choose", colors.orange)
+    elseif n then write(show, 1, 3, n .. unit .. "/min", colors.white)
+    elseif rsOnline and mod.makes then write(show, 1, 3, "Stock " .. fmtCompact(rsStock[mod.makes] or 0), colors.cyan) end
+    if h > 3 and mod and rsOnline and mod.makes and n then write(show, 1, 4, "Stock " .. fmtCompact(rsStock[mod.makes] or 0), colors.cyan) end
+    if h > 4 then write(show, 1, 5, s.id, colors.lightGray) end
+    return
+  end
   write(show, 1, 2, (" State: " .. (stateLabel[st] or st)):sub(1, w), colour[st])
   local n, unit = rate(s)
   local rTxt = n and (n .. unit .. "/m") or "--"
@@ -3368,9 +3628,10 @@ end
 local function slotSummary(s)
   local l, mod = link(s), slotMod(s)
   local _, pmod = partnerOf(s)
-  if not l then
-    if pmod then return "(2nd half: " .. pmod.name .. ")", colors.lightGray end
-    return "(free)", colors.gray
+  if not l or not (l.relay or l.meter or l.module or #(l.chests or {}) > 0) then
+    local signed = l and l.sign and "[S] " or ""
+    if pmod then return signed .. "(2nd half: " .. pmod.name .. ")", colors.lightGray end
+    return signed .. "(free)", colors.gray
   end
   if s.gone or s.lost then return "not found, clear slot", colors.red end
   local bits = {}
@@ -3408,6 +3669,12 @@ local function draw(forceSigns)
   if UI.drawing then return end
   UI.drawing = true
   local ok, err = pcall(function()
+    for _, show in pairs(shows) do
+      if show.fresh and now() - show.fresh > SIGN_FRESH then
+        show.fresh = nil
+        UI.rescale(show)
+      end
+    end
     for name, show in pairs(shows) do
       if show.isSign then
         local key = signContentKey(name, show)
@@ -3504,8 +3771,45 @@ local function waitingFarm()
   end
 end
 
+-- the slot a new sign belongs to. Signs hang in every slot, second halves and free slots too, so they keep their own place in the list
+function UI.signSlot()
+  local s = list[choice]
+  if not cfg("signWalk") then return s end
+  if UI.picked and not s.fixed and not (link(s) and link(s).sign) then return s end
+  for i = 1, #list do
+    local t = list[((saved.signAt or 0) + i - 1) % #list + 1]
+    if not t.fixed and not (link(t) and link(t).sign) then return t end
+  end
+end
+
+function UI.putSign(name, s)
+  local old, l = signOwner[name], link(s)
+  if not l then l = { chests = {} }; saved.slots[s.id] = l end
+  local other = l.sign
+  if old and old ~= s and link(old) then
+    local o = link(old)
+    o.sign = other
+    if not (other or o.relay or o.meter or o.module or #(o.chests or {}) > 0) then saved.slots[old.id] = nil end
+  end
+  l.sign = name
+  known[name] = s.id
+  if other and old then known[other] = old.id end
+  for i, t in ipairs(list) do if t == s then saved.signAt = i end end
+  rebuildSignOwners()
+end
+
 local function add(name, kind)
   if known[name] then return end
+  if kind == "sign" and cfg("signWalk") then
+    local s = UI.signSlot()
+    if not s then return end
+    UI.putSign(name, s)
+    UI.picked = nil
+    if not shows[name] then findScreens() end
+    if shows[name] then shows[name].fresh = now(); UI.rescale(shows[name]) end
+    message = s.id .. " has a sign now"
+    return
+  end
   local s = list[choice]
   local l = link(s)
   local mod = slotMod(s)
@@ -3563,7 +3867,7 @@ local function arrived(names)
   for s in pairs(new) do
     if complete(s) and works(s) then toMeasure[#toMeasure + 1] = s end
   end
-  if new[list[choice]] and complete(list[choice]) then nextFree() end
+  if new[list[choice]] and slotMod(list[choice]) and complete(list[choice]) then nextFree() end
 end
 
 local function measuring()
@@ -3897,8 +4201,12 @@ local function act(what, show)
       show.verPage = math.max(1, (show.verPage or 1) - 1)
     elseif cmd == "verNext" then
       show.verPage = math.min(what.pages or 1, (show.verPage or 1) + 1)
+    elseif cmd == "stockPage" then
+      show.stockPage = what.page
     elseif cmd == "stockNow" then
       doctor.stockTick(true)
+    elseif cmd == "restart" then
+      doctor.reboot, running = true, false
     elseif cmd == "cfgReset" then
       saved.cfg = {}
       learnKnown()
@@ -3952,12 +4260,23 @@ local function act(what, show)
         l.tier = math.max(1, math.min(totT, idx + what.delta))
         save()
       end
+    elseif cmd == "signMove" then
+      local at = 1
+      for i, t in ipairs(list) do if t == s then at = i end end
+      if what.delta ~= 0 then repeat at = (at - 1 + what.delta) % #list + 1 until not list[at].fixed end
+      UI.putSign(what.name, list[at])
+      show.fresh = now()
+      save()
+    elseif cmd == "signPage" then
+      show.rowPage = (show.rowPage or 1) + what.delta
     elseif cmd == "signMode" then
+      show.fresh, show.rowPage = nil, 1
       show.mode = what.mode or "card"
       if show.mode == "pick" then show.pickPage = 1 end
     end
   elseif type(what) == "number" then
     choice = what
+    UI.picked = true
   elseif what == "stop" then
     saved.stopped = not saved.stopped
     save()
@@ -3972,6 +4291,7 @@ local function act(what, show)
     screen, choice = "menu", 1
   elseif what == "connect" then
     screen, choice, scroll, message = "connect", #list, 0, nil
+    UI.picked = nil
     nextFree()
   elseif what == "main" then
     screen = "main"
@@ -4016,6 +4336,7 @@ local function pressed(show, x, y)
     local h = z.h or 1
     if y >= z.y and y < z.y + h and x >= z.x and x < z.x + z.w then
       act(z.what, show)
+      if show.isSign then UI.rescale(show) end
       return
     end
   end
@@ -4023,6 +4344,7 @@ local function pressed(show, x, y)
     show.open, show.pick, show.tune, show.settings, show.doctor = nil, nil, nil, false, false
   elseif show.isSign and show.mode ~= "card" then
     show.mode = "card"
+    UI.rescale(show)
   end
 end
 
@@ -4034,11 +4356,20 @@ function UI.refresh()
 end
 
 local function listen()
-  local new, newTimer, left = {}, nil, {}
+  local new, newTimer, left, pulse = {}, nil, {}, -99
   draw(true)
   while running do
     local event, a, b, c = os.pullEventRaw()
     local redraw = true
+    if now() - pulse > 10 then
+      pulse = now()
+      os.startTimer(11) -- so that this check comes round even if all other timers are lost
+    end
+    local hung = doctor.stalled()
+    if hung then
+      doctor.hung.n, doctor.hung.name = doctor.hung.n + 1, hung
+      return
+    end
     if event == "timer" and a == newTimer then
       if screen == "connect" then arrived(new) end
       new = {}
@@ -4053,8 +4384,8 @@ local function listen()
         if a == keys.left then act("back", shows.term) elseif a == keys.right then act("next", shows.term) end
       else
         local last = screen == "menu" and #menuRows() or #list
-        if a == keys.up then choice = math.max(1, choice - 1) end
-        if a == keys.down then choice = math.min(last, choice + 1) end
+        if a == keys.up then choice, UI.picked = math.max(1, choice - 1), true end
+        if a == keys.down then choice, UI.picked = math.min(last, choice + 1), true end
         if a == keys.enter and screen == "menu" then act(menuRows()[choice][2], shows.term) end
         if a == keys.delete and screen == "connect" then act("forget") end
       end
@@ -4066,6 +4397,8 @@ local function listen()
       new[#new + 1] = a
       newTimer = os.startTimer(0.2)
       if peripheral.hasType(a, "monitor") then findScreens() end
+    elseif event == "monitor_resize" and shows[a] and shows[a].isSign and peripheral.isPresent(a) and peripheral.call(a, "getSize") == shows[a].w then
+      redraw = false -- that was our own change of the text size
     elseif event == "peripheral_detach" or event == "monitor_resize" then
       redraw = shows[a] ~= nil
       if event == "peripheral_detach" then left[a] = now() end
@@ -4120,6 +4453,22 @@ end
 -- ---- start
 
 load()
+-- After a server start the devices come one by one, for some seconds. Reading them before they are all there loses answers
+if SETTLE > 0 then
+  print("Waiting for the cables...")
+  local count, timer, till = -1, os.startTimer(0), now() + 60
+  while now() < till do
+    local event, a = os.pullEvent()
+    if event == "timer" and a == timer then
+      local n, all = #peripheral.getNames(), true
+      for _, l in pairs(saved.slots) do
+        if type(l) == "table" and l.relay and not peripheral.isPresent(l.relay) then all = false end
+      end
+      if n == count and (all or now() > till - 30) then break end
+      count, timer = n, os.startTimer(SETTLE)
+    end
+  end
+end
 learnKnown()
 findScreens()
 readPower()
@@ -4135,7 +4484,13 @@ do
 end
 if next(saved.slots) == nil then act("connect") end
 
-local ok, problem = pcall(parallel.waitForAny, listen, UI.refresh, control, watch, counting, measuring, doctor.loop)
+local ok, problem, before
+repeat
+  before, taken = doctor.hung.n, false
+  for _, name in ipairs({ "control", "watch", "counting", "doctor" }) do doctor.beat[name] = now() end
+  ok, problem = pcall(parallel.waitForAny, listen, UI.refresh, control, watch, counting, measuring, doctor.loop)
+until not (ok and running and doctor.hung.n > before)
+running = false
 save()
 local jobs, waiting = {}, 0
 for _, s in ipairs(list) do
@@ -4164,5 +4519,14 @@ term.setBackgroundColour(colors.black)
 term.setTextColour(colors.white)
 term.clear()
 term.setCursorPos(1, 1)
+if doctor.openJobs() > 0 then print("Waiting for " .. #doctor.open .. " crafts to finish. Do not turn the computer off yet...") end
+local safe = doctor.finishJobs(60)
+if not safe then
+  term.setTextColour(colors.red)
+  print("A craft is still open. Do NOT restart or break this computer now, that can crash the server. Wait until the storage is done")
+  term.setTextColour(colors.white)
+elseif doctor.reboot then
+  os.reboot()
+end
 if not ok then error(problem, 0) end
 print("Factory stopped. The machines run on, except the ones you switched off" .. (waiting > 0 and " and " .. waiting .. " that had no power." or "."))
