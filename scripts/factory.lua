@@ -1,7 +1,7 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
 -- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
-local version = "0.6.6"
+local version = "0.6.7"
 
 -- Settings you can change
 local SCALE = 1            -- text size on the main monitor
@@ -12,6 +12,13 @@ local SIGN_WIDE = 3        -- a monitor up to this many blocks wide is a sign, a
 local IDLE = 120           -- seconds without ingredients before a machine goes to sleep
 local FIRST = { "Fast Alternators", "Oak Log", "Charcoal" } -- these get power first, then slots in order
 local KEEP = { ["Fast Alternators"] = true }                -- "Stop all" leaves these on: they run the storage
+local FUEL = {             -- keeps the boiler burning: a big one takes about 13 charcoal a minute, the trees alone give 9 logs
+  units = { "Oak Log", "Charcoal", "Wood Essence" }, -- while fuel is low no guard pauses these, and they get power right after FIRST
+  low = 2048,              -- fuel is low below this many charcoal + logs + logs the essence would make (0 = off)
+  worth = { ["minecraft:charcoal"] = 1, ["minecraft:oak_log"] = 1, ["mysticalagriculture:wood_essence"] = 16 / 3 },
+  spare = { "Stripped Oak Log" }, -- these use the same logs, and wait from below `reserve` charcoal until there is twice that
+  reserve = 128,           -- (0 = they never wait)
+}
 local WINDOW = 15          -- seconds it counts a group of machines before it goes on to the next group
 local GROUP = 12           -- machines in a group. It looks at them every tick, so more cost the server more
 local FILE = ".factory"    -- remembers slot links, modules, what you switched off, and measured loads
@@ -44,8 +51,9 @@ local DOCTOR = {           -- Storage Doctor, Overflow Valve, Pattern Verifier &
   valveRelay = "",         -- wired peripheral name of incinerator relay ("" = auto-discover unlinked relay)
   valveSide = "front",     -- relay output side wired to the incinerator piston-torch block
   valveBatch = 256,        -- default items per manual or auto overflow dump
-  valveAutoDump = 0,       -- RS2 fill fraction to auto-dump top non-keep hog (0 = manual dump only)
+  valveAutoDump = 0,       -- RS2 fill fraction above which it dumps the biggest stock by itself, down to 5% below it (0 = manual only)
   valveKeep = 4096,        -- minimum RS2 count kept in storage when dumping excess
+  valveAutoBurn = true,    -- true: an auto-dump opens the lava itself and closes it afterwards; false: it only drops the items
   valveIncin = false,      -- true: retract floor to burn drops in lava; false: safe solid floor pickup
   -- Live Pattern Craft Verifier
   verifyEnabled = true,    -- true: enable live pattern craft verification via RS Bridge
@@ -290,6 +298,9 @@ local MODULE_NAMES = {
 
 local FIRSTS = {}
 for _, name in ipairs(FIRST) do FIRSTS[name] = true end
+FUEL.is, FUEL.waits = {}, {}
+for _, name in ipairs(FUEL.units) do FUEL.is[name] = true end
+for _, name in ipairs(FUEL.spare) do FUEL.waits[name] = true end
 
 local colour = {
   run = colors.lime, sleep = colors.lightGray, power = colors.orange, hand = colors.red,
@@ -312,7 +323,7 @@ local CFG_DEF = {
   docShare = DOCTOR.share, docMinFree = DOCTOR.minFree, docKeepSafe = DOCTOR.keepSafe,
   valveEnabled = DOCTOR.valveEnabled, valveBarrel = DOCTOR.valveBarrel, valveRelay = DOCTOR.valveRelay,
   valveSide = DOCTOR.valveSide, valveBatch = DOCTOR.valveBatch, valveAutoDump = DOCTOR.valveAutoDump,
-  valveKeep = DOCTOR.valveKeep, valveIncin = DOCTOR.valveIncin,
+  valveKeep = DOCTOR.valveKeep, valveIncin = DOCTOR.valveIncin, valveAutoBurn = DOCTOR.valveAutoBurn,
   verifyEnabled = DOCTOR.verifyEnabled, verifyMode = DOCTOR.verifyMode, verifyCount = DOCTOR.verifyCount,
   verifyTimeout = DOCTOR.verifyTimeout, verifySkipCrystals = DOCTOR.verifySkipCrystals,
   verifyAutoCancel = DOCTOR.verifyAutoCancel,
@@ -459,6 +470,15 @@ local function rebuildOrder()
     for _, s in ipairs(list) do
       local mod = slotMod(s)
       if mod and mod.name == name and slotPriority(s) == "high" and not taken[s] then
+        order[#order + 1] = s
+        taken[s] = true
+      end
+    end
+  end
+  for _, name in ipairs(FUEL.low > 0 and FUEL.units or {}) do
+    for _, s in ipairs(list) do
+      local mod = slotMod(s)
+      if mod and mod.name == name and slotPriority(s) ~= "low" and not taken[s] then
         order[#order + 1] = s
         taken[s] = true
       end
@@ -973,6 +993,17 @@ local function readRS()
   doctor.feStored, doctor.feCap, doctor.fluidUsed, doctor.fluidCap = feS, feC, flU, flC
 end
 
+-- Is there too little fuel for the boiler? Without the RS Bridge nobody knows, so the answer is yes:
+-- better some wood too much than a boiler that goes out. Off again at one and a half times the limit.
+function doctor.fuelLow()
+  if FUEL.low <= 0 then return false end
+  if not rsOnline then return true end
+  local have = 0
+  for id, worth in pairs(FUEL.worth) do have = have + (rsStock[id] or 0) * worth end
+  doctor.noFuel = have < FUEL.low * (doctor.noFuel and 1.5 or 1)
+  return doctor.noFuel
+end
+
 function doctor.isProtected(s, critMode)
   if not works(s) then return true end
   local l, mod = link(s), slotMod(s)
@@ -982,6 +1013,7 @@ function doctor.isProtected(s, critMode)
   -- What always gets power first (the fuel for the boiler) must not be paused either: without
   -- charcoal the boiler goes out, and then everything stands still.
   if slotKeep(s) or slotPriority(s) == "high" then return true end
+  if FUEL.is[mod.name] and doctor.fuelLow() then return true end
   -- Even in a full storage the disks' own ingredients go on while there are few of them: without
   -- them there is never a new disk, and nothing would ever start again.
   if cfg("docKeepSafe") and mod.disks and (not critMode or (mod.makes and (rsStock[mod.makes] or 0) < 1024)) then return true end
@@ -1174,7 +1206,7 @@ end
 function doctor.valveSync()
   local v = doctor.valve
   local barrel, relay = doctor.findValve()
-  local pcIncin = cfg("valveEnabled") and (cfg("valveIncin") == true)
+  local pcIncin = cfg("valveEnabled") and (cfg("valveIncin") == true or now() < (v.burnUntil or 0))
   local sideV = cfg("valveSide") or "front"
   if relay then
     v.leverOn = (not pcIncin) and (ask(relay, "getInput", sideV) == true) or false
@@ -1208,7 +1240,14 @@ function doctor.valveSync()
   local ad = cfg("valveAutoDump")
   if cfg("valveEnabled") and ad > 0 and rsOnline and barrel and not v.busy and (now() - (v.lastAutoAt or 0) >= 10) then
     local rsCap = (rsMaxDisk or 0) + (rsMaxExt or 0)
-    if rsCap > 0 and (rsUsedDisk / rsCap) >= ad then
+    local fill = rsCap > 0 and rsUsedDisk / rsCap or 0
+    v.dumping = fill >= (v.dumping and ad - 0.05 or ad)
+    if v.dumping and cfg("valveAutoBurn") and relay then
+      -- open the floor for this dump and the next one, and drop nothing before it is open
+      v.burnUntil = now() + 30
+      if not v.incinActive then return end
+    end
+    if v.dumping then
       local keep = cfg("valveKeep")
       for _, h in ipairs(doctor.hogs) do
         if h.count > math.max(64, keep) and not h.id:find("^refinedstorage:") and not h.id:find("crystal") then
@@ -1652,7 +1691,15 @@ local function overloaded() return power.meter and power.load > power.cap end
 
 local function choose()
   local want, room = {}, math.huge
-  if saved.guard and power.meter then
+  -- A Stressometer that shows nothing at all is not turning: its shaft is cut, or there is no power.
+  -- Then nobody knows what fits, so only the few small units that make the fuel run.
+  local blind = saved.guard and power.meter and power.cap <= 0
+  local fuelLow = doctor.fuelLow()
+  -- They go on at twice the reserve, so that they don't switch on and off all the time.
+  if rsOnline then
+    doctor.woodShort = (rsStock["minecraft:charcoal"] or 0) < FUEL.reserve * (doctor.woodShort and 2 or 1)
+  end
+  if saved.guard and power.meter and not blind then
     local rest = power.load
     for _, s in ipairs(list) do if works(s) and s.on then rest = rest - su(s) end end
     room = power.cap - math.max(0, rest)
@@ -1664,9 +1711,10 @@ local function choose()
       local keepIt = slotKeep(s)
       local firstIt = (mname and FIRSTS[mname]) or slotPriority(s) == "high"
       local diskIt = mod and mod.disks
+      local fuelIt = mname and fuelLow and FUEL.is[mname]
       local sr = slotStoreRule(s)
-      local runDisk = sr == "keep" or (sr == "auto" and (not mod or diskIt or keepIt or firstIt))
-      local runStuck = keepIt or (mname and FIRSTS[mname])
+      local runDisk = sr == "keep" or (sr == "auto" and (not mod or diskIt or keepIt or firstIt or fuelIt))
+      local runStuck = keepIt or (mname and FIRSTS[mname]) or fuelIt
       local keepMin = slotKeepMin(s)
       local capMax = slotCapMax(s)
       local lowIng = rsOnline and mod and mod.item and keepMin > 0 and (rsStock[mod.item] or 0) < keepMin
@@ -1687,11 +1735,11 @@ local function choose()
         s.why = "sleep"
       elseif slotFullStop(s) and s.full then
         s.why = "full"
-      elseif lowIng then
+      elseif lowIng or (mname and rsOnline and doctor.woodShort and FUEL.waits[mname]) then
         s.why = "short"
       elseif atCap then
         s.why = "cap"
-      elseif su(s) > room then
+      elseif su(s) > room or (blind and not (mname and FUEL.is[mname])) then
         s.why = "power"
       else
         s.why = nil
@@ -1744,7 +1792,7 @@ local function control()
         if works(s) then
           if s.on and not want[s] then
             off[#off + 1] = function() set(s, false) end
-          elseif not s.on and want[s] and not nextOne and not (saved.guard and power.meter and power.load + su(s) > power.cap) then
+          elseif not s.on and want[s] and not nextOne and not (saved.guard and power.meter and power.cap > 0 and power.load + su(s) > power.cap) then
             nextOne = s
           end
         end
@@ -1977,7 +2025,7 @@ local OPT = {
   docMinFree = { 0, 4096, 8192, 16384, 32768, 65536, 131072 },
   valveSide = { "left", "right", "front", "back", "top", "bottom" },
   valveBatch = { 64, 256, 1024, 4096 },
-  valveAutoDump = { 0, 0.75, 0.85, 0.90, 0.95 },
+  valveAutoDump = { 0, 0.60, 0.70, 0.75, 0.85, 0.90, 0.95 },
   valveKeep = { 0, 256, 1024, 4096, 16384, 65536 },
   verifyCount = { 1, 2, 4, 8 },
   verifyTimeout = { 5, 10, 20, 30, 60 },
