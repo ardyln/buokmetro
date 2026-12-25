@@ -124,9 +124,74 @@ After a server restart or an unloaded chunk, put the turtle back on its start sp
 
 The wall block, the barrel and the waiting time can be changed at the top of the script.
 
+## Growth tracker ([`scripts/growth.lua`](../scripts/growth.lua), `v0.1.0`)
+
+A checklist for [building the factory](ontogenesis.md). It knows all 155 steps and 45 upgrades, in printing order. Works on a turtle or a computer, alone or together with `factory.lua`.
+
+```
+wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth.lua
+wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth_data.lua
+growth
+```
+
+At the first start it asks for the corner of the factory (lowest X and Z, and Y of the ground floor).
+
+| Page | What it shows |
+|---|---|
+| **Next** | The next print: file, position and rotation for the Schematic, what to **Bring**, what to do **By hand**, which storage blocks to **Set**. **Done** goes on to the next one |
+| **Steps** | All steps. `x` stands, `>` is next. Click one to open it. **All before** ticks off everything up to there |
+| **Upgrades** | What can wait: accelerators, Seed Reprocessor, second lanes, Diamond Generators, displays |
+
+Keys: `N` next, `S` steps, `U` upgrades, `1` to `4` the pages of a step, `D` done, `C` check, `Q` quit, arrows to scroll.
+
+### A turtle that looks by itself
+
+A turtle with a **Geo Scanner** (Advanced Peripherals) has a **Check** button. It flies to the plot, looks 8 blocks around itself, compares what it sees with the schematic, and flies home. It counts accelerators one by one (`10/16`).
+
+- **Home:** put the turtle at `dx 32, dy 0, dz 44` from the corner, in the print yard. Its flights start and end there. `HOME` at the top of the script changes that.
+- **Fuel:** put charcoal in the turtle. One look takes 1 to 5 pieces, **Check all** about 20 and 11 minutes. It says so when it needs more, and does not leave without enough.
+- It has no pickaxe and never breaks or places anything. If something is in its way it waits 10 seconds, then turns back.
+- If the server stops while it is in the air, it finds its way home when you start `growth` again.
+- It never takes the mark off a print by itself: what is marked but not there it only reports. Only accelerators are counted anew each time.
+
+A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v010).
+
+### Sharing the list
+
+Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
+
+## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.1.0`)
+
+Supplies the Schematicannons of [parts 2 to 5](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), before there is a storage. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
+
+> New, and tested only for the first prints of part 2 so far.
+
+It runs on a **turtle with a Crafting Table and a Wireless Modem**, in the yard (`early_yard.nbt`) at `dx 36, dy 0, dz -5` from the corner of the factory:
+
+```
+wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth.lua
+wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth_data.lua
+wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth_make.lua
+wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth_build.lua
+growth origin <X> <Y> <Z>
+growth_build
+```
+
+| Page | What it shows | Keys |
+|---|---|---|
+| **1 Prints** | The four cannons and what each waits for | `Enter` loads the next print, `P` pause, `X` takes a print off |
+| **2 Bring** | What nothing in the factory makes yet: put it into the yard's chests | |
+| **3 By hand** | Water, lava, planting, clutches | `Enter` done |
+| **4 Links** | Modems to right-click | `L` shows them one after the other, `O` one more chest to take goods from, `C` one more storage chest |
+
+- **First of all** press `4`, then `L`, and right-click the modems it names.
+- **Cobblestone and andesite:** link the chest of your [Block Generator Turtle](#block-generator-turtle-scriptsblockgen_turtlelua-v020) with `O`.
+- **After a restart** start `growth_build` again, it remembers everything. Computers on the cable that a hanging server switched off are switched on again (`WAKE`).
+- The numbers at the top of the script can be changed: how much to keep (`CAP`), what the furnaces burn (`BURN`), whether finished prints are ticked off (`MARK`), and more.
+
 ## Factory Control
 
-[`scripts/factory.lua`](../scripts/factory.lua), `v0.6.7`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
+[`scripts/factory.lua`](../scripts/factory.lua), `v0.7.0`. For the computer in the storage room of the [factory floor plan](https://ardyln.github.io/buokmetro/floors/). It keeps track of **slots** rather than fixed machine locations: each building slot owns its wired peripherals, while module types carry their ingredients, reserves, power defaults, and upgrade tiers. If you swap modules between plots, the program re-detects them from their chests or lets you pick on a slot's sign without re-wiring. Tested in the game with all floors running (Create 6.0.10, CC:Tweaked 1.120.2, Refined Storage 2.0.9, Advanced Peripherals 0.7.62b).
 
 ### Restarts and server stops
 
@@ -172,6 +237,7 @@ With `TOP_INFO = true` on the 8 × 6 monitor, the upper out-of-reach rows displa
   - **Patterns** (`Tests` on narrow screens): Configurable live pattern verifier across all `174` RS2 autocrafting patterns (**Test all**, **Retry failed**, **Stop**, **Cancel jobs**, paginated results, `verify_report.txt`, plus writing `verify_run` / `valve_status` / `valve_incin_on` / `valve_incin_off` / `stock_now` to `factory_cmd.txt` on any computer—or `/computercraft queue <id> ...` on a Command Computer). Supports **Craft test** (`rs_bridge.craftItem`, checking both completion flags and immediate RS2 stock-delta so 1-tick crafting-table completions under AP `0.7.62b` are caught accurately) and **Check only** (`isCraftable`), configurable amount (`verifyCount`), timeout (`verifyTimeout`), skipping infusion-crystal essence tiers (`verifySkipCrystals`), and auto-canceling unfinished tasks (`verifyAutoCancel`).
   - **Auto-Stock** (`Stock` on narrow screens; **off by default**, see [Restarts](#restarts-and-server-stops)): Configurable periodic Auto-Stock (`stockEnabled`, `stockInterval` default `30 s`, `stockBatch` default `256`) that orders RS2 crafts whenever stock dips below target: scaffolding (`256`), redstone (`1024`), oak logs, copper, gold and zinc ingots (`512` each), bamboo blocks (`0` = off). The factory runs without it: the Exporters with an Autocrafting Upgrade order what their machines need. When the storage refuses an order because something is missing, the next one is a quarter as big; when it goes through, twice as big. More items can be added to `stockList` at the top of the script. Leave out what an Exporter orders for its own machine (iron ingots, clay, rose quartz, raw processors), with **Craft now** for immediate execution.
   - **Rules:** Live tuning for `DOCTOR.mode` (`Auto-pause mode`), `high` (`Pause hogs above`, `80%`), `low` (`Resume hogs below`, `65%`), `crit` (`Stop all above`, `92%`), `share` (`Max share per item`, `15%`), `minFree` (`Keep free space`, `16k`), and `keepSafe` (`Protect 64k disks`), plus **Reset defaults**.
+- **Growth:** Tap **Growth** on the bottom bar for the [Growth tracker](#growth-tracker-scriptsgrowthlua-v010): the next print, the open upgrades with what the storage lacks for each, and all steps. The program ticks off what it can see by itself: linked modules, the storage, the big boiler, the disk places and the displays. A mark you set by hand is never changed that way. The drop-down of a module shows its next upgrade. It needs `growth.lua` and `growth_data.lua` beside the program. Off: `GROWTH = false` or **Growth page** in Settings.
 - **Settings (factory-wide):** Tap **Settings** (**Cfg** on narrow screens) on the bottom bar to adjust and save `FULL`, `ROOM`, `STUCK`, default `IDLE`, `DISK_GRACE`, `FULL_CHESTS`, `AUTO_DETECT`, `TOP_INFO`, `SIGNS`, and `RS_BRIDGE` directly in `.factory` (with **Reset defaults** to return to the script-top values).
 - Set `DROPDOWN = false` at the top of the script to make tapping a row toggle the machine directly.
 

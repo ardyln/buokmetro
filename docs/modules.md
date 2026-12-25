@@ -169,7 +169,7 @@ Only the machine in the middle should be new. 70 of the 78 machines are one of f
 |---|---|---|
 | Some trees were never cut | At 64 rpm the arm jumps past them | 16 rpm for the tree arm |
 | Crops popped off once the next floor was built | The ceiling took the light | Torches or lanterns in the field, with light 9 or more everywhere |
-| Farms gave almost nothing | Plants are slow | A growth accelerator under every plant, about 8 times as fast. The trees first |
+| Farms gave almost nothing | Plants are slow | A growth accelerator under every plant, about 8 times as fast. The trees first. Two under each plant are faster still, see [below](#growth-accelerators-add-up) |
 | Wood was short everywhere | Trees give 9 logs a minute, even with accelerators | Wood Essence: 3 make 16 logs, about 5 times the trees |
 | No slimes came | They only appear in a slime chunk | Look for one first. Only the smallest slimes drop slime balls |
 | The slime farm stopped although nothing had changed | Somebody stood in the same place for hours. Monsters that walk to the edge of the loaded area freeze there, never disappear, and count towards the limit of 70. With 85 of them nothing new appeared anywhere | Walk away and come back, or log in again. A lit area around the factory helps |
@@ -256,7 +256,25 @@ Each tier doubles the speed, except that emerald is slower than diamond and neth
 
 Farmland and an essence make that essence's farmland, so the plot can be upgraded tile by tile (or right-clicked in place with `essenceFarmlandConversion = true`). 4 essence and an Infusion Crystal make 1 of the next tier; `1` Master Infusion Crystal (`8` Prosperity Shards, `1` Diamond, `6` Supremium Essence) has infinite uses.
 
-All Growth Accelerator tiers (`Inferium` through `Awakened Supremium`) share the exact same `10 s` cooldown (`growthAcceleratorCooldown = 10` in Mystical Agriculture 8.0.29) and only differ in vertical stacking range (`12` to `72` blocks). Because the factory puts a single accelerator layer at `l = -1` directly under farmland (`l = 0`), **Inferium Growth Accelerators are already full speed** and do not need tiering up.
+All Growth Accelerator tiers (`Inferium` through `Awakened Supremium`) share the exact same `10 s` cooldown (`growthAcceleratorCooldown = 10` in Mystical Agriculture 8.0.29) and only differ in how far up they reach (`12` to `72` blocks). A better tier is therefore no faster, **Inferium Growth Accelerators are enough**.
+
+#### Growth accelerators add up
+
+Accelerators stacked under the same plant each give their own push. The `_max` files of the eight essence crops put **two** under every plant (`l = -1` and `l = -2`, both inside the floor), also under the 17 tiles the harvest arm covers while the plot is printed. Those 17 are planted by hand once the arm turns. Measured in the running factory on 25 December 2026, harvests a minute for a whole field:
+
+| Field | One layer, 51 plants | Two layers, 68 plants |
+|---|---|---|
+| Aluminium, Diamond, Glowstone, Inferium, Light Blue Dye, Redstone, Slime | 7 to 8 | 18 to 20 |
+| Wood | 7.5 | 19.7 |
+
+The arm keeps up at 64 rpm. A third layer gave Wood only about a quarter more. It would hang into the room below, so it is not in the files.
+
+- **What it costs:** 85 more accelerators for each field, that is about 116 Prosperity Shards, 29 diamonds and 174 Inferium Essence.
+- **Where it helps:** Diamond while the factory is being built, and Wood always. All of them are upgrades: the fields work without any accelerator, only slower ([Shards](ontogenesis.md#shards-start-with-60-add-the-rest-later)). The other six pile up in a finished factory, so they come last. Aluminium only looks short: the factory turns all of it into wire, and nothing uses the wire up.
+
+#### Spare seeds
+
+A harvest sometimes gives a second seed: 10% of the time, 20% on farmland of the crop's own tier. Wood is a tier 1 crop, so its upgrade uses Inferium Farmland. In the Wood plot a **Seed Reprocessor** in the corner turns each spare seed into 2 essence, about 6 seeds a minute. It burns charcoal and always leaves 64 seeds in the storage. To switch it off, take the item out of its upper Exporter.
 
 ### Part 8: Max upgrades (ontogeny)
 
@@ -268,7 +286,7 @@ After Part 7, upgrade the factory to max tiers in this exact order (selectable v
    - **Autocrafters (`36` total, `324` pattern slots) + Management:** stacks `18` more Autocrafters directly above the existing row (`x = 12..20, y = 6, l = 3..4`, zero extra cables), puts `4× Speed Upgrade` in all `36` Autocrafters, adds **Autocrafter Manager** (`10, 6, 2`) and **Autocrafting Monitor** (`11, 6, 2`) right above the Pattern & Crafting Grids, and loads the `4096b` fluid disk chain (`256b` / `1024b` / `4096b` parts + disk), Manager/Monitor patterns, and Overflow/Utility patterns (`174/324` slots filled in [`patterns.md`](../schematics/1.21.1/factory/patterns.md)).
    - **RS2 Power Bank (`7` Controllers, `15` Alternators):** adds `6` more RS2 Controllers (`7,000 FE` combined buffer, fixing the single-controller `1,000 FE` tick cap) and `12` more 256-RPM Alternators behind the existing 256-RPM gear train (`14 × 256 RPM + 1 × 64 RPM = 5,130 FE/t`; the finished factory uses about 3,700. Each fast alternator takes 16,384 SU, so more of them than you need only blocks the machines), comfortably carrying all `36` Speed-upgraded Autocrafters, `12` Disk Drives, Regulator Upgrades, and Stack Upgrades with zero brownouts.
 3. **Second lanes (9 plots — Stage `8 010..018`):** the four ore crushers, quartz, stripped logs, gravel, copper sheets, aluminium plates. Together about 5,000 SU.
-4. **Mystical Agriculture → Supremium Farmland (8 crop plots, 544 tiles):** no longer part of the end. The cannon takes plain Dirt for it (`68` per plot), so each `_max` crop file is printed right after its crop in parts 4.2 and 5. `Inferium` yields `3×` as much on it, and the other crops give more seeds back.
+4. **Mystical Agriculture → Supremium Farmland (8 crop plots, 544 tiles):** no longer part of the end. The cannon takes plain Dirt for it (`68` per plot), so each `_max` crop file is printed right after its crop in parts 4.2 and 5, and once more when there are accelerators for the second layer. `Inferium` yields `3×` as much on it, and the other crops give more seeds back. Wood gets Inferium Farmland instead.
 5. **CobbleGen Galore → Diamond Block Generators (11 plots, 41 generators — Stage `8 200..300`):** Craft `cobblegengalore:block_gen_diamond` (`6` diamonds + `2` glass each; `64/s`, same speed as Netherite), break the old `block_gen_stone` block entities (leave **Protect Block Entities** ON: with it off the Wired Modems are replaced too and come back switched off), and put a **Stack Upgrade** in each generator plot's RS2 Importer (`floors.py upgrades`).
    - Verified from `cobblegengalore-1.21.1-0.2.9.jar` recipes and live tests:
      - `Cobblestone`, `Crimsite`, `Asurine`, `Andesite`, `Veridium`, `Diorite`, `Netherrack`, `Ochrum` (`speed: 2`, no fluid consumed) run at full `64/s`; `Mud` (`speed: 1`, no fluid consumed) runs at `32/s`.

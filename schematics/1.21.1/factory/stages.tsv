@@ -1,180 +1,192 @@
-part	order	floor	file	dx	dy	dz	rotation
-2	0	1	brick_spine.nbt	36	-3	0	none
-2	1	1	brick_stairs_first.nbt	28	-3	16	none
-2	2	1	f1_oak_log.nbt	54	-3	15	180
-2	3	1	f1_water_power.nbt	35	-3	15	180
-2	4	1	f1_crimsite.nbt	19	-3	16	none
-2	5	1	f1_crushed_raw_iron.nbt	63	-3	15	180
-3	6	2	brick_spine.nbt	36	7	0	none
-3	7	2	brick_hall.nbt	28	7	32	none
-3	8	2	brick_stairs.nbt	28	7	16	none
-3	9	2	f2_andesite.nbt	19	7	16	none
-3	10	1	f1_red_wool.nbt	37	-3	16	none
-3	11	3	brick_spine.nbt	36	17	0	none
-3	12	3	brick_hall.nbt	28	17	32	none
-3	13	2	f2_iron_sheet.nbt	37	7	16	none
-3	14	3	brick_stairs.nbt	28	17	16	none
-3	15	2	f2_kelp.nbt	46	7	16	none
-3	16	2	f2_charcoal.nbt	45	7	47	180
-3	17	2	f2_andesite_casing.nbt	28	7	48	none
-3	18	2	f2_andesite_alloy.nbt	10	7	16	none
-3	19	1	f1_oak_planks.nbt	46	-3	16	none
-3	20	2	f2_sand.nbt	45	7	15	180
-3	21	3	f3_copper_sheet.nbt	37	17	16	none
-3	22	2	f2_dried_kelp.nbt	19	7	48	none
-3	23	1	f1_iron_nugget.nbt	55	-3	16	none
-3	24	2	f2_gravel.nbt	1	7	16	none
-3	25	1	f1_asurine.nbt	28	-3	48	none
-3	26	2	f2_glass.nbt	10	7	48	none
-3	27	3	f3_ochrum.nbt	28	17	48	none
-3	28	1	f1_smooth_stone.nbt	37	-3	48	none
-3	29	1	f1_stone.nbt	19	-3	48	none
-3	30	1	f1_cobblestone.nbt	10	-3	48	none
-3	31	2	f2_crushed_raw_copper.nbt	54	7	15	180
-3	32	3	f3_brass_sheet.nbt	46	17	16	none
-3	33	1	f1_stripped_oak_log.nbt	10	-3	16	none
-3	34	2	f2_veridium.nbt	1	7	48	none
-3	35	3	f3_brass_ingot.nbt	10	17	16	none
-3	36	1	f1_crushed_raw_zinc.nbt	1	-3	16	none
-4.1	37	2	f2_power.nbt	35	7	15	180
-4.2	38	2	f2_inferium_essence.nbt	18	7	15	180
-4.2	39	2	f2_inferium_essence_max.nbt	18	7	15	180
-4.2	40	2	brick_empty_slot_rows1and3.nbt	19	7	32	none
-4.2	41	2	f2_wood_essence.nbt	18	7	47	180
-4.2	42	2	f2_wood_essence_max.nbt	18	7	47	180
-4.2	43	2	f2_golden_sheet.nbt	54	7	47	180
-4.2	44	2	f2_netherrack.nbt	63	7	47	180
-4.2	45	1	f1_gunpowder.nbt	46	-3	48	none
-4.2	46	2	f2_shaft.nbt	55	7	16	none
-4.2	47	3	f3_polished_rose_quartz.nbt	19	17	16	none
-4.2	48	1	f1_sugar_cane.nbt	18	-3	15	180
-4.2	49	2	f2_copper_ingot.nbt	37	7	48	none
-4.2	50	2	f2_quartz.nbt	63	7	15	180
-4.2	51	2	f2_paper.nbt	46	7	48	none
-4.2	52	2	f2_diorite.nbt	55	7	48	none
-4.2	53	3	f3_gold_ingot.nbt	37	17	48	none
-4.2	54	1	f1_string.nbt	1	-3	48	none
-4.2	55	1	f1_stone_bricks.nbt	55	-3	48	none
-4.2	56	3	f3_zinc_ingot.nbt	1	17	16	none
-4.2	57	3	f3_copper_casing.nbt	19	17	48	none
-4.2	58	1	f1_print_yard.nbt	35	-3	47	180
-4.2	59	3	f3_brass_casing.nbt	55	17	16	none
-4.2	60	3	f3_crushed_raw_gold.nbt	45	17	15	180
-4.2	61	1	f1_windows.nbt	19	-3	0	none
-4.2	62	2	f2_windows.nbt	1	7	0	none
-4.2	63	3	f3_windows.nbt	28	17	1	none
-4.2	64	1	brick_empty_slot_last_rows1and3_first.nbt	55	-3	32	none
-4.2	65	1	brick_empty_double_slot_row3_first.nbt	37	-3	32	none
-4.2	66	1	brick_left_wall_rows1and2.nbt	0	-3	0	none
-4.2	67	1	brick_left_wall_rows3and4.nbt	0	-3	32	none
-4.2	68	2	brick_left_wall_rows1and2.nbt	0	7	0	none
-4.2	69	2	brick_left_wall_rows3and4.nbt	0	7	32	none
-4.2	70	3	brick_left_wall_rows1and2.nbt	0	17	0	none
-4.2	71	3	brick_left_wall_rows3and4.nbt	0	17	32	none
-5	72	3	f3_slime_ball.nbt	63	17	15	180
-5	73	4	brick_spine.nbt	36	27	0	none
-5	74	4	brick_hall_top.nbt	28	27	32	none
-5	75	4	brick_stairs_top.nbt	28	27	16	none
-5	76	4	f4_lava_bucket.nbt	35	27	15	180
-5	77	4	brick_empty_slot_rows2and4.nbt	19	27	16	none
-5	78	4	brick_empty_slot_rows2and4.nbt	10	27	48	none
-5	79	4	f4_redstone_essence.nbt	18	27	15	180
-5	80	4	f4_redstone_essence_max.nbt	18	27	15	180
-5	81	4	f4_glowstone_dust.nbt	37	27	16	none
-5	82	4	f4_glowstone_dust_max.nbt	37	27	16	none
-5	83	4	f4_diamond.nbt	19	27	48	none
-5	84	4	f4_diamond_max.nbt	19	27	48	none
-5	85	4	f4_light_blue_dye.nbt	54	27	15	180
-5	86	4	f4_light_blue_dye_max.nbt	54	27	15	180
-5	87	1	f1_slime_essence.nbt	54	-3	47	180
-5	88	1	f1_slime_essence_max.nbt	54	-3	47	180
-5	89	4	f4_ingot_aluminum.nbt	1	27	16	none
-5	90	4	f4_ingot_aluminum_max.nbt	1	27	16	none
-5	91	3	f3_silicon.nbt	46	17	48	none
-5	92	3	f3_basic_processor.nbt	55	17	48	none
-5	93	3	f3_improved_processor.nbt	45	17	47	180
-5	94	3	f3_advanced_processor.nbt	54	17	47	180
-5	95	3	f3_copper_wire.nbt	63	17	47	180
-5	96	3	f3_mechanical_crafter.nbt	10	17	48	none
-5	97	3	f3_iron_rod.nbt	1	17	48	none
-5	98	4	f4_stone_slab.nbt	37	27	48	none
-5	99	4	f4_terracotta.nbt	45	27	47	180
-5	100	4	f4_clay.nbt	27	27	47	180
-5	101	4	f4_mud.nbt	55	27	16	none
-5	102	4	f4_stone_brick_stairs.nbt	46	27	48	none
-5	103	4	f4_cut_asurine.nbt	55	27	48	none
-5	104	4	f4_precision_mechanism.nbt	63	27	15	180
-5	105	4	f4_plate_aluminum.nbt	54	27	47	180
-5	106	4	f4_wire_aluminum.nbt	63	27	47	180
-5	107	3	f3_railway_casing.nbt	27	17	47	180
-5	108	3	f3_powdered_obsidian.nbt	18	17	47	180
-5	109	3	f3_obsidian.nbt	9	17	47	180
-5	110	4	f4_sturdy_sheet.nbt	18	27	47	180
-5	111	4	f4_track.nbt	9	27	47	180
-5	112	4	f4_infusion_altar.nbt	1	27	48	none
-5	113	4	brick_left_wall_rows1and2.nbt	0	27	0	none
-5	114	4	brick_left_wall_rows3and4.nbt	0	27	32	none
-5	115	4	brick_roof_left_wall_rows1and3.nbt	0	37	0	none
-5	116	4	brick_roof_left_wall_rows1and3.nbt	0	37	32	none
-5	117	4	brick_roof_left_wall_rows2and4.nbt	0	37	16	none
-5	118	4	brick_roof_left_wall_rows2and4.nbt	0	37	48	none
-5	119	4	brick_roof_rows1and3.nbt	55	37	0	none
-5	120	4	brick_roof_rows1and3.nbt	55	37	32	none
-5	121	4	brick_roof_rows1and3.nbt	46	37	0	none
-5	122	4	brick_roof_rows1and3.nbt	46	37	32	none
-5	123	4	brick_roof_rows1and3.nbt	37	37	0	none
-5	124	4	brick_roof_rows1and3.nbt	37	37	32	none
-5	125	4	brick_roof_rows1and3.nbt	28	37	0	none
-5	126	4	brick_roof_rows1and3.nbt	28	37	32	none
-5	127	4	brick_roof_rows1and3.nbt	19	37	0	none
-5	128	4	brick_roof_rows1and3.nbt	19	37	32	none
-5	129	4	brick_roof_rows1and3.nbt	10	37	0	none
-5	130	4	brick_roof_rows1and3.nbt	10	37	32	none
-5	131	4	brick_roof_rows1and3.nbt	1	37	0	none
-5	132	4	brick_roof_rows1and3.nbt	1	37	32	none
-5	133	4	brick_roof_rows2and4.nbt	55	37	16	none
-5	134	4	brick_roof_rows2and4.nbt	55	37	48	none
-5	135	4	brick_roof_rows2and4.nbt	46	37	16	none
-5	136	4	brick_roof_rows2and4.nbt	46	37	48	none
-5	137	4	brick_roof_rows2and4.nbt	37	37	16	none
-5	138	4	brick_roof_rows2and4.nbt	37	37	48	none
-5	139	4	brick_roof_rows2and4.nbt	28	37	16	none
-5	140	4	brick_roof_rows2and4.nbt	28	37	48	none
-5	141	4	brick_roof_rows2and4.nbt	19	37	16	none
-5	142	4	brick_roof_rows2and4.nbt	19	37	48	none
-5	143	4	brick_roof_rows2and4.nbt	10	37	16	none
-5	144	4	brick_roof_rows2and4.nbt	10	37	48	none
-5	145	4	brick_roof_rows2and4.nbt	1	37	16	none
-5	146	4	brick_roof_rows2and4.nbt	1	37	48	none
-6	147	3	f3_storage.nbt	35	17	15	180
-6	148	1	f1_storage_parts.nbt	1	-3	2	none
-6	149	2	f2_storage_parts.nbt	1	7	2	none
-6	150	3	f3_storage_parts.nbt	1	17	2	none
-6	151	4	f4_storage_parts.nbt	1	27	2	none
-7	152	1	f1_bamboo.nbt	18	-3	47	180
-8	1	2	f2_power_max.nbt	35	7	15	180
-8	2	3	f3_storage_max.nbt	35	17	15	180
-8	10	1	f1_crushed_raw_iron_max.nbt	63	-3	15	180
-8	11	2	f2_crushed_raw_copper_max.nbt	54	7	15	180
-8	12	1	f1_crushed_raw_zinc_max.nbt	1	-3	16	none
-8	13	3	f3_crushed_raw_gold_max.nbt	45	17	15	180
-8	14	2	f2_quartz_max.nbt	63	7	15	180
-8	15	1	f1_stripped_oak_log_max.nbt	10	-3	16	none
-8	16	2	f2_gravel_max.nbt	1	7	16	none
-8	17	3	f3_copper_sheet_max.nbt	37	17	16	none
-8	18	4	f4_plate_aluminum_max.nbt	54	27	47	180
-8	200	1	f1_cobblestone_max.nbt	10	-3	48	none
-8	210	1	f1_stone_max.nbt	19	-3	48	none
-8	220	1	f1_crimsite_max.nbt	19	-3	16	none
-8	230	1	f1_asurine_max.nbt	28	-3	48	none
-8	240	2	f2_andesite_max.nbt	19	7	16	none
-8	250	2	f2_veridium_max.nbt	1	7	48	none
-8	260	2	f2_diorite_max.nbt	55	7	48	none
-8	270	2	f2_netherrack_max.nbt	63	7	47	180
-8	280	3	f3_ochrum_max.nbt	28	17	48	none
-8	290	3	f3_obsidian_max.nbt	9	17	47	180
-8	300	4	f4_mud_max.nbt	55	27	16	none
-8	401	1	f1_slot_signs_max.nbt	1	-3	0	none
-8	402	2	f2_slot_signs_max.nbt	1	8	0	none
-8	403	3	f3_slot_signs_max.nbt	1	18	0	none
-8	404	4	f4_slot_signs_max.nbt	1	28	0	none
+part	order	floor	file	dx	dy	dz	rotation	kind
+2	0	1	brick_spine_early.nbt	36	-3	0	none	base
+2	900	1	early_yard.nbt	19	-3	-7	none	upgrade
+2	1	1	f1_asurine_early.nbt	28	-3	48	none	base
+2	2	1	f1_stone_early.nbt	19	-3	48	none	base
+2	3	1	brick_stairs_first_early.nbt	28	-3	16	none	base
+2	4	1	f1_oak_log_early.nbt	54	-3	15	180	base
+2	5	1	f1_water_power_early.nbt	35	-3	15	180	base
+2	6	1	f1_crimsite_early.nbt	19	-3	16	none	base
+2	7	1	f1_crushed_raw_iron_early.nbt	63	-3	15	180	base
+3	8	1	f1_red_wool_early.nbt	37	-3	16	none	base
+3	9	1	f1_oak_planks_early.nbt	46	-3	16	none	base
+3	10	1	f1_iron_nugget_early.nbt	55	-3	16	none	base
+3	11	2	brick_spine_early.nbt	36	7	0	none	base
+3	12	2	brick_hall_early.nbt	28	7	32	none	base
+3	13	2	brick_stairs_early.nbt	28	7	16	none	base
+3	14	2	f2_andesite_early.nbt	19	7	16	none	base
+3	15	3	brick_spine_early.nbt	36	17	0	none	base
+3	16	3	brick_hall_early.nbt	28	17	32	none	base
+3	17	2	f2_iron_sheet_early.nbt	37	7	16	none	base
+3	18	3	brick_stairs_early.nbt	28	17	16	none	base
+3	19	2	f2_kelp_early.nbt	46	7	16	none	base
+3	20	2	f2_charcoal_early.nbt	45	7	47	180	base
+3	21	2	f2_andesite_casing_early.nbt	28	7	48	none	base
+3	22	2	f2_andesite_alloy_early.nbt	10	7	16	none	base
+3	23	2	f2_sand_early.nbt	45	7	15	180	base
+3	24	3	f3_copper_sheet_early.nbt	37	17	16	none	base
+3	25	2	f2_dried_kelp_early.nbt	19	7	48	none	base
+3	26	2	f2_gravel_early.nbt	1	7	16	none	base
+3	27	2	f2_glass_early.nbt	10	7	48	none	base
+3	28	3	f3_ochrum_early.nbt	28	17	48	none	base
+3	29	1	f1_smooth_stone_early.nbt	37	-3	48	none	base
+3	30	1	f1_cobblestone_early.nbt	10	-3	48	none	base
+3	31	2	f2_crushed_raw_copper_early.nbt	54	7	15	180	base
+3	32	3	f3_brass_sheet_early.nbt	46	17	16	none	base
+3	33	1	f1_stripped_oak_log_early.nbt	10	-3	16	none	base
+3	34	2	f2_veridium_early.nbt	1	7	48	none	base
+3	35	3	f3_brass_ingot_early.nbt	10	17	16	none	base
+3	36	1	f1_crushed_raw_zinc_early.nbt	1	-3	16	none	base
+4.1	37	2	f2_power_early.nbt	35	7	15	180	base
+4.2	38	2	f2_inferium_essence_early.nbt	18	7	15	180	base
+4.2	39	2	f2_inferium_essence_max_early.nbt	18	7	15	180	base
+4.2	40	2	brick_empty_slot_rows1and3_early.nbt	19	7	32	none	base
+4.2	41	2	f2_wood_essence_early.nbt	18	7	47	180	base
+4.2	42	2	f2_wood_essence_max_early.nbt	18	7	47	180	base
+4.2	43	2	f2_golden_sheet_early.nbt	54	7	47	180	base
+4.2	44	2	f2_netherrack_early.nbt	63	7	47	180	base
+4.2	45	1	f1_gunpowder_early.nbt	46	-3	48	none	base
+4.2	46	2	f2_shaft_early.nbt	55	7	16	none	base
+4.2	47	3	f3_polished_rose_quartz_early.nbt	19	17	16	none	base
+4.2	48	1	f1_sugar_cane_early.nbt	18	-3	15	180	base
+4.2	49	2	f2_copper_ingot_early.nbt	37	7	48	none	base
+4.2	50	2	f2_quartz_early.nbt	63	7	15	180	base
+4.2	51	2	f2_paper_early.nbt	46	7	48	none	base
+4.2	52	2	f2_diorite_early.nbt	55	7	48	none	base
+4.2	53	3	f3_gold_ingot_early.nbt	37	17	48	none	base
+4.2	54	1	f1_string_early.nbt	1	-3	48	none	base
+4.2	55	1	f1_stone_bricks_early.nbt	55	-3	48	none	base
+4.2	56	3	f3_zinc_ingot_early.nbt	1	17	16	none	base
+4.2	57	3	f3_copper_casing_early.nbt	19	17	48	none	base
+4.2	58	1	f1_print_yard_early.nbt	35	-3	47	180	base
+4.2	59	3	f3_brass_casing_early.nbt	55	17	16	none	base
+4.2	60	3	f3_crushed_raw_gold_early.nbt	45	17	15	180	base
+4.2	61	1	f1_windows.nbt	19	-3	0	none	base
+4.2	62	2	f2_windows.nbt	1	7	0	none	base
+4.2	63	3	f3_windows.nbt	28	17	1	none	base
+4.2	64	1	brick_empty_slot_last_rows1and3_first.nbt	55	-3	32	none	base
+4.2	65	1	brick_empty_double_slot_row3_first_early.nbt	37	-3	32	none	base
+4.2	66	1	brick_left_wall_rows1and2.nbt	0	-3	0	none	base
+4.2	67	1	brick_left_wall_rows3and4.nbt	0	-3	32	none	base
+4.2	68	2	brick_left_wall_rows1and2.nbt	0	7	0	none	base
+4.2	69	2	brick_left_wall_rows3and4.nbt	0	7	32	none	base
+4.2	70	3	brick_left_wall_rows1and2.nbt	0	17	0	none	base
+4.2	71	3	brick_left_wall_rows3and4.nbt	0	17	32	none	base
+5	72	3	f3_slime_ball_early.nbt	63	17	15	180	base
+5	73	4	brick_spine_early_glass.nbt	36	27	0	none	base
+5	74	4	brick_hall_top_early.nbt	28	27	32	none	base
+5	75	4	brick_stairs_top_early.nbt	28	27	16	none	base
+5	76	4	f4_lava_bucket_early.nbt	35	27	15	180	base
+5	77	4	brick_empty_slot_rows2and4_early.nbt	19	27	16	none	base
+5	78	4	brick_empty_slot_rows2and4_early.nbt	10	27	48	none	base
+5	79	4	f4_redstone_essence_early.nbt	18	27	15	180	base
+5	80	4	f4_redstone_essence_max_early.nbt	18	27	15	180	base
+5	81	4	f4_glowstone_dust_early.nbt	37	27	16	none	base
+5	82	4	f4_glowstone_dust_max_early.nbt	37	27	16	none	base
+5	83	4	f4_diamond_early.nbt	19	27	48	none	base
+5	84	4	f4_diamond_max_early.nbt	19	27	48	none	base
+5	85	4	f4_light_blue_dye_early.nbt	54	27	15	180	base
+5	86	4	f4_light_blue_dye_max_early.nbt	54	27	15	180	base
+5	87	1	f1_slime_essence_early.nbt	54	-3	47	180	base
+5	88	1	f1_slime_essence_max_early.nbt	54	-3	47	180	base
+5	89	4	f4_ingot_aluminum_early.nbt	1	27	16	none	base
+5	90	4	f4_ingot_aluminum_max_early.nbt	1	27	16	none	base
+5	91	4	f4_diamond_max.nbt	19	27	48	none	upgrade
+5	92	2	f2_wood_essence_max.nbt	18	7	47	180	upgrade
+5	93	3	f3_silicon_early.nbt	46	17	48	none	base
+5	94	3	f3_basic_processor_early.nbt	55	17	48	none	base
+5	95	3	f3_improved_processor_early.nbt	45	17	47	180	base
+5	96	3	f3_advanced_processor_early.nbt	54	17	47	180	base
+5	97	3	f3_copper_wire_early.nbt	63	17	47	180	base
+5	98	3	f3_mechanical_crafter_early.nbt	10	17	48	none	base
+5	99	3	f3_iron_rod_early.nbt	1	17	48	none	base
+5	100	4	f4_stone_slab_early.nbt	37	27	48	none	base
+5	101	4	f4_terracotta_early.nbt	45	27	47	180	base
+5	102	4	f4_clay_early.nbt	27	27	47	180	base
+5	103	4	f4_mud_early.nbt	55	27	16	none	base
+5	104	4	f4_stone_brick_stairs_early.nbt	46	27	48	none	base
+5	105	4	f4_cut_asurine_early.nbt	55	27	48	none	base
+5	106	4	f4_precision_mechanism_early.nbt	63	27	15	180	base
+5	107	4	f4_plate_aluminum_early.nbt	54	27	47	180	base
+5	108	4	f4_wire_aluminum_early.nbt	63	27	47	180	base
+5	109	3	f3_railway_casing_early.nbt	27	17	47	180	base
+5	110	3	f3_powdered_obsidian_early.nbt	18	17	47	180	base
+5	111	3	f3_obsidian_early.nbt	9	17	47	180	base
+5	112	4	f4_sturdy_sheet_early.nbt	18	27	47	180	base
+5	113	4	f4_track_early.nbt	9	27	47	180	base
+5	114	4	f4_infusion_altar_early.nbt	1	27	48	none	base
+5	115	4	brick_left_wall_rows1and2.nbt	0	27	0	none	base
+5	116	4	brick_left_wall_rows3and4.nbt	0	27	32	none	base
+5	117	4	brick_roof_left_wall_rows1and3.nbt	0	37	0	none	base
+5	118	4	brick_roof_left_wall_rows1and3.nbt	0	37	32	none	base
+5	119	4	brick_roof_left_wall_rows2and4.nbt	0	37	16	none	base
+5	120	4	brick_roof_left_wall_rows2and4.nbt	0	37	48	none	base
+5	121	4	brick_roof_rows1and3.nbt	55	37	0	none	base
+5	122	4	brick_roof_rows1and3.nbt	55	37	32	none	base
+5	123	4	brick_roof_rows1and3.nbt	46	37	0	none	base
+5	124	4	brick_roof_rows1and3.nbt	46	37	32	none	base
+5	125	4	brick_roof_rows1and3.nbt	37	37	0	none	base
+5	126	4	brick_roof_rows1and3.nbt	37	37	32	none	base
+5	127	4	brick_roof_rows1and3.nbt	28	37	0	none	base
+5	128	4	brick_roof_rows1and3.nbt	28	37	32	none	base
+5	129	4	brick_roof_rows1and3.nbt	19	37	0	none	base
+5	130	4	brick_roof_rows1and3.nbt	19	37	32	none	base
+5	131	4	brick_roof_rows1and3.nbt	10	37	0	none	base
+5	132	4	brick_roof_rows1and3.nbt	10	37	32	none	base
+5	133	4	brick_roof_rows1and3.nbt	1	37	0	none	base
+5	134	4	brick_roof_rows1and3.nbt	1	37	32	none	base
+5	135	4	brick_roof_rows2and4.nbt	55	37	16	none	base
+5	136	4	brick_roof_rows2and4.nbt	55	37	48	none	base
+5	137	4	brick_roof_rows2and4.nbt	46	37	16	none	base
+5	138	4	brick_roof_rows2and4.nbt	46	37	48	none	base
+5	139	4	brick_roof_rows2and4.nbt	37	37	16	none	base
+5	140	4	brick_roof_rows2and4.nbt	37	37	48	none	base
+5	141	4	brick_roof_rows2and4.nbt	28	37	16	none	base
+5	142	4	brick_roof_rows2and4.nbt	28	37	48	none	base
+5	143	4	brick_roof_rows2and4.nbt	19	37	16	none	base
+5	144	4	brick_roof_rows2and4.nbt	19	37	48	none	base
+5	145	4	brick_roof_rows2and4.nbt	10	37	16	none	base
+5	146	4	brick_roof_rows2and4.nbt	10	37	48	none	base
+5	147	4	brick_roof_rows2and4.nbt	1	37	16	none	base
+5	148	4	brick_roof_rows2and4.nbt	1	37	48	none	base
+6	149	3	f3_storage.nbt	35	17	15	180	base
+6	150	1	f1_storage_parts.nbt	1	-3	2	none	base
+6	151	2	f2_storage_parts.nbt	1	7	2	none	base
+6	152	3	f3_storage_parts.nbt	1	17	2	none	base
+6	153	4	f4_storage_parts.nbt	1	27	2	none	base
+6	154	2	f2_wood_essence_max.nbt	18	7	47	180	upgrade
+6	155	4	f4_redstone_essence_max.nbt	18	27	15	180	upgrade
+6	156	1	f1_slime_essence_max.nbt	54	-3	47	180	upgrade
+6	157	2	f2_inferium_essence_max.nbt	18	7	15	180	upgrade
+6	158	4	f4_glowstone_dust_max.nbt	37	27	16	none	upgrade
+6	159	4	f4_light_blue_dye_max.nbt	54	27	15	180	upgrade
+6	160	4	f4_ingot_aluminum_max.nbt	1	27	16	none	upgrade
+6	161	1	f1_accelerators.nbt	6	-2	2	none	upgrade
+6	162	2	f2_accelerators.nbt	48	8	23	none	upgrade
+7	163	1	f1_bamboo.nbt	18	-3	47	180	base
+8	1	2	f2_power_max.nbt	35	7	15	180	base
+8	2	3	f3_storage_max.nbt	35	17	15	180	base
+8	10	1	f1_crushed_raw_iron_max.nbt	63	-3	15	180	upgrade
+8	11	2	f2_crushed_raw_copper_max.nbt	54	7	15	180	upgrade
+8	12	1	f1_crushed_raw_zinc_max.nbt	1	-3	16	none	upgrade
+8	13	3	f3_crushed_raw_gold_max.nbt	45	17	15	180	upgrade
+8	14	2	f2_quartz_max.nbt	63	7	15	180	upgrade
+8	15	1	f1_stripped_oak_log_max.nbt	10	-3	16	none	upgrade
+8	16	2	f2_gravel_max.nbt	1	7	16	none	upgrade
+8	17	3	f3_copper_sheet_max.nbt	37	17	16	none	upgrade
+8	18	4	f4_plate_aluminum_max.nbt	54	27	47	180	upgrade
+8	200	1	f1_cobblestone_max.nbt	10	-3	48	none	upgrade
+8	210	1	f1_stone_max.nbt	19	-3	48	none	upgrade
+8	220	1	f1_crimsite_max.nbt	19	-3	16	none	upgrade
+8	230	1	f1_asurine_max.nbt	28	-3	48	none	upgrade
+8	240	2	f2_andesite_max.nbt	19	7	16	none	upgrade
+8	250	2	f2_veridium_max.nbt	1	7	48	none	upgrade
+8	260	2	f2_diorite_max.nbt	55	7	48	none	upgrade
+8	270	2	f2_netherrack_max.nbt	63	7	47	180	upgrade
+8	280	3	f3_ochrum_max.nbt	28	17	48	none	upgrade
+8	290	3	f3_obsidian_max.nbt	9	17	47	180	upgrade
+8	300	4	f4_mud_max.nbt	55	27	16	none	upgrade
+8	401	1	f1_slot_signs_max.nbt	1	-3	0	none	upgrade
+8	402	2	f2_slot_signs_max.nbt	1	8	0	none	upgrade
+8	403	3	f3_slot_signs_max.nbt	1	18	0	none	upgrade
+8	404	4	f4_slot_signs_max.nbt	1	28	0	none	upgrade

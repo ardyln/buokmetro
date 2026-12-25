@@ -13,7 +13,7 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 | [Trains](docs/trains.md) | The 5 trains as schematics, with pictures |
 | [Stations & Infrastructure](docs/stations.md) | Metro stations, the ferry pier and the elevator |
 | [Placing, Mods & Versions](docs/building.md) | How to place the schematics, which mods they need, 1.21.1 notes |
-| [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts, a turtle that builds Block Generators, the factory's control screen |
+| [CC:Tweaked Scripts](docs/scripts.md) | Station controller (`startup.lua`), ferry and elevator scripts, a turtle that builds Block Generators, a tracker for building the factory, the factory's control screen |
 | [Building a Factory Module](docs/modules.md) | How to add a machine to the factory: the rules for a module, a checklist, and every problem so far with its fix |
 | [Factory Ontogenesis & Handover](docs/ontogenesis.md) | Independent installation, slime-chunk selection, Part 2–8 print order, and verification checklist for building the factory from scratch |
 | [Wagon curve calculator](https://ardyln.github.io/buokmetro/calculator/) | Interactive: does a train fit a curved tunnel without pushing passengers out? Source: [`calculator/`](calculator) |
@@ -22,7 +22,7 @@ Schematics, pictures and scripts from BUOK Metro, the train network on the `enen
 
 ## Downloads
 
-- **Schematics:** [`schematics/1.18.2/`](schematics/1.18.2) (Create 0.5) · [`schematics/1.21.1/`](schematics/1.21.1) (Create 6.0) · [`schematics/1.21.1/factory/`](schematics/1.21.1/factory) (119 factory schematics + `stages.tsv` + `patterns.md`). How to place them: [Placing, Mods & Versions](docs/building.md) · [Factory Ontogenesis](docs/ontogenesis.md).
+- **Schematics:** [`schematics/1.18.2/`](schematics/1.18.2) (Create 0.5) · [`schematics/1.21.1/`](schematics/1.21.1) (Create 6.0) · [`schematics/1.21.1/factory/`](schematics/1.21.1/factory) (241 factory schematics + `stages.tsv` + `patterns.md`). How to place them: [Placing, Mods & Versions](docs/building.md) · [Factory Ontogenesis](docs/ontogenesis.md).
 - **Map:** [PNG](renders/metro_map.png) · [SVG](renders/metro_map.svg)
 - **Scripts:** [`startup.lua`](startup.lua) (stations) · [`scripts/`](scripts) (ferry, elevator, Block Generator turtle, factory control)
 

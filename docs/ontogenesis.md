@@ -36,7 +36,7 @@ Optional client-side QoL mods tested alongside the pack: `jei-1.21.1-neoforge-19
    git clone -b factory https://github.com/ardyln/buokmetro.git
    cd buokmetro
    ```
-2. Copy all **140** `.nbt` schematics from [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory) into your Schematicannon schematics folder:
+2. Copy all **241** `.nbt` schematics from [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory) into your Schematicannon schematics folder:
    - **Singleplayer:** `<instance>/schematics/`
    - **Multiplayer server:** `<server>/schematics/uploaded/<your-player-name>/` (or place via a client upload)
 3. *(Optional)* View the interactive **Floor Plan** and **Dependency Tree** locally in your browser:
@@ -117,27 +117,31 @@ Starting a fresh monster-enabled world was part of preparing this handover, so t
 
 ## 4. Ontogenesis Print Order (Parts 2 → 8)
 
-The exact brick-by-brick build sequence is recorded in [`schematics/1.21.1/factory/stages.tsv`](../schematics/1.21.1/factory/stages.tsv) (`179` steps). For every row:
+The exact brick-by-brick build sequence is recorded in [`schematics/1.21.1/factory/stages.tsv`](../schematics/1.21.1/factory/stages.tsv) (`191` rows: `155` base steps and `36` upgrade prints). For every row:
 
 $$\text{world anchor} = (OX + dx,\; Y_0 + dy,\; OZ + dz),\quad \text{rotation} \in \{\text{none},\, 180\}$$
 
-Always configure the Schematicannon with **Replace Solid with Any** + **Protect Block Entities** so underground power shafts (`l=0`), RS2 cables (`l=-1`), and CC cables (`l=-2`) overwrite ground cleanly while reprinting a brick preserves chest inventories. Use **Skip missing blocks** if you print early bricks before an ingredient exists, then reprint once unlocked.
+Always configure the Schematicannon with **Replace Solid with Any** + **Protect Block Entities** so underground power shafts (`l=0`), RS2 cables (`l=-1`), and CC cables (`l=-2`) overwrite ground cleanly while reprinting a brick preserves chest inventories. The only exception are the storage lines of part 6, see there.
+
+**Two versions of the early prints.** Parts 2 to 5 use files that end in `_early.nbt`. They leave out what can't be made yet: storage blocks, the storage room's computer parts, Growth Accelerators, plants, and glass in everything that is printed before the glass plot runs. So **Skip missing blocks stays OFF**, and a cannon can wait for its blocks and go on by itself when they arrive. What is left out comes later with `f1_windows` to `f3_windows`, `f1_storage_parts` to `f4_storage_parts` and the accelerator upgrades. The files without `_early` hold the complete plots, for building one on its own.
 
 ### High-level progression
 
-**The factory pays for itself.** The print order in `stages.tsv` was worked out so that each machine is printed as soon as the ones before it can pay for it. In the run of 22 December 2026 (evening) only this came from outside, for all parts together:
+**The factory pays for itself.** The print order in `stages.tsv` was worked out so that each machine is printed as soon as the ones before it can pay for it. The list is worked out from the prints and the recipes, for all parts together. It includes the cable for the [cannon yard](#the-cannon-yard-prints-that-start-by-themselves). A finished run on 22 December 2026 got by with a similar list, but with 850 shards and without the yard:
 
 | What to bring | How much | Why |
 | :--- | :--- | :--- |
-| Prosperity Shards | 850 | mined from ore, nothing in the factory makes them. 3 Growth Accelerators take 4 |
-| Oak Logs | 150 | before the tree farm runs |
-| Andesite Casing | 120 | the first machines |
-| Gunpowder | 90 | the cannons: 1 for 400 blocks |
+| Prosperity Shards | **60 to start**, later 1,648 more for all upgrades | mined from ore (y -60 to 24), nothing in the pack makes them. See [Shards](#shards-start-with-60-add-the-rest-later) |
+| Oak Logs | 180 | before the tree farm runs |
+| Andesite Casing | 160 | the first machines |
+| Gunpowder | 100 | the cannons: 1 for 400 blocks |
 | Glowstone Dust | 64 | the first Glowstone seeds |
-| Redstone, Iron Ingots | 50, 40 | |
-| Brass Sheets, Glass, Diamonds | 32, 24, 20 | 12 diamonds are for the accelerators under the Inferium field, the rest for the first Diamond seed |
+| Redstone, Iron Ingots | 370, 130 | mostly for the computer cable: a cannon wants one Wired Modem for every block of it. Without the yard 280 and 45 are enough |
+| Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
+| Brass Sheets, Glass, Diamonds | 32, 34, 16 | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
-| Red Dye, Aluminium Ingots, Zinc Ingots, Inferium Essence, Polished Rose Quartz, Iron Sheets, Dried Kelp | 16 each | |
+| Iron Sheets, Dried Kelp | 44, 36 | |
+| Red Dye, Aluminium Ingots, Zinc Ingots, Gold Ingots, Inferium Essence, Polished Rose Quartz, String | 20 each | |
 | Slime Balls | 10 | for the first Slime seeds |
 | Charcoal, Golden Sheets, Inferium Seeds, Shears, Obsidian | 5, 4, 4, 6, 1 | |
 | Crimsite, Asurine, Ochrum, Veridium, Diorite, Netherrack | 4 each | the generators copy them |
@@ -146,32 +150,69 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 
 If something else is missing, wait for the machine that makes it. It is worth it: an earlier run that did not wait needed 1,200 casings, 4,500 glass and 430 diamonds from outside.
 
-**How to get by before part 6.** Nothing takes the goods out of the plots until the Importers come, so you carry them: empty the output chests (both halves of a double chest) and fill the input chests of what you need next. Feed the machines whose goods are short first, and also those whose by-product is short: washing crushed iron is the first source of redstone. In the plots with an arm (trees, wool, kelp, all crops) put a hopper and an andesite funnel where the Importer will come, and take them out again right before you print the storage lines of that floor in part 6.
+#### Shards: start with 60, add the rest later
 
-1. **Part 2 — The Seed (Floor 1):** Print `brick_spine`, `brick_stairs_first`, `f1_oak_log`, `f1_water_power` (`24` Large Water Wheels = `12,288 SU`), `f1_crimsite` and `f1_crushed_raw_iron`. Cobblestone and andesite come from the [Block Generator Turtle](scripts.md#block-generator-turtle-scriptsblockgen_turtlelua-v020) until those plots stand. 16 coal last it about 40 minutes, later it burns the factory's charcoal.
+Growth Accelerators are the only thing that needs many shards, and every field also grows without them, only about 8 times slower. So the print order has two kinds of steps, in the last column of `stages.tsv`: `base` is needed, `upgrade` can wait. The `_early` files leave the accelerators out. You put the first ones in by hand, and the upgrade prints add the rest.
+
+| When | For | Shards |
+| :--- | :--- | ---: |
+| Part 2 | 7 accelerators under the saplings (3 cost 4 shards) | 12 |
+| Part 4.2 | 12 accelerators under the first Inferium plants. Newer crops borrow them later | 16 |
+| Part 4.2 | one Infusion Crystal | 4 |
+| Parts 4.2 and 5 | the first seed of the other seven crops, 4 each | 28 |
+| | **Start** | **60** |
+| Upgrade, for each of the 8 crop fields | first layer, 51 accelerators | 68 |
+| Upgrade, for each of the 8 crop fields | second layer and the 17 plants in the middle, 85 accelerators | 116 |
+| Upgrade | Kelp, Sugar Cane, Bamboo | 24, 56, 88 |
+| Upgrade | [Seed Reprocessor](modules.md#spare-seeds) for Wood, with 4 Soulium Dust from the Nether | 8 |
+
+Every 3 accelerators also take 1 diamond and 6 Inferium Essence. Good order: **Diamond** first (it pays the diamonds for all others), then **Wood**, then what runs short. Aluminium comes last, its wire piles up anyway. The run of 22 December started with 850 shards. A start with 60 is worked out from the recipes and not played yet: expect parts 4.2 and 5 to take longer.
+
+#### Keeping track
+
+[`growth.lua`](scripts.md#growth-tracker-scriptsgrowthlua-v010) goes through this list with you, on a turtle from the first print and on the factory monitor from part 6. It shows the next print with its position and rotation, what to bring, what to do by hand and what to set, and which upgrades you can pay. With a Geo Scanner the turtle flies there and looks by itself whether a print is complete.
+
+#### The cannon yard: prints that start by themselves
+
+Nobody can press Play from a computer, but a cannon that is already running waits for its blocks. So you prepare up to four cannons in one visit, and a turtle brings the blocks while you do something else.
+
+1. Print `brick_spine_early.nbt`, then `early_yard.nbt` right behind it. The yard stands north of the factory: chests, 15 furnaces, 4 cannons, and a computer cable into the spine. From there every early print brings its own piece of cable.
+2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v010) on it.
+3. For each cannon it tells you the file, position and rotation. Put in gunpowder and the Schematic, leave *Skip missing blocks* OFF, and press Play **twice**: the first time only loads.
+4. The turtle empties the machines, feeds them, smelts, crafts and fills the cannons' chests. When a print is finished it ticks it off.
+
+You still load the cannons, pour water and lava, plant, and right-click the modems. The turtle has a page for each of these.
+
+> **How far this is tested:** the yard, the first four cannons, and the turtle crafting, smelting and filling them. Asurine, Stone and Stairs were printed without a click after Play. Linking the plots and running parts 3 to 5 this way is **not tested yet**.
+
+**Without a turtle**, use the same files and carry the goods yourself: empty the output chests (both halves of a double chest) and fill the input chests of what you need next. Feed the machines whose goods are short first. Washing crushed iron is the first source of redstone. In the plots with an arm (trees, wool, kelp, all crops) put a hopper and an andesite funnel where the Importer will come, and take them out again right before you print the storage lines of that floor in part 6.
+
+1. **Part 2 — The Seed (Floor 1):** Print the spine, the yard, `f1_asurine`, `f1_stone`, `brick_stairs_first`, `f1_oak_log`, `f1_water_power` (`24` Large Water Wheels = `12,288 SU`), `f1_crimsite` and `f1_crushed_raw_iron`, all as `_early.nbt`. Cobblestone and andesite come from the [Block Generator Turtle](scripts.md#block-generator-turtle-scriptsblockgen_turtlelua-v020) until those plots stand. 16 coal last it about 40 minutes, later it burns the factory's charcoal.
    - **By hand after print:** pour water and lava in the generators and water wheels. Break the temporary redstone block beside an arm's clutch (`oak_log`, later wool, kelp and the crops) when all its saws, harvesters and glue are placed.
    - **`7` Inferium Growth Accelerators under the saplings** first of all: wood is what the next parts wait for.
-2. **Part 3 — Floors 1 to 3, up to the boiler:** follow `stages.tsv` line by line: andesite, wool, iron sheets, kelp, charcoal, casings, alloy, planks, sand, copper sheets, then washed iron, gravel, glass, stone, copper and brass. Use *Skip missing blocks*. The glass of the bricks printed before the glass plot runs comes later with `f1_windows.nbt`, `f2_windows.nbt` and `f3_windows.nbt`.
+2. **Part 3 — Floors 1 to 3, up to the boiler:** follow `stages.tsv` line by line: wool, planks and washed iron first (the washer is the first source of redstone), then andesite, iron sheets, kelp, charcoal, casings, alloy, sand, copper sheets, gravel, glass, stone, copper and brass. The glass of the bricks printed before the glass plot runs comes later with `f1_windows.nbt`, `f2_windows.nbt` and `f3_windows.nbt`.
    - The load before the boiler is about `10,400` of `12,288 SU`. Keep it below that: the boiler room itself draws `1,792 SU` while it starts.
    - `f3_brass_ingot` needs zinc ingots (craft them from nuggets) and charcoal in its burners.
 3. **Part 4.1 (steam power) → 4.2 (brass age and the first crops):**
-   - **Lighting the boiler (`f2_power.nbt`):** have 6 stacks of charcoal ready. If the wheels are overloaded, nothing turns, not even the pumps: stop machines (a redstone block or lever at the clutch of a plot) until less than `10,400 SU` are in use, pour the pools, light the 4 burners, and switch the machines on again when the steam engines turn (`77,824 SU`). Leave a few charcoal in your bag until the storage feeds the deployers.
-   - **Inferium first, with a head start:** print `f2_inferium_essence.nbt` with 4 seeds, `f2_inferium_essence_max.nbt` right after it (Supremium Farmland, `68` dirt), and put `36` Growth Accelerators under the field, one below each plant. More seeds: 8 essence and a wheat seed. Essence went from under 3 to about 18 a minute.
+   - **Lighting the boiler (`f2_power_early.nbt`):** have 6 stacks of charcoal ready. If the wheels are overloaded, nothing turns, not even the pumps: stop machines (a redstone block or lever at the clutch of a plot) until less than `10,400 SU` are in use, pour the pools, light the 4 burners, and switch the machines on again when the steam engines turn (`77,824 SU`). Leave a few charcoal in your bag until the storage feeds the deployers.
+   - **Inferium first, with a head start:** print `f2_inferium_essence_early.nbt`, plant 4 seeds, print `f2_inferium_essence_max_early.nbt` right after it (Supremium Farmland, `68` dirt), and put 12 Growth Accelerators under the first plants. More seeds: 8 essence and a wheat seed. With 36 accelerators, essence went from under 3 to about 18 a minute.
    - **Then Wood Essence**, the same way.
    - **Fill the fields from the harvest:** start each crop with 4 seeds (Diamond with **one**), and plant every seed that comes back. Harvested on Supremium Farmland with an accelerator below, one Diamond plant became 51 in about 2½ hours.
    - Dry farmland turns to dirt while the cannon works: pour the water, then print the plot once more.
    - The last rows of 4.2 are the windows, the empty slots and the outer walls. `f1_print_yard` is in the middle.
 4. **Part 5 — Slime farm, floor 4 and all crops:**
-   - **`f3_slime_ball.nbt` first.** Pour the 3 water sources opposite the Mechanical Drills, and place a **Carved Pumpkin** on the `4` `iron_block` T-body: `f3_slime_ball.nbt` leaves that block empty so that the Iron Golem appears when you place it.
-   - **Then the crops**, each with its `_max` file right behind it (the soil), in the order Redstone, Glowstone, Diamond, Light Blue Dye, Slime, Aluminium. **Slime Essence** (`f1_slime_essence.nbt`) goes over `brick_empty_double_slot_row3_first.nbt`, not over two single empty slots: the wall between them would stay and block the crop.
-   - **Growth Accelerators go to the Diamond plants first.** While you have no diamonds of your own, move some over from the Inferium field, one for every new Diamond plant. Then every field gets them, but only below places where something grows.
+   - **`f3_slime_ball_early.nbt` first.** Pour the 3 water sources opposite the Mechanical Drills, and place a **Carved Pumpkin** on the `4` `iron_block` T-body: `f3_slime_ball.nbt` leaves that block empty so that the Iron Golem appears when you place it.
+   - **Then the crops**, each with its `_max_early` file right behind it (the soil), in the order Redstone, Glowstone, Diamond, Light Blue Dye, Slime, Aluminium. **Slime Essence** (`f1_slime_essence.nbt`) goes over `brick_empty_double_slot_row3_first.nbt`, not over two single empty slots: the wall between them would stay and block the crop.
+   - **Growth Accelerators go to the Diamond plants first.** While you have no diamonds of your own, move some over from the Inferium field, one for every new Diamond plant. Then every field gets them, as an upgrade, but only below places where something grows.
+   - **The accelerator layers (upgrades):** the `_max` file of a crop holds two accelerators for every plant, also for the 17 tiles under the harvest arm. Print it with *Skip missing blocks*: what you don't have yet stays stone brick. Print the same file again when you have more, the arm can keep turning. After all crops stand, `stages.tsv` lists **Diamond** (it pays its 29 diamonds back in under half an hour), then **Wood**. A field goes from about 8 harvests a minute with one layer to about 19 with two.
+   - **The 17 bare tiles in the middle of each field** are where the arm stood while the plot was printed. Plant them by hand once it turns.
    - Then silicon, the processors, the other machines of floors 3 and 4, walls and roof. Pour lava in the Dripstone Lava Farm (`22` cauldrons) and the Obsidian pipe inlets, and put a Stick in the upper deployers of `f4_clay`.
-5. **Part 6 — Storage, control and `factory.lua` v0.6.7:**
+5. **Part 6 — Storage, control and `factory.lua` v0.7.0:**
    - **`f3_storage.nbt`** needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
    - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs. With a full storage nearly every machine stops.
    - Set the priority of the External Storage on the Item Vault to `-1`, so that the vault fills last.
    - **Overflow valve:** pour the **lava source** under the piston-held cobblestone floor (beneath the Smart Chute pit in `Storage and control`), then move its **lever** on and off once.
-   - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold everything that was skipped before: storage blocks, computer blocks and Growth Accelerators. Collect the material for floors 1, 2 and 4 **before you print the first of them**: once an Importer stands, that floor's goods go into the storage and no longer into your hands. The cannon hands back the accelerators you have placed already. Do not print the old bricks again instead: in the plots with a turning arm the cannon would build a second arm into the first.
+   - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold the storage and computer blocks that the early files left out. **Turn Protect Block Entities OFF for these four prints**: some of the new blocks go where the turtle's modems and cable stand. Stop `growth_build` first, its work is done. Collect the material for floors 1, 2 and 4 **before you print the first of them**: once an Importer stands, that floor's goods go into the storage and no longer into your hands. Do not print the old bricks again instead: in the plots with a turning arm the cannon would build a second arm into the first.
    - **Set every Exporter, Importer and Detector right after its floor is printed** ([`settings.md`](../schematics/1.21.1/factory/settings.md)): the cannon places them **empty**, and an empty Importer pours full barrels into the storage.
    - **Leave out the Regulator Upgrades and Stack Upgrades until `8 002`.** Each takes `16 FE/t`, together about `1,200`. The three alternators give only `810 FE/t`: with the upgrades in, the storage goes dark, and the program then learns wrong values while you link the slots.
    - **Brass funnels for the fans (by hand, 14 plots):** in every plot with fans (washing and smelting: iron nugget, copper, zinc and gold ingot, silicon, glass, smooth stone, charcoal, gunpowder, dried kelp, the three processors, and terracotta in part 7), break the andesite funnel beside the **input** chest and put a brass one there. An andesite funnel hands over single items, a brass one everything at once, and the fans do up to 16 items as fast as one. Iron nuggets went from about 200 to 560 a minute with the same power. The cannon doesn't do this for you, because it protects the old funnel.
@@ -179,12 +220,15 @@ If something else is missing, wait for the machine that makes it. It is worth it
    - Right-click all **Wired Modems** along the CC network until each turns red, turn on **RS Bridge**, and install [`scripts/factory.lua`](../scripts/factory.lua) as `startup.lua` on the Storage room Advanced Computer facing the `8×6` monitor (`82×40` at `SCALE = 1`):
      ```lua
      wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/factory.lua startup.lua
+     wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth.lua
+     wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth_data.lua
      reboot
      ```
    - Open `Setup` on the monitor (or run `auto_detect`) so `factory.lua` links every slot, speed/stress monitor, redstone relay, RS Bridge, and Overflow Valve. (Note: `factory.lua` `v0.6.1` refuses to auto-bind an Overflow Valve relay while unrelated module relays are still unlinked — bind the Overflow relay in **Doctor → Overflow** if setting up incrementally.)
    - If a unit is linked wrongly (marked `#`, or it is said to need 32,768 SU), start the linking again from the beginning: stop the program, delete the file `.factory` on the computer, start it, and right-click the modems in order.
-6. **Part 7 — Bamboo:** `f1_bamboo.nbt` (16 RPM saw arm). All the other plots of the old part 7 come earlier now.
-7. **Part 8 — Max Ontogenesis (`f2_power_max`, `f3_storage_max`, Supremium Farmland, Diamond Block Generators):**
+   - **Upgrades, whenever you have shards:** print the `_max` file of Wood once more for its **Seed Reprocessor** and set its two Exporters and its Detector ([`settings.md`](../schematics/1.21.1/factory/settings.md)). Then the accelerators of Redstone, Slime, Inferium, Glowstone, Light Blue Dye and Aluminium (their `_max` files again), of Sugar Cane (`f1_accelerators.nbt`) and of Kelp (`f2_accelerators.nbt`). They can all wait until the 47 processors are made.
+6. **Part 7 — Bamboo:** `f1_bamboo.nbt` (16 RPM saw arm). Its 66 accelerators are an upgrade: put later ones in by hand, because this file must not be printed again. All the other plots of the old part 7 come earlier now.
+7. **Part 8 — Max Ontogenesis (`f2_power_max`, `f3_storage_max`, Supremium Farmland, Diamond Block Generators):** `8 001` and `8 002` are base steps, everything after them is an upgrade.
    - **First (`8 001`):** **Wrench/dismantle the old `f2_power.nbt` boiler machinery first** (`65` old blocks are omitted in `f2_power_max.nbt`, `42` block entities change, and updating `encased_chain_drive` in place leaves Create's rotation graph disconnected), then print `f2_power_max.nbt` (`18` Steam Engines across two `3×3×4` Level-9 boilers = `294,912 SU`, `307,200 SU` total), pour the 12 new boiler water pools, set all `18` bottom Charcoal Exporters (`minecraft:charcoal`, always-active), put 32 Charcoal into each of the 18 deployers by hand (`576` together, about 40 minutes), pour the pools and light the burners. Both boilers were at full heat (`ActiveHeat: 9`) within a minute.
    - **Second (`8 002`):** Print `f3_storage_max.nbt` in place with **Protect Block Entities ON** (`36` Autocrafters total, `12` Disk Drives total, `7` RS Controllers, `15` Alternators = `5,130 FE/t`, Autocrafter Manager & Monitor — un-browns Floor 4 IE automation immediately), right-click the 19 new wired modems, load the `12` Part 8 overflow patterns (`slots 162..173` in [`patterns.md`](../schematics/1.21.1/factory/patterns.md)), put `4× Speed Upgrade` in all `36` Autocrafters, and hold newly crafted `64k_storage_disk` / `4096b_fluid_storage_disk` items once in player inventory before inserting into Drives 5–12 (or keep empty Drive Exporters off until ready). Keep `4` spare Cobblestone and `1` Sticky Piston in the cannon's chest: the floor of the Overflow Valve can move while it prints, and then the cannon wants its parts again. **Now put in the Regulator Upgrades (`63`) and Stack Upgrades (`14`)** you left out in part 6. The Speed Upgrades (`144`, each about 5 Quartz Enriched Iron) can wait; the run of 22 December did without them.
    - **Second lanes (`8 010..018`):** Print the nine `_max` files for the four ore crushers, quartz, stripped logs, gravel, copper sheets and aluminium plates over the running plots. Saws, presses and mills work item by item, so only a second lane makes them faster. The new Exporters and Detectors are in [`settings.md`](../schematics/1.21.1/factory/settings.md).

@@ -1,7 +1,7 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
 -- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
-local version = "0.6.7"
+local version = "0.7.0"
 
 -- Settings you can change
 local SCALE = 1            -- text size on the main monitor
@@ -36,6 +36,7 @@ local SETTLE = 3           -- after a start: go on once no new device has shown 
 local WATCHDOG = 120       -- a part of the program that has not answered for this many seconds is started again (0 = off)
 local AUTO_DETECT = true   -- true: identify modules from slot inventories when unambiguous
 local TOP_INFO = true      -- true: show static overview at the top and push clickable slots down into player reach
+local GROWTH = true        -- true: show the Growth page (needs growth.lua and growth_data.lua beside this program) and share its list with the turtle over a wireless modem
 local RS_BRIDGE = true     -- true: use Advanced Peripherals RS Bridge when connected for live stock & Keep/Cap limits
 local DOCTOR = {           -- Storage Doctor, Overflow Valve, Pattern Verifier & Auto-Stock defaults (editable live & saved in .factory)
   mode = "auto",           -- "auto" (pause hogs before overages), "advise" (inspect + manual toggle), "off"
@@ -317,7 +318,7 @@ local list, byId, slotGrid, order = {}, {}, {}, {}
 local saved = { version = 2, slots = {}, wayfind = {}, cfg = {}, guard = true, sleep = true, stopped = false }
 local CFG_DEF = {
   idle = IDLE, full = FULL, room = ROOM, stuck = STUCK,
-  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM, diskFree = DISK_FREE, signWalk = SIGN_WALK, watchdog = WATCHDOG,
+  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM, diskFree = DISK_FREE, signWalk = SIGN_WALK, growth = GROWTH, watchdog = WATCHDOG,
   autoDetect = AUTO_DETECT, planLabels = PLAN_LABELS, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN, rsBridge = RS_BRIDGE,
   docMode = DOCTOR.mode, docHigh = DOCTOR.high, docLow = DOCTOR.low, docCrit = DOCTOR.crit,
   docShare = DOCTOR.share, docMinFree = DOCTOR.minFree, docKeepSafe = DOCTOR.keepSafe,
@@ -1584,6 +1585,7 @@ function doctor.loop()
       for line in body:gmatch("[^\r\n]+") do dispatchCmd(line) end
     end
     doctor.valveSync()
+    if doctor.growthTick then doctor.growthTick() end
     if doctor.verify.running then
       doctor.verifyRun()
     else
@@ -2140,6 +2142,15 @@ function UI.drawDropPanel(show, s, x, y, wide, maxY)
         ln("Max tier (" .. idx .. "/" .. totT .. ")", colors.lime)
       end
     end
+    if UI.growth.lib then
+      for _, e in ipairs(UI.growth.lib.slot(s.id)) do
+        if e.t:match("^(.-):") == mod.name and not UI.growth.lib.isDone(e) then
+          local text, ready = UI.growth.lack(e, 99)
+          ln("Upgrade" .. e.t:match(":.*") .. (e.shards and (", " .. UI.growth.lib.shards(e) .. " shards") or "") .. (rsOnline and ready and " (ready)" or ""), rsOnline and ready and colors.lime or colors.yellow)
+          break
+        end
+      end
+    end
   else
     ln("Unassigned slot. Pick what is here.", colors.orange)
   end
@@ -2294,7 +2305,7 @@ function UI.drawSlotControls(show, s, x, y, wide, maxY)
   return y - r0
 end
 
-UI.settingsRows = 16 -- the title, 14 settings and the buttons
+UI.settingsRows = 17 -- the title, 15 settings and the buttons
 function UI.drawSettings(show, x, y, wide, maxY)
   local inner = wide - 2
   local bg = colors.gray
@@ -2340,6 +2351,7 @@ function UI.drawSettings(show, x, y, wide, maxY)
   togRow("Top overview:", "topInfo")
   togRow("Slot signs:", "signs")
   togRow("RS2 bridge:", "rsBridge")
+  togRow("Growth page:", "growth")
   local wd = cfg("watchdog")
   stepRow("Watchdog:", (wd == 0 and "Off" or wd .. "s") .. (doctor.hung.n > 0 and "  (" .. doctor.hung.n .. "x " .. doctor.hung.name .. ")" or ""), "watchdog", colors.white)
 
@@ -2637,6 +2649,137 @@ function UI.drawDoctorStock(show, x, y, inner, maxY, bg)
     bx = button(show, bx, y, big and "Storage" or "Items", { cmd = "docTab", tab = "inspect" }, false, colors.black)
     button(show, bx, y, "Close", { cmd = "close" }, false, colors.black)
     y = y + 1
+  end
+  return y - r0
+end
+
+-- Growth page: what to print next, which upgrades the storage can pay, and what stands. growth.lua keeps the list
+UI.growth = { lib = nil, why = nil, last = -99 }
+function UI.growth.start()
+  UI.growth.lib, UI.growth.why, UI.growth.hello = nil, nil, nil
+  if not cfg("growth") then return end
+  local here = fs.getDir(shell and shell.getRunningProgram() or "")
+  local path = fs.combine(here, "growth.lua")
+  if not fs.exists(path) then UI.growth.why = "growth.lua is missing"; return end
+  local ok, lib = pcall(function()
+    local g = assert(loadfile(path, "t", _ENV))("library")
+    assert(g.load(here))
+    return g
+  end)
+  if not ok then UI.growth.why = tostring(lib); return end
+  UI.growth.lib = lib
+  pcall(lib.open)
+end
+function UI.growth.tick() -- marks what the program can see by itself
+  local g = UI.growth.lib
+  if not g or now() - UI.growth.last < 20 then return end
+  UI.growth.last = now()
+  if now() > (UI.growth.hello or -1) then UI.growth.hello = now() + 300; g.send(true) end -- ask the turtle for its list
+  local f = { slots = {}, signs = {}, storage = rsOnline, power = power.cap, drives = diskSlots }
+  for _, s in ipairs(list) do
+    local mod = slotMod(s)
+    if works(s) and mod then f.slots[s.id] = mod.name end
+  end
+  for _, s in pairs(signOwner) do f.signs[s.floor] = true end
+  g.auto(f)
+end
+doctor.growthTick = UI.growth.tick -- the Doctor's loop comes round every few seconds
+-- "ready", or what the storage lacks for it
+function UI.growth.lack(e, room)
+  local miss = UI.growth.lib.missing(e, rsStock)
+  if #miss == 0 then return "ready", true end
+  local parts = {}
+  for _, q in ipairs(miss) do parts[#parts + 1] = fmtCompact(q[2]) .. " " .. UI.growth.lib.short(q[1]) end
+  local text = "lacks " .. table.concat(parts, ", ")
+  if #text > room then text = text:sub(1, math.max(1, room - 2)) .. ".." end
+  return text, false
+end
+
+function UI.drawGrowth(show, x, y, wide, maxY)
+  local inner, bg, r0, g = wide - 2, colors.gray, y, UI.growth.lib
+  local big, tab = inner >= 64, show.grTab or "next"
+  local function row(text, fg, back)
+    if y > maxY then return false end
+    write(show, x + 1, y, (" " .. (text or "") .. (" "):rep(inner)):sub(1, inner), fg or colors.white, back or bg)
+    y = y + 1
+    return true
+  end
+  if not g then
+    row("Growth", colors.yellow, colors.purple)
+    row(UI.growth.why or "Switched off in Settings", colors.orange)
+    row("How to install it: docs/scripts.md", colors.lightGray)
+    return y - r0
+  end
+  local sum = g.summary()
+  row(big and "Growth" or "", colors.yellow, colors.purple)
+  local bx = x + (big and 10 or 1)
+  bx = button(show, bx, y - 1, "Next", { cmd = "grTab", tab = "next" }, tab == "next", colors.black)
+  bx = button(show, bx, y - 1, "Upgrades", { cmd = "grTab", tab = "up" }, tab == "up", colors.black)
+  bx = button(show, bx, y - 1, "All steps", { cmd = "grTab", tab = "all" }, tab == "all", colors.black)
+  if rsOnline then
+    row((big and "Prosperity Shards: %s in storage, %s to finish, %s for all upgrades" or "Shards: %s, need %s + %s"):format(thousands(rsStock["mysticalagriculture:prosperity_shard"] or 0), thousands(sum.shards), thousands(sum.upShards)), colors.magenta)
+  end
+  row(("%s   All steps %d of %d (%d%%)   Upgrades %d of %d"):format(sum.next and ("Part %s: %d of %d"):format(sum.part, sum.partDone, sum.partAll) or "Every part stands", sum.done, sum.all, math.floor(100 * sum.done / sum.all), sum.upDone, sum.upAll), colors.lime)
+
+  if tab == "next" then
+    local e = sum.next
+    if not e then
+      row("Nothing left to print. More: Upgrades", colors.white)
+    else
+      row(e.part .. "  " .. e.t .. "   " .. (e.f or ""), colors.yellow)
+      if e.f then row("Position " .. g.place(e) .. "   Rotation " .. (e.r == 180 and "180" or "none"), colors.white) end
+      if rsOnline then local text, ready = UI.growth.lack(e, inner - 4); row(ready and "The storage has or can craft everything for it" or text, ready and colors.lime or colors.orange) end
+      for _, t in ipairs(e.hand or {}) do
+        t = "- " .. g.fill(t)
+        while t ~= "" and y < maxY do
+          local cut = #t
+          if #t > inner - 2 then cut = inner - 2; while cut > 20 and t:sub(cut, cut) ~= " " do cut = cut - 1 end end
+          row(t:sub(1, cut), colors.lightGray)
+          t = t:sub(cut + 1)
+          if t ~= "" then t = "  " .. t end
+        end
+      end
+      if e.set and y < maxY then row(#e.set .. " storage blocks to set: see growth on the turtle, or settings.md", colors.lightGray) end
+    end
+    if row("") then
+      local b2 = x + 2
+      if e then b2 = button(show, b2, y - 1, "Done", { cmd = "grMark", step = e, v = true }, true) end
+      button(show, b2, y - 1, "Close", { cmd = "close" }, false, colors.black)
+    end
+    return y - r0
+  end
+
+  local rows = {}
+  if tab == "up" then rows = g.upgrades() else for _, e in ipairs(g.steps) do rows[#rows + 1] = e end end
+  local room = math.max(1, maxY - y)
+  local pages = math.max(1, math.ceil(#rows / room))
+  if tab == "all" and not show.grPage and sum.next then show.grPage = math.ceil(sum.next.i / room) end
+  local page = math.max(1, math.min(show.grPage or 1, pages))
+  if show.grPage then show.grPage = page end
+  if #rows == 0 then row("No upgrades open. They show up when the build gets to them", colors.white) end
+  for i = (page - 1) * room + 1, math.min(#rows, page * room) do
+    local e = rows[i]
+    local d = g.isDone(e)
+    local text = ("%s %-3s %s"):format(d and "x" or e == sum.next and ">" or "-", e.part, e.t)
+    local fg = d and colors.lightGray or e == sum.next and colors.yellow or colors.white
+    if e.acc and not d and g.count(e) > 0 then text = text .. (" (%d of %d)"):format(g.count(e), e.acc) end
+    if tab == "up" then
+      local left = inner - #text - 12
+      if left > 8 and rsOnline then
+        local lack, ready = UI.growth.lack(e, left)
+        text = text .. "  " .. lack
+        fg = ready and colors.lime or colors.white
+      end
+    end
+    if not row(text, fg) then break end
+    local lbl = d and "Undo" or "Done"
+    button(show, x + inner - 6, y - 1, lbl, { cmd = "grMark", step = e, v = not d }, false, colors.black)
+  end
+  if row("") then
+    local b2 = button(show, x + 2, y - 1, "<", { cmd = "grPage", d = -1 }, false, colors.black)
+    b2 = button(show, b2, y - 1, ">", { cmd = "grPage", d = 1 }, false, colors.black)
+    b2 = button(show, b2, y - 1, "Close", { cmd = "close" }, false, colors.black)
+    write(show, b2, y - 1, "Page " .. page .. " of " .. pages, colors.lightGray, bg)
   end
   return y - r0
 end
@@ -3125,12 +3268,14 @@ local function drawMain(show, isTerm)
   if (show.open or show.tune) and not dropOn then show.open, show.pick, show.tune = nil, nil, nil end
 
   -- Narrow screens (e.g. 51x19 terminal) show a clean full-width overlay when a panel is open
-  if w < 60 and (show.settings or show.doctor or show.open or show.pick or show.tune) then
+  if w < 60 and (show.settings or show.doctor or show.growth or show.open or show.pick or show.tune) then
     drawPower(show)
     if show.settings then
       UI.drawSettings(show, 0, 2, w, h - 1)
     elseif show.doctor then
       UI.drawDoctor(show, 0, 2, w, h - 1)
+    elseif show.growth then
+      UI.drawGrowth(show, 0, 2, w, h - 1)
     else
       local target = show.pick or show.tune or show.open
       if show.pick then
@@ -3245,12 +3390,18 @@ local function drawMain(show, isTerm)
     local panelIdx = #show.zones + 1
     local used = UI.drawDoctor(show, px, py, panelW, h - 2)
     table.insert(show.zones, panelIdx, { x = px + 1, y = py, w = panelW - 2, h = used, what = "nop" })
+  elseif show.growth and w >= 60 then
+    local panelW = math.min(w - 2, 80)
+    local py = math.max(top + 1, h - 18)
+    local panelIdx = #show.zones + 1
+    local used = UI.drawGrowth(show, 1, py, panelW, h - 2)
+    table.insert(show.zones, panelIdx, { x = 2, y = py, w = panelW - 2, h = used, what = "nop" })
   elseif dropOn and wide < 30 and w >= 60 and openX and (show.open or show.pick or show.tune) then
     local target = show.pick or show.tune or show.open
     local panelW = 42
     local px = math.max(1, math.min(openX, w - panelW + 1))
     local minPy = top + 1
-    local maxPy = show.pick and math.max(minPy, h - 15) or show.tune and math.max(minPy, h - 13) or math.max(minPy, h - 11)
+    local maxPy = show.pick and math.max(minPy, h - 15) or show.tune and math.max(minPy, h - 13) or math.max(minPy, h - 12)
     local py = math.max(minPy, math.min(openY, maxPy))
     local panelIdx = #show.zones + 1
     local used
@@ -3284,6 +3435,7 @@ local function drawMain(show, isTerm)
   local docLbl = (w >= 58 and "Doctor" or "Doc") .. (doctor.powerLow and "!" or (doctor.paused > 0 and ("(" .. doctor.paused .. ")") or ""))
   bx = button(show, bx, h, docLbl, { cmd = "doctorToggle" }, show.doctor or doctor.powerLow or doctor.paused > 0)
   bx = button(show, bx, h, w >= 54 and "Settings" or "Cfg", { cmd = "settingsToggle" }, show.settings)
+  if cfg("growth") and w - bx >= (isTerm and 14 or 7) then bx = button(show, bx, h, "Growth", { cmd = "growthToggle" }, show.growth) end
   if isTerm then button(show, bx, h, "Menu", "menu") end
 end
 
@@ -3981,6 +4133,7 @@ local function act(what, show)
     if cmd == "slot" then
       show.settings = false
       show.doctor = false
+      show.growth = false
       if cfg("dropdown") then
         if show.open == s or show.tune == s or show.pick == s then
           show.open, show.pick, show.tune = nil, nil, nil
@@ -3994,7 +4147,7 @@ local function act(what, show)
         save()
       end
     elseif cmd == "close" then
-      show.open, show.pick, show.tune, show.settings, show.doctor = nil, nil, nil, false, false
+      show.open, show.pick, show.tune, show.settings, show.doctor, show.growth = nil, nil, nil, false, false, false
     elseif cmd == "toggle" then
       if works(s) then
         local l = link(s)
@@ -4104,11 +4257,20 @@ local function act(what, show)
       end
     elseif cmd == "settingsToggle" then
       show.settings = not show.settings
-      if show.settings then show.open, show.pick, show.tune, show.doctor = nil, nil, nil, false end
+      if show.settings then show.open, show.pick, show.tune, show.doctor, show.growth = nil, nil, nil, false, false end
+    elseif cmd == "growthToggle" then
+      show.growth = not show.growth
+      if show.growth then show.open, show.pick, show.tune, show.settings, show.doctor, show.grPage = nil, nil, nil, false, false, nil end
+    elseif cmd == "grTab" then
+      show.grTab, show.grPage = what.tab, nil
+    elseif cmd == "grPage" then
+      show.grPage = (show.grPage or 1) + what.d
+    elseif cmd == "grMark" then
+      UI.growth.lib.mark(what.step, what.v, "hand")
     elseif cmd == "doctorToggle" then
       show.doctor = not show.doctor
       if show.doctor then
-        show.open, show.pick, show.tune, show.settings = nil, nil, nil, false
+        show.open, show.pick, show.tune, show.settings, show.growth = nil, nil, nil, false, false
         show.docTab = show.docTab or "inspect"
         readRS()
         doctor.run()
@@ -4208,6 +4370,7 @@ local function act(what, show)
       if what.key:sub(1, 3) == "doc" or what.key == "rsBridge" then doctor.run() end
       if what.key:sub(1, 5) == "valve" then doctor.valveSync() end
       if what.key:sub(1, 5) == "stock" then doctor.stockTick(true) end
+      if what.key == "growth" then UI.growth.start() end
       save()
     elseif cmd == "valveDump" then
       if what.mode == "excess" then
@@ -4401,8 +4564,8 @@ local function pressed(show, x, y)
       return
     end
   end
-  if not show.isSign and (show.open or show.pick or show.tune or show.settings or show.doctor) then
-    show.open, show.pick, show.tune, show.settings, show.doctor = nil, nil, nil, false, false
+  if not show.isSign and (show.open or show.pick or show.tune or show.settings or show.doctor or show.growth) then
+    show.open, show.pick, show.tune, show.settings, show.doctor, show.growth = nil, nil, nil, false, false, false
   elseif show.isSign and show.mode ~= "card" then
     show.mode = "card"
     UI.rescale(show)
@@ -4502,6 +4665,8 @@ local function listen()
           f.close()
         end
       end
+    elseif event == "rednet_message" then
+      redraw = UI.growth.lib ~= nil and UI.growth.lib.hear(b, c)
     elseif event == "computer_command" then
       if not dispatchCmd(a, b) then redraw = false end
     else
@@ -4531,6 +4696,7 @@ if SETTLE > 0 then
   end
 end
 learnKnown()
+UI.growth.start()
 findScreens()
 readPower()
 readRS()
