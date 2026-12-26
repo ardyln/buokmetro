@@ -160,7 +160,7 @@ Only the machine in the middle should be new. 70 of the 78 machines are one of f
 | The storage filled up before the first 64k disk, and then nothing could move | The generators and the by-products (zinc nuggets, slabs) fill it faster than disks come | The vault gets priority −1, so it fills last. When it is half full, the computer runs only the machines the disks need, until a new disk is in a drive |
 | Too little redstone for processors and disks | Washing crushed iron was the only source | A Redstone crop in part 5: 8 essence make 12 redstone |
 | After a day alone, all 18 disks were full, the boilers went out and the storage was dark | By-products (222,000 zinc nuggets) filled every disk. The guard then paused Wood Essence, and the trees alone can't feed the big boiler | Wood Essence is never paused while fuel is low, and the Overflow Valve burns the largest stock above 75% (switch **Auto-dump** on in **Doctor → Overflow**) |
-| No slime balls, so no processors and no disks | The site is not a slime chunk, so no slimes appear | A Slime crop in part 5: 3 essence make 8 slime balls. The slime farm still works where there is a slime chunk |
+| No slime balls, so no processors and no disks | The site is not a slime chunk, so no slimes appear | A Slime crop in part 5: 3 essence make 8 slime balls. The slime farm is only an upgrade now, for sites with a slime chunk below y 40 |
 | Jobs hung and never finished | Patterns were replaced while jobs were running | Wait until the list is empty, then change patterns |
 
 ### Farms
@@ -171,7 +171,7 @@ Only the machine in the middle should be new. 70 of the 78 machines are one of f
 | Crops popped off once the next floor was built | The ceiling took the light | Torches or lanterns in the field, with light 9 or more everywhere |
 | Farms gave almost nothing | Plants are slow | A growth accelerator under every plant, about 8 times as fast. The trees first. Two under each plant are faster still, see [below](#growth-accelerators-add-up) |
 | Wood was short everywhere | Trees give 9 logs a minute, even with accelerators | Wood Essence: 3 make 16 logs, about 5 times the trees |
-| No slimes came | They only appear in a slime chunk | Look for one first. Only the smallest slimes drop slime balls |
+| No slimes came | They only appear in a slime chunk, and only below y 40 | Look for one first, or use the Slime crop. Only the smallest slimes drop slime balls |
 | The slime farm stopped although nothing had changed | Somebody stood in the same place for hours. Monsters that walk to the edge of the loaded area freeze there, never disappear, and count towards the limit of 70. With 85 of them nothing new appeared anywhere | Walk away and come back, or log in again. A lit area around the factory helps |
 | Slimes got stuck on the crushing wheels | They are wider than the gap | A water ditch and drills |
 | Nothing grew while nobody was there | The chunks have to be kept loaded | Force-load the 4 × 4 chunks |

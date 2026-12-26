@@ -72,7 +72,8 @@ part	order	floor	file	dx	dy	dz	rotation	kind
 4.2	69	2	brick_left_wall_rows3and4.nbt	0	7	32	none	base
 4.2	70	3	brick_left_wall_rows1and2.nbt	0	17	0	none	base
 4.2	71	3	brick_left_wall_rows3and4.nbt	0	17	32	none	base
-5	72	3	f3_slime_ball_early.nbt	63	17	15	180	base
+5	72	3	brick_empty_double_slot_row1_last_early.nbt	46	17	0	none	base
+5	72	3	f3_slime_ball_early.nbt	63	17	15	180	upgrade
 5	73	4	brick_spine_early_glass.nbt	36	27	0	none	base
 5	74	4	brick_hall_top_early.nbt	28	27	32	none	base
 5	75	4	brick_stairs_top_early.nbt	28	27	16	none	base

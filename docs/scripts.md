@@ -126,7 +126,7 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Growth tracker ([`scripts/growth.lua`](../scripts/growth.lua), `v0.1.1`)
 
-A checklist for [building the factory](ontogenesis.md). It knows all 155 steps and 45 upgrades, in printing order. Works on a turtle or a computer, alone or together with `factory.lua`.
+A checklist for [building the factory](ontogenesis.md). It knows all 155 steps and 46 upgrades, in printing order. Works on a turtle or a computer, alone or together with `factory.lua`.
 
 ```
 wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth.lua

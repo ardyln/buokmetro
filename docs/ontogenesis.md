@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Transit Map](map.md) · [Signalling & Junctions](signalling.md) · [Trains](trains.md) · [Stations & Infrastructure](stations.md) · [Placing, Mods & Versions](building.md) · [CC:Tweaked Scripts](scripts.md) · [Building a Factory Module](modules.md) · **Ontogenesis & Handover**
 
-A complete setup and step-by-step testing guide to build the 64 × 64 self-growing factory independently from scratch (**Parts 2 → 8**) on a fresh slime-chunk world with monster spawning turned on.
+A complete setup and step-by-step testing guide to build the 64 × 64 self-growing factory independently from scratch (**Parts 2 → 8**) on a fresh world with monster spawning turned on.
 
 ---
 
@@ -79,11 +79,11 @@ Crushed raw metals keep their Create names. `factory.lua` and `growth_build.lua`
 
 ---
 
-## 2. World Rules & Picking a Slime Chunk
+## 2. World Rules & Picking a Site
 
 ### Difficulty, Daylight & Chunk Loading
 
-Set these before starting Part 5 so natural slimes and hostile-mob safety can both be tested honestly:
+Set these before starting Part 5 so that monsters are part of the test:
 
 ```mcfunction
 /difficulty normal
@@ -95,9 +95,14 @@ Set these before starting Part 5 so natural slimes and hostile-mob safety can bo
   ```mcfunction
   /forceload add <OX> <OZ> <OX+63> <OZ+63>
   ```
-- **Chunk alignment & elevation:** Choose a chunk-aligned origin `(OX, OZ)` where `OX % 16 == 0` and `OZ % 16 == 0`, and a Floor 1 base elevation `Y0` such that Floor 3 (`Y0 + 20`) sits strictly below `Y = 40` (vanilla slime-chunk height limit; on a default superflat world `Y0 = -60`, so Floor 3 is `Y = -40`).
+- **Chunk alignment:** Choose a chunk-aligned origin `(OX, OZ)` where `OX % 16 == 0` and `OZ % 16 == 0`.
+- **Surface or underground:** slimes appear in slime chunks only below `Y = 40`, and the slime farm stands on floor 3, 20 blocks above floor 1.
+  - **On the surface (the normal case):** you need no slime chunk. The farm would get no slimes, so its place stays an empty slot, and the **Slime crop** of part 5 makes the slime balls: 3 essence make 8. Bring about 10 slime balls for the first seeds.
+  - **Underground, or on a flat world at `Y0 = -60`:** with `Y0` below 20 and a slime chunk in the right place, you can print the slime farm as an upgrade. It gives the first slime balls without a trip.
 
-### Slime-Chunk Placement Check
+### Slime-Chunk Placement Check (only for the slime farm)
+
+Skip this if you build on the surface. The rest is for a factory that stands deep enough for the farm.
 
 On Floor 3, `f3_slime_ball.nbt` spans local offsets `dx = 46..62`, `dz = 0..15`, and puts its 109 lit cobblestone spawning pads at `dx = 47..62`, `dz = 2..10`:
 
@@ -177,7 +182,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
 | Iron Sheets, Dried Kelp | 44, 70 | |
 | Red Dye, Aluminium Ingots, Zinc Ingots, Gold Ingots, Inferium Essence, Polished Rose Quartz, String | 20 each | |
-| Slime Balls | 10 | for the first Slime seeds |
+| Slime Balls | 10 | for the first Slime seeds. From a swamp at night, or in All the Mods 10 from dough and lime dye |
 | Charcoal, Golden Sheets, Inferium Seeds, Shears, Obsidian | 5, 4, 4, 6, 1 | |
 | Crimsite, Asurine, Ochrum, Veridium, Diorite, Netherrack | 4 each | the generators copy them |
 | Found outside | about 800 dirt, 25 grass blocks (Silk Touch, for the sheep), 200 mud, 60 wheat seeds, 6 saplings, 32 pointed dripstone, 3 red sheep, a carved pumpkin, a water and a lava source, and 23 blazes to catch with Empty Blaze Burners (1 for the brass, 4 for the first boiler, 18 for the big one; 19 are enough if you reuse the first four) | |
@@ -290,8 +295,9 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
      **All the Mods 10:** nothing comes back but the plant itself. Buy every seed, in the order of [this list](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short): Inferium to 40 plants, 4 Wood, then save the essence for Diamond.
    - Dry farmland turns to dirt while the cannon works: pour the water, then print the plot once more.
    - The last rows of 4.2 are the windows, the empty slots and the outer walls. `f1_print_yard` is in the middle.
-4. **Part 5 — Slime farm, floor 4 and all crops:**
-   - **`f3_slime_ball_early.nbt` first.** Pour the 3 water sources opposite the Mechanical Drills, and place a **Carved Pumpkin** on the `4` `iron_block` T-body: `f3_slime_ball.nbt` leaves that block empty so that the Iron Golem appears when you place it.
+4. **Part 5 — Floor 4 and all crops:**
+   - **`brick_empty_double_slot_row1_last_early.nbt` first.** It closes the gap at the end of row 1 on floor 3 and keeps the place free. The slime balls come from the Slime crop.
+   - **Only with a slime chunk below `Y = 40`:** the slime farm, `f3_slime_ball_early.nbt`, goes into that place. Break the 4 lanterns on the floor first. Pour the 3 water sources opposite the Mechanical Drills, and place a **Carved Pumpkin** on the `4` `iron_block` T-body: `f3_slime_ball.nbt` leaves that block empty so that the Iron Golem appears when you place it.
    - **Then the crops**, each with its `_max_early` file right behind it (the soil), in the order Redstone, Glowstone, Diamond, Light Blue Dye, Slime, Aluminium. **Slime Essence** (`f1_slime_essence.nbt`) goes over `brick_empty_double_slot_row3_first.nbt`, not over two single empty slots: the wall between them would stay and block the crop.
    - **Growth Accelerators go to the Diamond plants first.** While you have no diamonds of your own, move some over from the Inferium field, one for every new Diamond plant. Then every field gets them, as an upgrade, but only below places where something grows.
      **All the Mods 10:** 2 plants of each crop are enough to begin with, but plant **Diamond first and up to 7**: it has to pay for the storage of part 6.
