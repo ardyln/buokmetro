@@ -7,6 +7,7 @@ part	order	floor	file	dx	dy	dz	rotation	kind
 2	4	1	f1_oak_log_early.nbt	54	-3	15	180	base
 2	5	1	f1_water_power_early.nbt	35	-3	15	180	base
 2	6	1	f1_crimsite_early.nbt	19	-3	16	none	base
+2	901	1	early_wall.nbt	8	-1	-6	none	upgrade
 2	7	1	f1_crushed_raw_iron_early.nbt	63	-3	15	180	base
 3	8	1	f1_red_wool_early.nbt	37	-3	16	none	base
 3	9	1	f1_oak_planks_early.nbt	46	-3	16	none	base

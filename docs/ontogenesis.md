@@ -175,8 +175,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Glowstone Dust | 64 | the first Glowstone seeds |
 | Redstone, Iron Ingots | 430, 150 | mostly for the computer cable: a cannon wants one Wired Modem for every block of it. Without the yard 280 and 45 are enough |
 | Copper Ingots | 80 | the first copper machines and pipes |
-| Alternators | 3 | for the storage room. They need Create's 5 × 5 crafting, so you can also make them in the Mechanical Crafters of part 5 |
-| Crushing Wheels | 12 | they need 21 Mechanical Crafters, and that plot comes in part 5. 2 each for iron, sand, copper, zinc, quartz and gold |
+| Nether Quartz | 8 | 7 for the 21 Mechanical Crafters of the [crafting wall](scripts.md#growth-builder-scriptsgrowth_buildlua-v031), which makes the Crushing Wheels and the 3 Alternators, and 1 for the turtle's Geo Scanner. Without the wall bring 12 Crushing Wheels and 3 Alternators |
 | Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
 | Brass Sheets, Glass, Diamonds | 50, 34, 16 (All the Mods 10: 50 diamonds, see below) | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
@@ -271,7 +270,7 @@ Prosperity Ore is also in the pack's mining dimension, between y 65 and 250. Cru
 Nobody can press Play from a computer, but a cannon that is already running waits for its blocks. So you prepare up to four cannons in one visit, and a turtle brings the blocks while you do something else.
 
 1. Print `brick_spine_early.nbt`, then `early_yard.nbt` right behind it. The yard stands north of the factory: chests, 15 furnaces, 4 cannons, and a computer cable into the spine. From there every early print brings its own piece of cable.
-2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v021) on it.
+2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v031) on it.
 3. For each cannon it tells you the file, position and rotation. Put in gunpowder and the Schematic, leave *Skip missing blocks* OFF, and press Play **twice**: the first time only loads.
 4. The turtle empties the machines, feeds them, smelts, crafts and fills the cannons' chests. When a print is finished it ticks it off.
 
@@ -305,7 +304,7 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
    - **The 17 bare tiles in the middle of each field** are where the arm stood while the plot was printed. Plant them by hand once it turns (in All the Mods 10 only in the Inferium field, the others stay partly empty).
    - Then silicon, the processors, the other machines of floors 3 and 4, walls and roof. Pour lava in the Dripstone Lava Farm (`22` cauldrons) and the Obsidian pipe inlets, and put a Stick in the upper deployers of `f4_clay`.
 5. **Part 6 — Storage, control and `factory.lua` v0.7.1:**
-   - **`f3_storage.nbt`** can be printed from the yard like everything before. The turtle makes all its blocks except the 3 Alternators, which need Create's 5 × 5 crafting: make them in Mechanical Crafters and put them into the yard. It needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
+   - **`f3_storage.nbt`** can be printed from the yard like everything before. The turtle makes all its blocks, the 3 Alternators on the crafting wall. It needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
      **All the Mods 10:** the 7 Diamond plants of part 5 have grown them by now. If you planted fewer, plant more or mine the rest.
    - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs. With a full storage nearly every machine stops.
    - Set the priority of the External Storage on the Item Vault to `-1`, so that the vault fills last.

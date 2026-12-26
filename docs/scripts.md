@@ -126,7 +126,7 @@ The wall block, the barrel and the waiting time can be changed at the top of the
 
 ## Growth tracker ([`scripts/growth.lua`](../scripts/growth.lua), `v0.1.1`)
 
-A checklist for [building the factory](ontogenesis.md). It knows all 155 steps and 46 upgrades, in printing order. Works on a turtle or a computer, alone or together with `factory.lua`.
+A checklist for [building the factory](ontogenesis.md). It knows all 155 steps and 47 upgrades, in printing order. Works on a turtle or a computer, alone or together with `factory.lua`.
 
 ```
 wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/growth.lua
@@ -154,17 +154,33 @@ A turtle with a **Geo Scanner** (Advanced Peripherals) has a **Check** button. I
 - If the server stops while it is in the air, it finds its way home when you start `growth` again.
 - It never takes the mark off a print by itself: what is marked but not there it only reports. Only accelerators are counted anew each time.
 
-A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v021).
+A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v031).
 
 ### Sharing the list
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.2.1`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.4.0`)
+
+Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
+
+> New. Tested in normal terrain with the versions and recipes of All the Mods 10: from 16 coal, 1 Nether Quartz and 15 string it made its chests, furnaces, bucket, charcoal and the first Schematicannon, and kept 19 trees of its own. The later lists (Geo Scanner, spine and yard, part 2, crops) are still being tested.
+
+1. Take a turtle with a **Diamond Pickaxe on the left** and a **Crafting Table on the right**. Put it on level ground in a forest, looking at the trunk of an oak, with 16 coal in its first slot.
+2. Start it with the height it stands at (the second number of F3): `growth_gather 63`.
+3. Look into its chest now and then. It shows on its screen and in `gather.log` what it can't find itself, for example *1 quartz (the Nether)*. Put that into the chest in front of it. It goes on with other things meanwhile.
+
+- **It works through lists**, one after the other: tools for itself, the Geo Scanner, the first cannon, the blocks of the spine and the yard, part 2, the crops. They are in `GOALS` at the top of the script; change the numbers or leave lines out.
+- **Fuel is wood.** It plants a sapling where it felled a tree and a grove around its home (`TREES`, 16), comes back when they have grown (`GROW`, 24 hours in the game), and makes its own charcoal. It never comes home with less than `FUEL_MIN`. `REPLANT = false` switches the planting off.
+- **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
+- **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
+- **After a restart** start it again: it remembers its lists and where it is, and looks for its home when it was moved by one block.
+
+## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.1`)
 
 Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
 
-> New. Tested in one run from nothing through the storage lines of part 6, with a script in place of the player. Not yet tried in All the Mods 10.
+> New. Tested in one run from nothing through the storage lines of part 6, with a script in place of the player. With the versions and recipes of All the Mods 10 it is being tested in a second run.
 
 It runs on a **turtle with a Crafting Table and a Wireless Modem**, in the yard (`early_yard.nbt`) at `dx 36, dy 0, dz -5` from the corner of the factory:
 
@@ -185,6 +201,7 @@ growth_build
 | **4 Links** | Modems to right-click | `L` shows them one after the other, `O` one more chest to take goods from, `C` one more storage chest |
 
 - **First of all** press `4`, then `L`, and right-click the modems it names.
+- **The crafting wall** (`early_wall.nbt`, right after the first prints of part 2): 21 linked Mechanical Crafters and one Large Water Wheel beside the yard. Crushing Wheels and Alternators need a 5 × 5 grid, long before the factory has its own crafters. The turtle fills the wall over the cable and takes the results out. It makes what the prints ask for, and from the Andesite Alloy print on also what later prints will need (`AHEAD`). Pour one block of water between the four cobblestones at its top. Its modems are on page 4 like all others. Leave it standing until it has made 3 Alternators in part 5. `WALL = false`: no wall, you bring the wheels and Alternators.
 - **Cobblestone and andesite:** link the chest of your [Block Generator Turtle](#block-generator-turtle-scriptsblockgen_turtlelua-v020) with `O`.
 - **When a cannon says *Finished* but the turtle shows *stopped*:** some of the blocks stood already, so blocks are left over. Select that cannon and press `F`. The turtle takes the rest back and ticks the print off.
 - **After a server restart** a cannon that was waiting for blocks hangs for good (Create 6.0.10). The turtle shows *stopped*. Reload it: take the Schematic out of the cannon, put it back in, and press Play. It goes on where it was and does not use anything twice.

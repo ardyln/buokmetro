@@ -3,7 +3,7 @@
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.2.1"
+local version = "0.3.1"
 
 -- Settings you can change
 local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
@@ -18,6 +18,8 @@ local BURN = { { "minecraft:stick", 32, 64 }, { "minecraft:oak_sapling", 32, 64 
 local HELP = { ["minecraft:stone_bricks"] = 16, ["minecraft:slime_ball"] = 1, ["minecraft:redstone"] = 1, ["minecraft:oak_log"] = 16 }
 local WAKE = true         -- switch computers on the cable back on when they stopped (a server that hangs for a moment stops them)
 local SAME_ITEM = true    -- packs with Almost Unified: alltheores:brass_plate counts as create:brass_sheet and so on; false: every item only under its own name
+local WALL = true         -- print the crafting wall (early_wall.nbt) and make Crushing Wheels and Alternators on it; false: you bring them
+local AHEAD = true        -- the wall also makes what the later prints need, because it is taken down before them; from Andesite Alloy on
 local MARK = true         -- tick a print off when its cannon has used everything
 local FILE = ".growth_build"
 
@@ -36,7 +38,7 @@ local SAME = SAME_ITEM and make.same or {}
 local short = G.short
 
 -- ---- what it remembers
-local st = { ports = {}, store = {}, cannon = {}, other = {}, hand = {}, source = {} }
+local st = { wall = {}, ports = {}, store = {}, cannon = {}, other = {}, hand = {}, source = {} }
 do
   local f = fs.exists(FILE) and fs.open(FILE, "r")
   if f then local t = textutils.unserialize(f.readAll() or "") f.close() if type(t) == "table" then for k, v in pairs(t) do st[k] = v end end end
@@ -62,6 +64,24 @@ for i, list in pairs(make.make) do
     o[#o + 1] = { smelt = r[1] == "s", n = r[2], grid = grid, need = need }
   end
   RECIPE[N[i]] = o
+end
+-- what the crafting wall makes: result, how many, and its 21 fields from the top left as seen from the front ("" = empty)
+local WALLMAKES = {
+  { "create:crushing_wheel", 2, { "a", "a", "a", "a", "a", "p", "a", "a", "a", "p", "s", "p", "a", "a", "a", "p", "a", "a", "a", "a", "a" } },
+  { "createaddition:alternator", 1, { "", "a", "", "", "i", "c", "i", "", "i", "c", "r", "c", "i", "", "i", "c", "i", "", "", "a", "" } },
+}
+local LETTER = { a = "create:andesite_alloy", p = "minecraft:oak_planks", s = "minecraft:stone", i = "create:iron_sheet", c = "createaddition:copper_spool", r = "createaddition:iron_rod" }
+local function wallRecipes(on) -- only while the wall is linked
+  for _, m in ipairs(WALLMAKES) do
+    local l, o = RECIPE[m[1]] or {}, {}
+    for _, r in ipairs(l) do if not r.wall then o[#o + 1] = r end end
+    if on then
+      local r = { wall = true, n = m[2], grid = {}, need = {} }
+      for i, c in ipairs(m[3]) do local id = LETTER[c]; if id then r.grid[i] = id; r.need[id] = (r.need[id] or 0) + 1 else r.gaps = true end end
+      table.insert(o, 1, r)
+    end
+    RECIPE[m[1]] = #o > 0 and o or nil
+  end
 end
 for f, p in pairs(make.plots) do
   local q = { outs = {}, ins = {}, ports = {}, still = p.still }
@@ -205,7 +225,7 @@ local function tidy()
 end
 
 -- ---- what is needed: goes from the prints back to the machines, crafts and furnaces
-local avail, jobsCraft, jobsSmelt, feed, bring, coming, known
+local avail, jobsCraft, jobsSmelt, jobsWall, feed, bring, coming, known
 local powered = false -- nothing but the block generators works before the water wheels stand
 local function machine(id)
   for _, f in ipairs(MAKER[id] or {}) do if linked(f) and (powered or PLOT[f].still) then return f, PLOT[f] end end
@@ -303,7 +323,7 @@ function want(id, n, path)
       for x, k in pairs(pick.need) do nowTimes = math.min(nowTimes, math.floor((avail[x] or stock[x] or 0) / k)) end
       if nowTimes > 0 then
         for x, k in pairs(pick.need) do avail[x] = (avail[x] or stock[x] or 0) - k * nowTimes end
-        local list = pick.smelt and jobsSmelt or jobsCraft
+        local list = pick.smelt and jobsSmelt or pick.wall and jobsWall or jobsCraft
         list[#list + 1] = { id = id, r = pick, n = nowTimes }
       end
       if times > nowTimes then wantAll(pick.need, times - nowTimes, path) end
@@ -333,6 +353,36 @@ local function craft(j)
   return good and k * j.r.n or 0
 end
 
+-- ---- the crafting wall: one craft at a time. Its result falls into the chest below it
+local function wallReady() return st.wall.crafter and st.wall.chest and true or false end
+local function wallTake(look)
+  local w = st.wall
+  for s, q in pairs(look[w.chest] or {}) do
+    take(w.chest, s, q.count, q.name)
+    if w.busy and q.name == w.busy.id then w.busy = nil end
+  end
+end
+local function wallCraft(j, note)
+  local w = st.wall
+  if w.busy or j.n < 1 then return end
+  local good, l = pcall(function() return inv(w.crafter).list() end)
+  local good2, n = pcall(function() return inv(w.crafter).size() end)
+  if good2 and n < 21 then return note("The crafting wall is not whole: " .. n .. " of 21 fields") end
+  if not good or next(l) then return note("The crafting wall is not empty: take its items out by hand") end
+  local moves, bad = {}, 0
+  for s, id in pairs(j.r.grid) do if give(id, 1, w.crafter, s, moves, function(k) bad = bad + k end) < 1 then bad = bad + 1 end end
+  batch(moves)
+  w.busy = { id = j.id, n = j.r.n, t = os.epoch("utc") }
+  if j.r.gaps and w.relay and bad == 0 then -- with empty fields it starts on a pulse
+    sleep(0.3)
+    for _, on in ipairs({ true, false }) do
+      for _, s in ipairs({ "left", "right", "front", "back", "top", "bottom" }) do pcall(peripheral.call, w.relay, "setOutput", s, on) end
+      sleep(0.3)
+    end
+  end
+  if bad > 0 then note("The crafting wall did not take everything: look at it") end
+end
+
 -- ---- the cannons
 local byKey = {}
 for _, e in ipairs(G.steps) do byKey[e.k] = e end
@@ -348,7 +398,7 @@ local function nextPrint()
   local function place(e) return e.x .. "," .. e.z .. "," .. e.fl end
   for _, c in pairs(st.cannon) do if c.step then on[c.step] = true; if byKey[c.step] then busy[place(byKey[c.step])] = true end end end
   for _, e in ipairs(G.steps) do
-    if not e.up and tonumber(e.part:sub(1, 1)) < 7 and not G.isDone(e) and not on[e.k] and not busy[place(e)] and e.bill then
+    if (not e.up or WALL and e.f == "early_wall.nbt") and tonumber(e.part:sub(1, 1)) < 7 and not G.isDone(e) and not on[e.k] and not busy[place(e)] and e.bill then
       if lines(e) and not st.together then return nil end
       return e
     end
@@ -375,7 +425,11 @@ local function round()
   for _, l in pairs(st.ports) do for _, n in pairs(l) do names[#names + 1] = n end end
   for _, c in pairs(st.cannon) do names[#names + 1] = c.name end
   for _, n in ipairs(st.other) do names[#names + 1] = n end
+  local wall = WALL and wallReady()
+  if wall then names[#names + 1] = st.wall.chest end
+  wallRecipes(wall)
   local look = listAll(names)
+  if wall and next(look[st.wall.chest] or {}) then wallTake(look) scanStore() end
   -- 1. empty the machines
   local jobs, got = {}, {}
   local free, all = 0, 0
@@ -417,7 +471,8 @@ local function round()
   wanted = {}
   powered = false
   for _, e in ipairs(G.steps) do if plotOf(e) == "f1_water_power" and G.isDone(e) then powered = true end end
-  avail, jobsCraft, jobsSmelt, feed, bring, coming, known = {}, {}, {}, {}, {}, {}, {}
+  avail, jobsCraft, jobsSmelt, jobsWall, feed, bring, coming, known = {}, {}, {}, {}, {}, {}, {}, {}
+  if wall and st.wall.busy then coming[st.wall.busy.id] = st.wall.busy.n end
   local SM = {}
   for id, l in pairs(RECIPE) do for _, r in ipairs(l) do if r.smelt then SM[r.grid[1]] = id end end end
   for _, n in ipairs(furn) do
@@ -505,6 +560,18 @@ local function round()
       c.step, c.sent, c.used, c.since, c.finished = nil, nil, nil, nil, nil
       info.last = e.t
     end
+  end
+  if wall and AHEAD then
+    local go, sum = false, {}
+    for _, e in ipairs(G.steps) do
+      if e.f and e.f:find("^f2_andesite_alloy") and G.isDone(e) then go = true end
+      if not e.up and tonumber(e.part:sub(1, 1)) < 7 and not G.isDone(e) then
+        local on = false
+        for _, c in pairs(st.cannon) do if c.step == e.k then on = true end end -- that one has asked for itself
+        if not on then local b = billOf(e) for _, m in ipairs(WALLMAKES) do sum[m[1]] = (sum[m[1]] or 0) + (b[m[1]] or 0) end end
+      end
+    end
+    if go then for id, n in pairs(sum) do if n > 0 and can(id) then want(id, n, { n = 0 }) end end end -- not before the factory makes the parts itself
   end
   -- too many nuggets become ingots: a full chest behind the washer would stop its redstone too. Too many iron ingots become blocks
   local function press(x, id, r)
@@ -599,6 +666,10 @@ local function round()
   if coal < math.min(64, smelting / 8) then want("minecraft:charcoal", math.ceil(math.min(64, smelting / 8)), { n = 0 }) end
   if cold > 0 then info.note = cold .. " furnaces need coal" end
   batch(moves)
+  if wall then
+    if st.wall.busy and os.epoch("utc") - st.wall.busy.t > 600000 then info.note = "The crafting wall stands still: does its water run?" end
+    if jobsWall[1] then wallCraft(jobsWall[1], function(t) info.note = t end) end
+  end
   -- 5. craft, for a few seconds
   local stop = os.clock() + 6
   info.crafting = nil
@@ -657,7 +728,7 @@ end
 local function handList()
   local o = {}
   for _, e in ipairs(G.steps) do
-    if not e.up and e.hand and G.isDone(e) then
+    if (not e.up or WALL and e.f == "early_wall.nbt") and e.hand and G.isDone(e) then
       for i, t in ipairs(e.hand) do if not st.hand[e.k .. i] and not t:find("^Right%-click the") then o[#o + 1] = { e.k .. i, e.t .. ": " .. G.fill(t) } end end
     end
   end
@@ -675,6 +746,15 @@ local function clicks()
     if q[4] == "cannon" then byPos[k].set[q[5]] = { n = q[6], x = q[7], y = q[8], z = q[9] } end
   end
   for _, c in ipairs(y) do if not st.hand[c.key] then o[#o + 1] = c end end
+  for _, q in ipairs(make.wall or {}) do -- { x, y, z, kind, name in st.wall }
+    local e
+    for _, x in ipairs(G.steps) do if x.f == "early_wall.nbt" then e = x end end
+    if WALL and e and G.isDone(e) and not st.wall[q[5]] then
+      local c = byPos[q[1] .. "," .. q[2] .. "," .. q[3]] or { t = "Crafting wall", x = q[1], y = q[2], z = q[3], kinds = {}, role = "wall", names = {} }
+      if not byPos[q[1] .. "," .. q[2] .. "," .. q[3]] then byPos[q[1] .. "," .. q[2] .. "," .. q[3]] = c; o[#o + 1] = c end
+      c.kinds[q[4]], c.names[q[4]] = true, q[5]
+    end
+  end
   for _, e in ipairs(G.steps) do
     local f = plotOf(e)
     if PLOT[f] and not e.up and G.isDone(e) and not linked(f) and not e.f:find("_max", 1, true) then
@@ -748,6 +828,7 @@ local function waitModem(kinds, text)
   local used = {} -- a Portable Storage Interface connects anew whenever its arm docks: what is linked already is not the click
   for _, l in pairs(st.ports) do for _, n in pairs(l) do used[n] = true end end
   for _, c in pairs(st.cannon) do if c.name then used[c.name] = true end end
+  for k, n in pairs(st.wall) do if k ~= "busy" then used[n] = true end end
   for _, l in ipairs({ st.store, st.other }) do for _, n in ipairs(l) do used[n] = true end end
   while true do
     local ev, a = os.pullEvent()
@@ -775,6 +856,7 @@ local function linkAll()
     for _, q in ipairs(got) do
       if c.role == "store" then st.store[#st.store + 1] = q[2]; st.hand[c.key] = true
       elseif c.role == "furnace" then st.hand[c.key] = true
+      elseif c.role == "wall" then st.wall[c.names[q[1]]] = q[2]
       elseif c.role == "cannon" then
         local t = c.set[q[1]]
         st.cannon[t.n] = st.cannon[t.n] or {}

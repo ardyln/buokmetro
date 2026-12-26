@@ -1,0 +1,988 @@
+-- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
+-- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
+-- How to use it: docs/scripts.md
+local version = "0.4.0"
+
+-- Settings you can change
+local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
+local FUEL_MIN = 600      -- comes home with at least this much, so that it can always go and fell trees
+local FUEL_TRIP = 1200    -- what a mining trip may burn on top of the way there and back. Wood is enough for it
+local FUEL_FULL = 4000    -- burns coal up to this
+local REPLANT = true      -- plants a sapling where it felled a tree and comes back for the new one
+local TREES = 16          -- how many trees it keeps: it plants spare saplings in a grove around its home
+local GROW = 24           -- hours in the game until it looks at a planted tree again
+local SCAN = 8            -- blocks around it that the Geo Scanner looks at
+local LANE = 40           -- length of a tunnel while there is no Geo Scanner
+local LEVEL = { redstone = -56, diamond = -56, gold_ingot = -20, iron_ingot = 14, zinc_ingot = 14, copper_ingot = 44, coal = 64, prosperity_shard = -30, inferium_essence = 6, aluminum_ingot = 20, andesite = 14, diorite = 8, ochrum = -24, asurine = -10, crimsite = -10, veridium = -10, sand = 60, dirt = 999 }
+-- ^ the height at which it looks for each of them
+local FILE = ".growth_gather"
+
+-- What to have at home, one list after the other. Change the numbers or leave lines out as you like
+local GOALS = {
+  { "Tools", { chest = 4, furnace = 3, bucket = 1, charcoal = 16 } }, -- for itself
+  { "Scanner", { geo_scanner = 1 } },
+  { "First cannon", { schematicannon = 1, schematic_table = 1 } },
+  -- the blocks of brick_spine_early.nbt and early_yard.nbt
+  { "Spine and yard", { stone_bricks = 306, wired_modem = 88, encased_chain_drive = 36, lantern = 8, chest = 20, furnace = 15, wired_modem_full = 8, schematicannon = 5, barrel = 2 } },
+  { "Part 2", { iron_ingot = 125, redstone = 300, oak_log = 190, andesite_casing = 115, zinc_ingot = 20, gold_ingot = 20, brass_sheet = 28, iron_sheet = 44, copper_ingot = 40, coal = 128, glass = 32, dirt = 256, diorite = 4, ochrum = 4, asurine = 4, crimsite = 4, veridium = 4 } },
+  { "Crops and later", { diamond = 50, prosperity_shard = 210, inferium_essence = 256, redstone = 430, copper_ingot = 80, gold_ingot = 20, coal = 256, andesite_casing = 200, dirt = 800 } },
+}
+
+if not turtle then print("This needs a turtle.") return end
+local args = { ... }
+
+-- ---- names: everything is counted under its short name, whatever mod it comes from
+local ALIAS = { brass_plate = "brass_sheet", iron_plate = "iron_sheet", copper_plate = "copper_sheet", gold_plate = "golden_sheet" }
+local function short(id) local s = id:gsub("^[^:]+:", "") return ALIAS[s] or s end
+local ORE = { iron = "iron_ingot", copper = "copper_ingot", gold = "gold_ingot", zinc = "zinc_ingot", redstone = "redstone", diamond = "diamond", coal = "coal", prosperity = "prosperity_shard", inferium = "inferium_essence", aluminum = "aluminum_ingot" }
+local PLAIN = { dirt = "dirt", grass_block = "dirt", sand = "sand", andesite = "andesite", diorite = "diorite", ochrum = "ochrum", asurine = "asurine", crimsite = "crimsite", veridium = "veridium" } -- dug as they are
+local function oreOf(block)
+  local o = short(block):gsub("^deepslate_", ""):match("^(%a+)_ore$")
+  return o and ORE[o] or PLAIN[short(block)]
+end
+
+-- recipes: result, how many, three rows of short names ("" = empty). "smelt" and "click" are done without the grid
+local R = {
+  oak_planks = { 4, { "oak_log" } }, stick = { 4, { "oak_planks", "", "", "oak_planks" } }, crafting_table = { 1, { "oak_planks", "oak_planks", "", "oak_planks", "oak_planks" } },
+  chest = { 1, { "oak_planks", "oak_planks", "oak_planks", "oak_planks", "", "oak_planks", "oak_planks", "oak_planks", "oak_planks" } },
+  furnace = { 1, { "cobblestone", "cobblestone", "cobblestone", "cobblestone", "", "cobblestone", "cobblestone", "cobblestone", "cobblestone" } },
+  bucket = { 1, { "iron_ingot", "", "iron_ingot", "", "iron_ingot" } },
+  iron_nugget = { 9, { "iron_ingot" } }, iron_block = { 1, { "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot" } },
+  copper_block = { 1, { "copper_ingot", "copper_ingot", "copper_ingot", "copper_ingot", "copper_ingot", "copper_ingot", "copper_ingot", "copper_ingot", "copper_ingot" } },
+  redstone_block = { 1, { "redstone", "redstone", "redstone", "redstone", "redstone", "redstone", "redstone", "redstone", "redstone" } },
+  iron_bars = { 16, { "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot" } },
+  andesite_alloy = { 1, { "iron_nugget", "andesite", "", "andesite", "iron_nugget" } },
+  copper_ore_hammer = { 1, { "", "copper_block", "stick", "", "stick", "copper_block", "stick" } },
+  copper_dust = { 2, { "copper_ore_hammer", "raw_copper" }, keep = "copper_ore_hammer" }, zinc_dust = { 2, { "copper_ore_hammer", "raw_zinc" }, keep = "copper_ore_hammer" },
+  brass_dust = { 4, { "copper_dust", "copper_dust", "copper_dust", "zinc_dust" } },
+  oak_slab = { 6, { "oak_planks", "oak_planks", "oak_planks" } },
+  bow = { 1, { "", "stick", "string", "stick", "", "string", "", "stick", "string" } },
+  dispenser = { 1, { "cobblestone", "cobblestone", "cobblestone", "cobblestone", "bow", "cobblestone", "cobblestone", "redstone", "cobblestone" } },
+  schematicannon = { 1, { "", "iron_block", "", "oak_log", "iron_block", "oak_log", "smooth_stone", "dispenser", "smooth_stone" } },
+  schematic_table = { 1, { "oak_slab", "oak_slab", "oak_slab", "", "smooth_stone", "", "", "smooth_stone" } },
+  stone_bricks = { 4, { "stone", "stone", "", "stone", "stone" } }, barrel = { 1, { "oak_planks", "oak_slab", "oak_planks", "oak_planks", "", "oak_planks", "oak_planks", "oak_slab", "oak_planks" } },
+  torch = { 4, { "charcoal", "", "", "stick" } }, lantern = { 1, { "iron_nugget", "iron_nugget", "iron_nugget", "iron_nugget", "torch", "iron_nugget", "iron_nugget", "iron_nugget", "iron_nugget" } },
+  encased_chain_drive = { 1, { "andesite_casing", "iron_nugget", "iron_nugget", "iron_nugget" } }, wired_modem_full = { 1, { "wired_modem" } },
+  brass_sheet = { 1, { "", "", "", "copper_ore_hammer", "brass_ingot", "", "brass_ingot" }, keep = "copper_ore_hammer" }, iron_sheet = { 1, { "", "", "", "copper_ore_hammer", "iron_ingot", "", "iron_ingot" }, keep = "copper_ore_hammer" },
+  cable = { 6, { "", "stone", "", "stone", "redstone", "stone", "", "stone" } },
+  wired_modem = { 1, { "stone", "stone", "stone", "stone", "redstone", "stone", "stone", "stone", "stone" } },
+  observer = { 1, { "cobblestone", "cobblestone", "cobblestone", "redstone", "redstone", "quartz", "cobblestone", "cobblestone", "cobblestone" } },
+  peripheral_casing = { 1, { "iron_ingot", "iron_bars", "iron_ingot", "iron_bars", "redstone_block", "iron_bars", "iron_ingot", "iron_bars", "iron_ingot" } },
+  geo_scanner = { 1, { "diamond", "wired_modem", "diamond", "diamond", "peripheral_casing", "diamond", "redstone_block", "observer", "redstone_block" } },
+}
+local OTHER = { "birch", "spruce", "jungle", "acacia", "dark_oak", "cherry", "mangrove" } -- wood that is only burned
+for _, w in ipairs(OTHER) do R[w .. "_planks"] = { 4, { w .. "_log" } } end
+local SMELT = { iron_ingot = "raw_iron", copper_ingot = "raw_copper", gold_ingot = "raw_gold", zinc_ingot = "raw_zinc", aluminum_ingot = "raw_aluminum", stone = "cobblestone", smooth_stone = "stone", glass = "sand", brass_ingot = "brass_dust", charcoal = "oak_log" }
+local CLICK = { andesite_casing = { "oak_log", "andesite_alloy" }, brass_casing = { "oak_log", "brass_ingot" } } -- strips the log and clicks it
+local MINED = { redstone = true, diamond = true, coal = true, prosperity_shard = true, inferium_essence = true, andesite = true, raw_iron = "iron_ingot", raw_copper = "copper_ingot", raw_gold = "gold_ingot", raw_zinc = "zinc_ingot", cobblestone = "cobblestone", raw_aluminum = "aluminum_ingot", dirt = true, sand = true, diorite = true, ochrum = true, asurine = true, crimsite = true, veridium = true }
+local YOURS = { string = "spiders, or cobwebs in a mineshaft", quartz = "the Nether", sand = "a beach", gunpowder = "creepers" }
+local JUNK = { cobblestone = 128, andesite = 320, raw_tin = 0, raw_lead = 0, raw_nickel = 0, raw_osmium = 0, raw_silver = 0, raw_uranium = 0, raw_platinum = 0, cinnabar = 0, fluorite = 0, cobbled_deepslate = 0, deepslate = 0, tuff = 0, granite = 0, diorite = 8, gravel = 32, dirt = 128, calcite = 0, flint = 8, oak_sapling = 64, stick = 64, apple = 8, raw_iron = 999, sand = 64 }
+
+-- ---- where it is. Home is 0, 0, 0; d: 0 = the way it looked at the start, 1 = right, 2 = back, 3 = left
+local st = { x = 0, y = 0, z = 0, d = 0, h = nil, turn = nil, built = false, lane = 0, spots = {}, goal = 1, trips = 0, mined = {}, bare = {}, trees = {}, none = {}, wide = 0, dug = 0 }
+do
+  local f = fs.exists(FILE) and fs.open(FILE, "r")
+  if f then local t = textutils.unserialize(f.readAll() or "") f.close() if type(t) == "table" then for k, v in pairs(t) do st[k] = v end end end
+end
+local function save()
+  local f = fs.open(FILE .. ".new", "w") if not f then return end
+  f.write(textutils.serialize(st, { compact = true })) f.close()
+  if fs.exists(FILE) then fs.delete(FILE) end
+  fs.move(FILE .. ".new", FILE)
+end
+local logText = ""
+local function say(...)
+  local t = table.concat({ ... }, " ")
+  if t == logText then return end
+  logText = t
+  print(t)
+  local f = fs.open("gather.log", "a") if f then f.writeLine(os.day() .. "/" .. textutils.formatTime(os.time(), true) .. " " .. t) f.close() end
+end
+local function stop(t) say(t) error(t, 0) end
+local DX, DZ = { [0] = 0, 1, 0, -1 }, { [0] = 1, 0, -1, 0 }
+
+local function right() turtle.turnRight() st.d = (st.d + 1) % 4 save() end
+local function left() turtle.turnLeft() st.d = (st.d + 3) % 4 save() end
+local function face(d) local t = (d - st.d) % 4 if t == 3 then left() else for _ = 1, t do right() end end end
+
+local function slots() local n = 0 for i = 1, 16 do if turtle.getItemCount(i) == 0 then n = n + 1 end end return n end
+local function find(name) for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == name then return i, q end end end
+local function pick(name) local i = find(name) if i then turtle.select(i) return true end return false end
+
+-- the pickaxe and the scanner take turns on the left side
+local function tool(name)
+  local q = turtle.getEquippedLeft and turtle.getEquippedLeft()
+  if q and short(q.name) == name then return true end
+  local i = find(name)
+  if not i then return false end
+  turtle.select(i)
+  return turtle.equipLeft()
+end
+
+local function home() return math.abs(st.x) + math.abs(st.y) + math.abs(st.z) end
+local LOG = {}
+local function keepWood(name) if name:find("_log$") then LOG[short(name)] = true end end
+local PROTECT = { chest = true, furnace = true, spawner = true, computer = true }
+local function digWith(inspect, dig, attack)
+  for _ = 1, 40 do
+    local ok, b = inspect()
+    if not ok or b.name == "minecraft:water" or b.name == "minecraft:lava" then return true end
+    if PROTECT[short(b.name)] or b.name:find("turtle") then return false end
+    if b.name == "minecraft:bedrock" then return false end
+    keepWood(b.name)
+    if not dig() then if attack then attack() end sleep(0.3) local ok2, b2 = inspect() if ok2 and b2.name == b.name then return false end end
+  end
+  return false
+end
+local function moved(kind)
+  if kind == "up" then st.y = st.y + 1 elseif kind == "down" then st.y = st.y - 1 else st.x, st.z = st.x + DX[st.d], st.z + DZ[st.d] end
+  st.mv = nil save()
+end
+local function go(kind)
+  local move, inspect, dig, attack
+  if kind == "up" then move, inspect, dig, attack = turtle.up, turtle.inspectUp, turtle.digUp, turtle.attackUp
+  elseif kind == "down" then move, inspect, dig, attack = turtle.down, turtle.inspectDown, turtle.digDown, turtle.attackDown
+  else move, inspect, dig, attack = turtle.forward, turtle.inspect, turtle.dig, turtle.attack end
+  if turtle.getFuelLevel() == 0 then
+    for i = 1, 16 do turtle.select(i) if turtle.refuel(1) then break end end
+    if turtle.getFuelLevel() == 0 then stop("Out of fuel at " .. st.x .. " " .. st.y .. " " .. st.z .. " from home (right, up, forward).") end
+  end
+  for i = 1, 30 do
+    -- written down before it moves: when the server stops in between, the fuel tells whether it did
+    st.mv = { k = kind or "on", f = turtle.getFuelLevel() } save()
+    if move() then moved(kind or "on") return true end
+    st.mv = nil
+    if not digWith(inspect, dig, attack) then return false end
+    if i > 2 then attack() sleep(0.2) end
+  end
+  return false
+end
+local function toY(y) while st.y < y do if not go("up") then return false end end while st.y > y do if not go("down") then return false end end return true end
+local function toX(x) while st.x ~= x do face(st.x < x and 1 or 3) if not go() then return false end end return true end
+local function toZ(z) while st.z ~= z do face(st.z < z and 0 or 2) if not go() then return false end end return true end
+-- a way round a block it must not dig: one up, on, and try again
+local function to(x, y, z)
+  for _ = 1, 6 do
+    if toY(y) and toX(x) and toZ(z) then return true end
+    if not go("up") then go("down") end
+  end
+  return false
+end
+
+-- ---- home: chest in front, second chest behind, furnaces below and at the left, the way out is up. The shaft is 2 to the right
+local SHAFT = 2
+local function goHome()
+  if home() == 0 then return true end
+  tool("diamond_pickaxe")
+  if st.y < 0 then
+    -- back through its own shaft
+    if not (toX(SHAFT) and toZ(0)) then to(SHAFT, st.y, 0) end
+    toY(1)
+  else toY(math.max(st.y, 1)) end
+  toX(0) toZ(0) toY(0)
+  if home() ~= 0 then to(0, 1, 0) toY(0) end
+  if home() ~= 0 and st.built then -- a block beside it? Home is where the chest and the furnace are
+    for _, p in ipairs{ { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+      toY(1) toX(p[1]) toZ(p[2])
+      if not turtle.detectDown() and turtle.down() then
+        for _ = 1, 4 do
+          if peripheral.hasType("front", "minecraft:chest") and (not peripheral.hasType("back", "minecraft:chest") or (peripheral.getType("left") or ""):find("furnace")) then
+            st.x, st.y, st.z, st.d = 0, 0, 0, 0 save() say("Found home again") return true
+          end
+          turtle.turnRight()
+        end
+        turtle.up()
+      end
+    end
+  end
+  if home() ~= 0 then stop("I can't get home. I am at " .. st.x .. " " .. st.y .. " " .. st.z .. " from it (right, up, forward).") end
+  face(0)
+  return true
+end
+
+local sides = { "front", "back" }
+local function boxes() local o = {} for _, s in ipairs(sides) do if peripheral.hasType(s, "inventory") and not (peripheral.getType(s) or ""):find("furnace") then o[#o + 1] = s end end return o end
+local function ovens() local o = {} for _, s in ipairs{ "bottom", "left", "right" } do if (peripheral.getType(s) or ""):find("furnace") then o[#o + 1] = s end end return o end
+local function stock()
+  local c = {}
+  for _, s in ipairs(boxes()) do for _, q in pairs(peripheral.call(s, "list")) do local n = short(q.name) c[n] = (c[n] or 0) + q.count end end
+  for i = 1, 16 do local q = turtle.getItemDetail(i) if q then local n = short(q.name) c[n] = (c[n] or 0) + q.count end end
+  return c
+end
+local function dropTo(s, n) if s == "front" then face(0) return turtle.drop(n) end face(2) local ok = turtle.drop(n) face(0) return ok end
+local function unload(keep)
+  face(0)
+  local have = stock()
+  for i = 1, 16 do
+    local q = turtle.getItemDetail(i)
+    if q and not (keep and keep[short(q.name)]) then
+      turtle.select(i)
+      local n = short(q.name)
+      if JUNK[n] and (have[n] or 0) - q.count >= math.max(JUNK[n], (st.need or {})[n] or 0) then turtle.dropUp() have[n] = have[n] - q.count
+      else for _, s in ipairs(boxes()) do if turtle.getItemCount(i) > 0 then dropTo(s) end end end
+    end
+  end
+  turtle.select(1)
+end
+-- brings n of a thing out of the chests into a slot of the turtle
+local function fetchOnce(name, n, slot)
+  local got = 0
+  for _, s in ipairs(boxes()) do
+    face(0)
+    local b = peripheral.wrap(s)
+    for i, q in pairs(b.list()) do
+      if got < n and short(q.name) == name then
+        -- the first slot is the only one a turtle can take from
+        if i ~= 1 then
+          local first = b.list()[1]
+          if first then
+            local size, l, free = b.size(), b.list(), nil
+            for k = 2, size do if not l[k] then free = k break end end
+            if free then b.pushItems(s, 1, 64, free)
+            else for _, s2 in ipairs(boxes()) do if s2 ~= s then b.pushItems(s2, 1, 64) end end end -- this chest is full: into the other one
+            if b.list()[1] then return got end
+          end
+          b.pushItems(s, i, n - got, 1)
+        end
+        turtle.select(slot)
+        if s == "back" then face(2) end
+        local before = turtle.getItemCount(slot)
+        turtle.suck(n - got)
+        got = got + turtle.getItemCount(slot) - before
+        face(0)
+      end
+    end
+  end
+  return got
+end
+
+local function fetch(name, n, slot)
+  local got = 0
+  for _ = 1, 4 do local k = got < n and fetchOnce(name, n - got, slot) or 0 got = got + k if k == 0 then break end end
+  return got
+end
+
+-- throws out what is over the limits of JUNK, so that the chests never fill up with stone
+local function thin()
+  local have = stock()
+  for n, max in pairs(JUNK) do
+    local over = (have[n] or 0) - math.max(max, (st.need or {})[n] or 0)
+    while over > 0 do
+      local k = fetch(n, math.min(64, over), 1)
+      if k == 0 then break end
+      turtle.select(1) turtle.dropUp()
+      over = over - k
+    end
+  end
+end
+
+-- burns coal up to full, and wood when it is below must. make and wood come further down
+local make, wood
+local function refuel(full, must, stay)
+  for _ = 1, 60 do
+    local fuel, have, burn, k = turtle.getFuelLevel(), stock(), nil, 0
+    if fuel >= full then return true end
+    for _, n in ipairs{ "coal", "charcoal" } do if not burn and (have[n] or 0) > (fuel < must and 0 or 24) then burn, k = n, math.min(16, have[n], math.ceil((full - fuel) / 80)) end end
+    if not burn then
+      if fuel >= must then return true end
+      for _, w in ipairs(OTHER) do
+        if not burn and #boxes() > 0 then
+          if (have[w .. "_log"] or 0) > 0 then make(w .. "_planks", math.min(64, (have[w .. "_planks"] or 0) + have[w .. "_log"] * 4)) have = stock() end
+          if (have[w .. "_planks"] or 0) > 0 then burn, k = w .. "_planks", math.min(64, have[w .. "_planks"]) end
+        end
+      end
+      if burn then
+      elseif #boxes() == 0 then return false
+      elseif (have.oak_planks or 0) >= 8 then burn, k = "oak_planks", math.min(64, have.oak_planks)
+      elseif (have.oak_log or 0) >= 2 then if not make("oak_planks", math.min(64, have.oak_log * 4)) then return false end
+      elseif stay or wood(24) < 2 then return false end
+    end
+    if burn then
+      unload({})
+      if fetch(burn, k, 1) == 0 then return false end
+      turtle.select(1) turtle.refuel()
+    end
+  end
+  return turtle.getFuelLevel() >= must
+end
+
+-- ---- making things
+local function craft(name, times)
+  local r = R[name]
+  local per = math.min(times, r.keep and 1 or 16)
+  while times > 0 do
+    local k = math.min(per, times)
+    unload({})
+    if find("oak_log") or slots() < 16 then for i = 1, 16 do if turtle.getItemCount(i) > 0 then return false, "the chests are full" end end end
+    for c = 1, 9 do
+      local n = r[2][c]
+      if n and n ~= "" then
+        local slot = c + math.floor((c - 1) / 3)
+        if fetch(n, k, slot) < k then unload({}) return false, "lost " .. n end
+      end
+    end
+    turtle.select(16)
+    if not turtle.craft then return false, "no Crafting Table on the turtle" end
+    local ok, why = turtle.craft(k)
+    unload({})
+    if not ok then return false, name .. ": " .. tostring(why) end
+    times = times - k
+  end
+  return true
+end
+local function smelt(name, n)
+  local from, o = SMELT[name], ovens()
+  if #o == 0 then return false, "no furnace" end
+  unload({})
+  local left = n
+  while left > 0 do
+    local put = 0
+    for _, f in ipairs(o) do
+      local oven = peripheral.wrap(f)
+      local l = oven.list()
+      if left - put > 0 and not l[1] then
+        local k = math.min(32, left - put)
+        for _, s in ipairs(boxes()) do
+          local b = peripheral.wrap(s)
+          for i, q in pairs(b.list()) do
+            if k > 0 and short(q.name) == from then local m = b.pushItems(f, i, k, 1) k = k - m put = put + m end
+          end
+        end
+      end
+      l = oven.list()
+      if l[1] then -- also when it went out with something still in it
+        local fuel = math.ceil(l[1].count / 8) - ((l[2] or {}).count or 0)
+        for _, w in ipairs{ "coal", "charcoal", "oak_planks" } do
+          for _, s in ipairs(boxes()) do
+            local b = peripheral.wrap(s)
+            for i, q in pairs(b.list()) do if fuel > 0 and short(q.name) == w then fuel = fuel - b.pushItems(f, i, w == "oak_planks" and fuel * 6 or fuel, 2) end end
+          end
+        end
+      end
+    end
+    local work = false
+    for _, f in ipairs(o) do local l = peripheral.call(f, "list") if l[1] and l[2] or l[3] then work = true end end
+    if put == 0 and not work then return false, "nothing to smelt or no fuel for " .. name end
+    local quiet = 0
+    repeat
+      sleep(2)
+      local busy = false
+      quiet = quiet + 2
+      for _, f in ipairs(o) do
+        local l = peripheral.call(f, "list")
+        if l[3] then for _, s in ipairs(boxes()) do if peripheral.call(f, "pushItems", s, 3) > 0 then quiet = 0 end end end
+        if l[1] then busy = true end
+      end
+    until not busy or quiet > 60
+    if quiet > 60 then return false, "the furnace has no fuel" end
+    sleep(1)
+    for _, f in ipairs(o) do for _, s in ipairs(boxes()) do if peripheral.call(f, "list")[3] then peripheral.call(f, "pushItems", s, 3) end end end
+    if put == 0 then return true end -- that was the rest of an earlier batch: count again
+    left = left - put
+  end
+  return true
+end
+-- strips a log with an axe and clicks alloy or brass on it, above itself
+local function click(name, n)
+  local a, b = CLICK[name][1], CLICK[name][2]
+  unload({})
+  if fetch("diamond_axe", 1, 3) + fetch("stone_axe", 1, 3) + fetch("iron_axe", 1, 3) == 0 then return false, "an axe is missing" end
+  tool("diamond_pickaxe")
+  while n > 0 do
+    local k = math.min(n, 32)
+    fetch(a, k, 1) fetch(b, k, 2)
+    for _ = 1, k do
+      if turtle.detectUp() then turtle.digUp() end
+      turtle.select(1) if not turtle.placeUp() then unload({}) return false, "no " .. a end
+      if turtle.getItemCount(3) == 0 then turtle.digUp() unload({}) return false, "the axe broke" end
+      turtle.select(3) turtle.placeUp()
+      turtle.select(2) turtle.placeUp()
+      turtle.select(4) turtle.digUp()
+    end
+    n = n - k
+    for i = 4, 16 do if turtle.getItemCount(i) > 0 then turtle.select(i) for _, s in ipairs(boxes()) do dropTo(s) end end end
+  end
+  unload({})
+  return true
+end
+R.stone_axe = { 1, { "cobblestone", "cobblestone", "", "cobblestone", "stick", "", "", "stick" } }
+
+-- makes n of a thing. Returns false and the list of what has to be found first
+local lacks
+local function plan(name, n, have, steps, depth)
+  local h = math.min(have[name] or 0, n)
+  have[name] = (have[name] or 0) - h
+  n = n - h
+  if n <= 0 then return end
+  if depth > 12 then lacks[name] = (lacks[name] or 0) + n return end
+  if CLICK[name] then
+    for _, i in ipairs(CLICK[name]) do plan(i, n, have, steps, depth + 1) end
+    if (have.diamond_axe or 0) + (have.iron_axe or 0) == 0 then plan("stone_axe", math.ceil(n / 120), have, steps, depth + 1) end
+    steps[#steps + 1] = { click, name, n }
+  elseif SMELT[name] then plan(SMELT[name], n, have, steps, depth + 1) steps[#steps + 1] = { smelt, name, n }
+  elseif R[name] then
+    local r = R[name]
+    local times, need = math.ceil(n / r[1]), {}
+    for c = 1, 9 do local i = r[2][c] if i and i ~= "" then need[i] = (need[i] or 0) + 1 end end
+    for i, k in pairs(need) do
+      if i == r.keep then if (have[i] or 0) < 1 then plan(i, 1, have, steps, depth + 1) have[i] = (have[i] or 0) + 1 end
+      else plan(i, k * times, have, steps, depth + 1) end
+    end
+    steps[#steps + 1] = { craft, name, times }
+    have[name] = (have[name] or 0) + times * r[1] - n
+  else lacks[name] = (lacks[name] or 0) + n end
+end
+make = function(name, n)
+  lacks = {}
+  local steps = {}
+  plan(name, n, stock(), steps, 0)
+  if next(lacks) then return false, lacks end
+  for _, s in ipairs(steps) do
+    say("Making " .. s[3] .. (s[1] == craft and " x " or " ") .. s[2])
+    local ok, why = s[1](s[2], s[3])
+    if not ok then say("Not made: " .. tostring(why)) return false, {} end
+  end
+  return true
+end
+
+-- ---- wood: walks over the ground in growing squares and fells every trunk in its way
+local function now() return os.day() * 24 + os.time() end
+local function count1(name) local c = 0 for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == name then c = c + q.count end end return c end
+local function isLog(ok, b) return ok and b.name:find("_log$") ~= nil end
+local function isLeaf(ok, b) return ok and b.name:find("_leaves$") ~= nil end
+-- cuts the leaves around it: that is where saplings come from. Goes further in only while it has none
+local function leaves()
+  for _ = 1, 4 do
+    if isLeaf(turtle.inspect()) then
+      turtle.dig()
+      if REPLANT and (count1("oak_sapling") < 1 or #st.trees < TREES and count1("oak_sapling") < 3) and turtle.getFuelLevel() > home() + 200 and slots() > 2 and go() then
+        if isLeaf(turtle.inspect()) then turtle.dig() end
+        left() if isLeaf(turtle.inspect()) then turtle.dig() end
+        right() right() if isLeaf(turtle.inspect()) then turtle.dig() end
+        right() go() right() right()
+      end
+    end
+    right()
+  end
+end
+local function plant() -- it stands on the ground
+  if not REPLANT or math.abs(st.x) < 4 and math.abs(st.z) < 4 then return end -- not where its chests and its shaft are
+  local t
+  for _, q in ipairs(st.trees) do if q.x == st.x and q.z == st.z then t = q end end
+  local y = st.y
+  go("up")
+  local ok = pick("oak_sapling") and turtle.placeDown()
+  if not t and ok then t = { x = st.x, z = st.z } st.trees[#st.trees + 1] = t end
+  if t then t.y, t.at = y, now() save() end
+end
+local function fell()
+  -- the trunk is in front
+  go()
+  while isLog(turtle.inspectUp()) do if not go("up") then break end end
+  while true do
+    leaves()
+    local ok, b = turtle.inspectDown()
+    if ok and not isLog(ok, b) and not isLeaf(ok, b) then break end
+    if not go("down") then break end
+  end
+  plant()
+end
+local function visit(t) -- a tree it planted: in at the height of the third log, up, and down to the ground
+  local y = t.y + 2
+  if st.y < y then toY(y) end
+  if not (toX(t.x) and toZ(t.z)) then to(t.x, t.y + 9, t.z) end
+  if st.x ~= t.x or st.z ~= t.z then t.at = now() save() return end
+  while isLog(turtle.inspectUp()) do if not go("up") then break end end
+  while st.y > t.y do
+    local ok, b = turtle.inspectDown()
+    if ok and b.name:find("_sapling$") then t.at = now() - GROW * 0.7 save() return end
+    if not go("down") then break end
+    leaves()
+  end
+  if st.y == t.y then plant() else t.at = now() save() end
+end
+local function grove() -- plants the spare saplings around its home, five blocks apart
+  if not REPLANT then return end
+  local sites = {}
+  for a = -3, 3 do for b = -3, 3 do
+    local x, z = a * 5, b * 5
+    local free = (a ~= 0 or b ~= 0) and not st.bare[x .. "," .. z]
+    for _, t in ipairs(st.trees) do if math.abs(t.x - x) < 4 and math.abs(t.z - z) < 4 then free = false end end
+    if free then sites[#sites + 1] = { x, z } end
+  end end
+  while #sites > 0 and #st.trees < TREES and count1("oak_sapling") > 0 and turtle.getFuelLevel() > home() + 150 and slots() > 1 do
+    local best, k = nil, 1e9
+    for i, q in ipairs(sites) do
+      local far = math.abs(q[1] - st.x) + math.abs(q[2] - st.z) + (math.abs(q[1]) + math.abs(q[2])) / 2
+      if far < k then best, k = i, far end
+    end
+    local q = table.remove(sites, best)
+    if st.y < 4 then toY(4) end
+    local n = #st.trees
+    if toX(q[1]) and toZ(q[2]) then
+      while true do
+        local ok, b = turtle.inspectDown()
+        if ok and not isLog(ok, b) and not isLeaf(ok, b) and not b.name:find("grass$") and not b.name:find("fern") then break end
+        if not go("down") then break end
+      end
+      plant()
+    end
+    if #st.trees == n then st.bare[q[1] .. "," .. q[2]] = true save() end -- nothing grows there
+  end
+end
+local HOVER = 3 -- blocks above the ground while it looks for trees
+local function soft(ok, b) return not ok or b.name:find("_leaves$") or b.name:find("grass$") or b.name:find("fern") or b.name:find("flower") or b.name:find("_log$") end
+local function hover() -- down to the ground and up again
+  for _ = 1, 40 do if soft(turtle.inspectDown()) then if not go("down") then break end else break end end
+  for _ = 1, HOVER do go("up") end
+end
+local function around(deep) -- in the leaves: is there a trunk beside it, or (deep) one block further?
+  local d = st.d
+  for _, t in ipairs{ 0, 1, 3 } do
+    face((d + t) % 4)
+    if isLog(turtle.inspect()) then fell() hover() face(d) return true end
+  end
+  if deep then
+    for _, t in ipairs{ 1, 3 } do
+      face((d + t) % 4)
+      if isLeaf(turtle.inspect()) and go() then
+        if isLog(turtle.inspect()) then fell() hover() face(d) return true end
+        face((d + t + 2) % 4) go()
+      end
+    end
+  end
+  face(d)
+  return false
+end
+wood = function(n)
+  if turtle.getFuelLevel() < 800 then refuel(800, 800, true) end
+  tool("diamond_pickaxe")
+  unload({})
+  if REPLANT then fetch("oak_sapling", 16, 2) end
+  n = math.max(n, 24)
+  local ripe = false
+  for _, t in ipairs(st.trees) do if now() - (t.at or 0) >= GROW then ripe = true end end
+  if st.woodOut and not ripe then return 0 end
+  say("Looking for " .. n .. " logs")
+  local start = (stock().oak_log or 0)
+  local function got() local c = 0 for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == "oak_log" then c = c + q.count end end return c end
+  -- goes home in time, and burns some of what it cut only when it would not get there
+  local function weak()
+    while turtle.getFuelLevel() < home() + 80 do
+      local i = find("coal") or find("charcoal")
+      for _, w in ipairs(OTHER) do i = i or find(w .. "_log") end
+      if not i then
+        if got() >= 6 or turtle.getFuelLevel() < home() + 30 and got() > 1 then return true end -- at home it becomes planks, which burn four times as long
+        i = find("oak_log")
+        if not i then return turtle.getFuelLevel() < home() + 30 end
+      end
+      turtle.select(i) if not turtle.refuel(math.min(2, turtle.getItemCount(i))) then return true end
+    end
+    return false
+  end
+  -- first the trees it planted
+  for _, t in ipairs(st.trees) do
+    if got() >= n or slots() <= 3 or weak() then break end
+    if now() - (t.at or 0) >= GROW then visit(t) end
+  end
+  if got() >= n or st.woodOut or weak() then grove() toY(st.y + 3) goHome() unload({}) return (stock().oak_log or 0) - start end
+  for _ = 1, HOVER do go("up") end
+  local legs, d = st.woodLeg or 5, st.woodDir or 0
+  if st.woodAt then to(st.woodAt[1], math.max(st.y, st.woodAt[2] + HOVER), st.woodAt[3]) hover() end
+  local out, inLeaf = false, 0
+  while got() < n and slots() > 2 and not out do
+    for s = 1, legs do
+      face(d)
+      local ok, b = turtle.inspect()
+      inLeaf = isLeaf(ok, b) and inLeaf + 1 or 0
+      if isLog(ok, b) then fell() hover()
+      elseif soft(ok, b) then go() if isLeaf(ok, b) and around(inLeaf == 2 or inLeaf == 3) then inLeaf = -2 end
+      else for _ = 1, 24 do if not go("up") then break end if soft(turtle.inspect()) then break end end go() end
+      if s % 8 == 0 then hover() end
+      if got() >= n or slots() <= 2 or weak() then out = true break end
+      if math.max(math.abs(st.x), math.abs(st.z)) > RANGE then break end
+    end
+    if out then break end
+    if math.max(math.abs(st.x), math.abs(st.z)) > RANGE then say("No more trees within " .. RANGE .. " blocks") st.woodOut = true break end
+    d = (d + 1) % 4 legs = legs + (d % 2 == 0 and 5 or 0)
+    st.woodLeg, st.woodDir, st.woodAt = legs, d, { st.x, st.y, st.z }
+  end
+  if count1("oak_sapling") > 0 and #st.trees < TREES then toY(st.y + 3) grove() end
+  toY(st.y + 3) goHome() unload({})
+  return (stock().oak_log or 0) - start
+end
+
+-- ---- mining
+local wanted = {}
+local function tidyBag()
+  for i = 1, 16 do local q = turtle.getItemDetail(i)
+    if q then local n = short(q.name) if JUNK[n] and not wanted[n] and not (n == "cobblestone" and (st.need or {}).cobblestone) then turtle.select(i) turtle.dropDown() end end
+  end
+  turtle.select(1)
+end
+local function count(block) local o = oreOf(block) if o then st.mined[o] = (st.mined[o] or 0) + 1 end end
+local function full() if slots() > 1 then return false end tidyBag() return slots() < 3 end
+local function low() return turtle.getFuelLevel() < home() + FUEL_MIN end
+
+local function took(block) -- counts it and stops looking once there is enough. Coal is always welcome
+  count(block)
+  local o = oreOf(block)
+  if o and o ~= "coal" and wanted[o] then wanted[o] = wanted[o] - 1 if wanted[o] <= 0 then wanted[o] = nil end end
+end
+local function enough()
+  for n, k in pairs(wanted) do
+    if n ~= "cobblestone" and n ~= "coal" then return false end
+    local c = 0 for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == n then c = c + q.count end end
+    if c < k then return false end
+  end
+  return true
+end
+local function look(depth) -- follows a vein without a scanner
+  if depth > 24 then return end
+  local function try(inspect, dig, ahead, back)
+    local ok, b = inspect()
+    if ok and wanted[oreOf(b.name) or ""] then took(b.name) if ahead() then look(depth + 1) back() end end
+  end
+  try(turtle.inspectUp, turtle.digUp, function() return go("up") end, function() go("down") end)
+  try(turtle.inspectDown, turtle.digDown, function() return go("down") end, function() go("up") end)
+  for _ = 1, 4 do
+    try(turtle.inspect, turtle.dig, go, function() right() right() go() right() right() end)
+    right()
+  end
+end
+local function lane() -- one tunnel, sees what is above, below and in front
+  local n = st.lane
+  st.lane = n + 1
+  local off = (n % 2 == 0 and 1 or -1) * (math.floor(n / 2) * 2 + 1)
+  if math.abs(off) > RANGE then st.lane = 0 return false end
+  if not toX(SHAFT + off) then return true end
+  face(st.z > LANE / 2 and 2 or 0) -- out and back, so that it stays near home
+  for _ = 1, LANE do
+    for _, ins in ipairs{ turtle.inspect, turtle.inspectUp, turtle.inspectDown } do
+      local ok, b = ins()
+      if ok and wanted[oreOf(b.name) or ""] then
+        local d = st.d look(0) face(d) break
+      end
+    end
+    if full() or low() or enough() then return false end
+    if math.abs(st.z + DZ[st.d]) > RANGE or not go() then break end
+  end
+  return true
+end
+
+local function heading() -- which way it looks in the world: from the chest in front of it at home
+  if st.turn then return true end
+  face(0)
+  if not tool("geo_scanner") then return false end
+  local s = peripheral.wrap("left")
+  local list = (s.scanBlocks or s.scan)(1)
+  for _ = 1, 10 do if list then break end sleep(1) list = (s.scanBlocks or s.scan)(1) end
+  local back = peripheral.hasType("back", "inventory")
+  for _, b in ipairs(list or {}) do
+    if b.y == 0 and b.name:find("furnace") and math.abs(b.x) + math.abs(b.z) == 1 then -- the one at the left
+      for t = 0, 3 do -- t: how often to turn (x east, z south) so that it fits
+        local x, z = b.x, b.z
+        for _ = 1, t do x, z = -z, x end
+        if x == -1 and z == 0 then st.turn = t save() end
+      end
+    end
+  end
+  tool("diamond_pickaxe")
+  return st.turn ~= nil
+end
+local function scan()
+  if not tool("geo_scanner") then return nil end
+  local s, list, why = peripheral.wrap("left"), nil, nil
+  for _ = 1, 12 do list, why = (s.scanBlocks or s.scan)(SCAN) if list then break end sleep(1) end
+  tool("diamond_pickaxe")
+  if not list then say("Scanner: " .. tostring(why)) return {} end
+  local o = {}
+  for _, b in ipairs(list) do
+    local w = oreOf(b.name)
+    if w and wanted[w] then
+      local x, z = b.x, b.z
+      for _ = 1, st.turn do x, z = -z, x end
+      o[#o + 1] = { x = st.x + x, y = st.y + b.y, z = st.z - z, w = w, n = b.name }
+    end
+  end
+  return o
+end
+local function hunt(y, from) -- with the scanner: straight to every ore. from: how far out it begins, so that dirt and sand do not come from under its trees
+  local ring = from < 1 and { { 0, 0 } } or {}
+  for r = math.max(1, from), math.floor(RANGE / 16) do for a = -r, r do for b = -r, r do if math.max(math.abs(a), math.abs(b)) == r then ring[#ring + 1] = { a * 16, b * 16 } end end end end
+  for i, p in ipairs(ring) do
+    local key = y .. ":" .. i
+    local bad = false
+    for w in pairs(wanted) do if not (st.bare[key] or {})[w] then bad = true end end
+    if bad then
+      if y > -4 and st.y < 6 then toY(6) end
+      if not (y > -4 and (toX(SHAFT + p[1]) and toZ(p[2]) and (toY(y) or true)) or to(SHAFT + p[1], y, p[2])) then st.bare[key] = {} for w in pairs(wanted) do st.bare[key][w] = true end
+      else
+        local list = scan() or {}
+        while #list > 0 do
+          local best, bi = 1e9, nil
+          for k, q in ipairs(list) do local c = math.abs(q.x - st.x) + math.abs(q.y - st.y) + math.abs(q.z - st.z) if c < best then best, bi = c, k end end
+          local q = table.remove(list, bi)
+          if wanted[q.w] then
+            count(q.n) to(q.x, q.y, q.z)
+            local all = true
+            for w, n in pairs(wanted) do
+              local c = 0 for s = 1, 16 do local d = turtle.getItemDetail(s) if d then local nm = short(d.name) if nm == w or MINED[nm] == w then c = c + d.count end end end
+              if c < n then all = false elseif q.w == w then wanted[w] = nil end
+            end
+            if all or not next(wanted) then return true end
+          end
+          if full() or low() then return false end
+        end
+        st.bare[key] = st.bare[key] or {}
+        for w in pairs(wanted) do st.bare[key][w] = true end
+        save()
+      end
+      if full() or low() then return false end
+    end
+  end
+  return true, "all"
+end
+
+local function mine(list)
+  wanted = {}
+  local top, y, best = nil, nil, 0
+  for n, k in pairs(list) do wanted[n] = k end
+  for n, k in pairs(wanted) do if (LEVEL[n] and k > best) then best, top, y = k, n, LEVEL[n] end end
+  if wanted.diamond and wanted.redstone then top, y = "redstone", LEVEL.redstone end
+  if wanted.coal and turtle.getFuelLevel() < FUEL_FULL / 2 then y = LEVEL.coal end -- fuel first
+  local top_ = PLAIN[top] and (y or 0) >= st.h - 10 -- dirt and sand: right at the surface
+  y = top_ and math.min(y - st.h, -1) or math.min(y or 14, st.h - 10) - st.h
+  if find("geo_scanner") or (stock().geo_scanner or 0) > 0 then -- it goes straight for what lies here. The rest gets its own trip
+    for n in pairs(wanted) do if n ~= top and (top_ or math.min(LEVEL[n] or 14, st.h - 10) - st.h - y > 24 or y - (math.min(LEVEL[n] or 14, st.h - 10) - st.h) > 24 or (LEVEL[n] or 0) > st.h) then wanted[n] = nil end end
+  end
+  st.last = {} for n in pairs(wanted) do st.last[n] = true end
+  local names = {} for n, k in pairs(wanted) do names[#names + 1] = k .. " " .. n end
+  st.trips = st.trips + 1
+  if not refuel(FUEL_FULL, math.abs(y) * 2 + FUEL_MIN + FUEL_TRIP) then return false, "fuel" end
+  local have = stock()
+  unload({ geo_scanner = true, diamond_pickaxe = true })
+  if (have.geo_scanner or 0) > 0 and not find("geo_scanner") then fetch("geo_scanner", 1, 1) end
+  local scanner = find("geo_scanner") and heading()
+  tool("diamond_pickaxe")
+  say("Trip " .. st.trips .. (scanner and " with the scanner" or "") .. " to height " .. (y + st.h) .. " for " .. table.concat(names, ", "))
+  go("up") toX(SHAFT) if not (scanner and top_) then toY(y) end
+  local why
+  if scanner then local _, w = hunt(y, top_ and 2 or 0) why = w
+  else
+    for _ = 1, 40 do
+      if not lane() then break end
+      if full() or low() then break end
+      toY(y)
+    end
+  end
+  goHome() unload({})
+  return true, why
+end
+
+-- ---- the first minutes
+local function build()
+  if st.built then return end
+  for i = 1, 16 do local q = turtle.getItemDetail(i) if q and (short(q.name) == "coal" or short(q.name) == "charcoal") and turtle.getFuelLevel() < 1000 then turtle.select(i) turtle.refuel() end end
+  tool("diamond_pickaxe")
+  if (stock().oak_log or 0) < 8 then
+    local ok, b = turtle.inspect()
+    if ok and b.name:find("_log$") then
+      fell() toY(math.max(st.y, 1)) goHome()
+    end
+    if (stock().oak_log or 0) < 8 then wood(12) end
+  end
+  if turtle.detect() and not peripheral.hasType("front", "inventory") then turtle.dig() end
+  if not pick("chest") then
+    local logs = find("oak_log")
+    if not logs then stop("I found no oak. Put me in front of an oak tree and start again.") end
+    face(0)
+    for i = 1, 16 do if i ~= logs and turtle.getItemCount(i) > 0 then turtle.select(i) turtle.dropUp() end end
+    turtle.select(logs) local extra = turtle.getItemCount() - 4 if extra > 0 then turtle.dropUp(extra) end
+    turtle.transferTo(1) turtle.select(1) turtle.craft(4)
+    -- 16 planks in slot 1: a chest needs 8
+    for _, s in ipairs{ 2, 3, 5, 7, 9, 10, 11 } do turtle.select(1) turtle.transferTo(s, 1) end
+    turtle.select(1) turtle.transferTo(16, turtle.getItemCount(1) - 1)
+    turtle.select(16) turtle.dropUp()
+    turtle.select(4) turtle.craft(1)
+  end
+  if not pick("chest") then stop("I could not make a chest.") end
+  if not turtle.place() then stop("There is no room for a chest in front of me.") end
+  while turtle.suckUp() do end
+  unload({})
+  st.built = true save()
+end
+local function furnish() -- second chest and the furnaces, as soon as they are there
+  local have = stock()
+  if not peripheral.hasType("back", "inventory") and (have.chest or 0) > 0 then
+    unload({}) if fetch("chest", 1, 1) > 0 then face(2) if turtle.detect() then turtle.dig() end pick("chest") turtle.place() face(0) say("Second chest stands") end
+  end
+  have = stock()
+  if st.wide < 2 and #boxes() == 2 and (have.chest or 0) > 0 and #ovens() < 3 then -- a second half for each chest
+    unload({}) if fetch("chest", 1, 1) > 0 then
+      tool("diamond_pickaxe")
+      toX(1) face(st.wide == 0 and 0 or 2) if turtle.detect() then turtle.dig() end
+      pick("chest") turtle.place() st.wide = st.wide + 1 goHome() say("Bigger chest")
+    end
+  end
+  have = stock()
+  if #ovens() < 3 and (st.wide > 1 or #ovens() < 2) and (have.furnace or 0) > 0 then
+    unload({}) if fetch("furnace", 1, 1) > 0 then
+      if not (peripheral.getType("bottom") or ""):find("furnace") then tool("diamond_pickaxe") if turtle.detectDown() then turtle.digDown() end pick("furnace") turtle.placeDown()
+      else face((peripheral.getType("left") or ""):find("furnace") and 1 or 3) if turtle.detect() then turtle.dig() end pick("furnace") turtle.place() face(0) end
+      say("Furnace stands")
+    end
+  end
+  unload({})
+end
+
+-- stone: a tunnel under its home, three blocks high. The first few come from the sides of the shaft
+local function stone(n)
+  refuel(500, 250, true)
+  if turtle.getFuelLevel() < 80 then return false end
+  say("Digging " .. n .. " cobblestone")
+  unload({}) tool("diamond_pickaxe")
+  toY(1) toX(SHAFT)
+  local function side() local ok, b = turtle.inspect() if ok and (b.name == "minecraft:stone" or b.name == "minecraft:cobblestone") then turtle.dig() end end
+  local function more() return count1("cobblestone") < n and slots() > 2 and turtle.getFuelLevel() > home() + 60 end
+  local k = st.dug
+  local y = n <= 24 and -30 or -10 - math.floor(k / 4) * 4
+  while more() and st.y > y do
+    if not go("down") then break end
+    if n <= 24 then for _ = 1, 4 do side() right() end end
+  end
+  if more() then
+    st.dug = k + 1
+    face(k % 4)
+    for _ = 1, 40 do
+      if not more() or math.max(math.abs(st.x), math.abs(st.z)) > RANGE or not go() then break end
+      turtle.digUp() turtle.digDown()
+      if slots() < 3 then tidyBag() end
+    end
+  end
+  local got = count1("cobblestone")
+  goHome() unload({})
+  return got > 0
+end
+-- fills the furnaces before it goes away, and empties them
+local function bank(steps)
+  for _, f in ipairs(ovens()) do
+    local l = peripheral.call(f, "list")
+    if l[3] then for _, b in ipairs(boxes()) do pcall(peripheral.call, f, "pushItems", b, 3) end end
+    if not l[1] then
+      for _, q in ipairs(steps) do
+        if q[1] == smelt and (q[3] or 0) > 0 then
+          local from, k = SMELT[q[2]], math.min(64, q[3])
+          for _, b in ipairs(boxes()) do for i, it in pairs(peripheral.call(b, "list")) do
+            if k > 0 and short(it.name) == from then local m = peripheral.call(b, "pushItems", f, i, k, 1) k = k - m q[3] = q[3] - m end
+          end end
+          if peripheral.call(f, "list")[1] then break end
+        end
+      end
+    end
+    l = peripheral.call(f, "list")
+    if l[1] then
+      local fuel = math.ceil(l[1].count / 8) - ((l[2] or {}).count or 0)
+      for _, w in ipairs{ "coal", "charcoal" } do for _, b in ipairs(boxes()) do for i, it in pairs(peripheral.call(b, "list")) do
+        if fuel > 0 and short(it.name) == w then fuel = fuel - peripheral.call(b, "pushItems", f, i, fuel, 2) end
+      end end end
+    end
+  end
+end
+
+-- ---- what is still missing for the list it works on
+local yours = {}
+local function missing(list)
+  lacks = {}
+  local have, steps = stock(), {}
+  for n, k in pairs(list) do
+    if n == "chest" and st.goal == 1 then k = k - #boxes() - st.wide elseif n == "furnace" and st.goal == 1 then k = k - #ovens() elseif n == "coal" then k = k - (have.charcoal or 0) elseif n == "charcoal" and #ovens() == 0 then k = 0 end
+    if k > 0 then plan(n, k, have, steps, 0) end
+  end
+  return lacks, steps
+end
+local function round()
+  local g = GOALS[st.goal]
+  if not g then return false end
+  furnish()
+  thin()
+  bank({})
+  local lack, steps = missing(g[2])
+  yours = {}
+  local s = stock()
+  if (s.coal or 0) + (s.charcoal or 0) < 12 then -- or the furnaces stay cold: charcoal from its own trees, coal only when there is no wood
+    if #ovens() > 0 then
+      if (s.oak_log or 0) < 24 and wood(32) > 0 then return true end
+      if (stock().oak_log or 0) >= 12 and make("oak_planks", 12) and make("charcoal", math.min(16, stock().oak_log)) then return true end
+    end
+    lack.coal = math.max(lack.coal or 0, 48)
+  end
+  st.need = lack
+  local dig, log = {}, 0
+  for n, k in pairs(lack) do
+    if n == "oak_log" then log = k
+    elseif MINED[n] and not st.none[n] and (not PLAIN[n] or n == "andesite" or (s.geo_scanner or 0) > 0) then dig[type(MINED[n]) == "string" and MINED[n] or n] = k
+    else yours[n] = k end
+  end
+  if next(lack) == nil and #steps == 0 then say("Done: " .. g[1]) st.goal = st.goal + 1 save() return true end
+  -- first what can be made now
+  local did = false
+  for n, k in pairs(g[2]) do
+    if n == "chest" and st.goal == 1 then k = k - #boxes() - st.wide elseif n == "furnace" and st.goal == 1 then k = k - #ovens() elseif n == "charcoal" and #ovens() == 0 then k = 0 end
+    if k > 0 and (stock()[n] or 0) < k then
+      local ok = make(n, k)
+      if ok then did = true
+      else -- a part of it
+        local h = stock()[n] or 0
+        for _, p in ipairs{ 32, 8, 1 } do if not did and h + p < k and make(n, h + p) then did = true end end
+      end
+    end
+  end
+  if did then return true end
+  if next(dig) or log > 0 then bank(steps) end
+  if (dig.cobblestone or 0) > 0 and stone(math.min(dig.cobblestone, 128)) then return true end
+  if log > 0 and wood(math.min(log, 192)) > 0 then return true end
+  if log > 0 and not next(dig) then say("Waiting for my trees to grow") sleep(60) end
+  if dig.cobblestone then dig.andesite = dig.andesite or 1 end
+  if next(dig) then
+    local ok, why = mine(dig)
+    if not ok then say("I need fuel: coal or charcoal into the chest") yours.coal = 16 sleep(20) end
+    if why == "all" then say("Nothing more within " .. RANGE .. " blocks at this height. Raise RANGE or move me") for n in pairs(st.last) do if PLAIN[n] then st.none[n] = true else LEVEL[n] = LEVEL[n] and LEVEL[n] + 16 end end save() end
+    return true
+  end
+  if next(yours) then
+    local t = {} for n, k in pairs(yours) do t[#t + 1] = k .. " " .. n:gsub("_", " ") .. (YOURS[n] and (" (" .. YOURS[n] .. ")") or "") end
+    say("Please put into my chest: " .. table.concat(t, ", "))
+    -- the next list can start meanwhile
+    if st.goal < #GOALS then
+      local keep = st.goal
+      st.goal = keep + 1
+      local l2 = missing(GOALS[st.goal][2])
+      local can = false for n in pairs(l2) do if MINED[n] or n == "oak_log" then can = true end end
+      if can then local r = GOALS[st.goal] GOALS[st.goal], GOALS[keep] = GOALS[keep], r st.goal = keep return true end
+      st.goal = keep
+    end
+    sleep(30)
+  end
+  return true
+end
+
+-- ---- start
+if args[1] == "status" then
+  print("Growth gatherer " .. version .. ", list " .. tostring((GOALS[st.goal] or { "finished" })[1]) .. ", trips " .. st.trips)
+  for n, k in pairs(st.mined) do print(k .. " " .. n .. " ore") end
+  return
+end
+if not st.h then
+  local h = tonumber(args[1])
+  while not h do write("Which height am I at? (the second number of F3) ") h = tonumber(read()) end
+  st.h = h save()
+end
+say("Growth gatherer " .. version)
+if st.mv then
+  if turtle.getFuelLevel() == st.mv.f - 1 then moved(st.mv.k) else st.mv = nil save() end
+end
+if home() ~= 0 then goHome() end
+build()
+while round() do sleep(0.2) end
+say("Everything on the lists is in the chests.")
