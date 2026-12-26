@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.0"
+local version = "0.5.1"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -1010,6 +1010,7 @@ local function round()
   if log > 0 and wood(math.min(log, 192)) > 0 then return true end
   if log > 0 and not next(dig) then say("Waiting for my trees to grow") sleep(60) end
   if dig.cobblestone then dig.andesite = dig.andesite or 1 end
+  if dig.coal then dig.coal = dig.coal + 64 end -- some for the way, or it goes again for the last few
   if next(dig) then
     local ok, why = mine(dig)
     if not ok then say("I need fuel: coal or charcoal into the chest") yours.coal = 16 sleep(20) end
