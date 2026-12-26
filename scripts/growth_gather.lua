@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.4.8"
+local version = "0.4.9"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -76,7 +76,9 @@ local SMELT = { iron_ingot = "raw_iron", copper_ingot = "raw_copper", gold_ingot
 local CLICK = { andesite_casing = { "oak_log", "andesite_alloy" }, brass_casing = { "oak_log", "brass_ingot" } } -- strips the log and clicks it
 local MINED = { redstone = true, diamond = true, coal = true, prosperity_shard = true, inferium_essence = true, andesite = true, raw_iron = "iron_ingot", raw_copper = "copper_ingot", raw_gold = "gold_ingot", raw_zinc = "zinc_ingot", cobblestone = "cobblestone", raw_aluminum = "aluminum_ingot", dirt = true, sand = true, diorite = true, ochrum = true, asurine = true, crimsite = true, veridium = true }
 local YOURS = { string = "spiders, or cobwebs in a mineshaft", quartz = "the Nether", sand = "a beach", gunpowder = "creepers" }
-local JUNK = { cobblestone = 128, andesite = 320, raw_tin = 0, raw_lead = 0, raw_nickel = 0, raw_osmium = 0, raw_silver = 0, raw_uranium = 0, raw_platinum = 0, cinnabar = 0, fluorite = 0, cobbled_deepslate = 0, deepslate = 0, tuff = 0, granite = 0, diorite = 8, gravel = 32, dirt = 128, calcite = 0, flint = 8, oak_sapling = 64, stick = 64, apple = 8, raw_iron = 999, sand = 64 }
+local JUNK = { cobblestone = 128, andesite = 320, raw_tin = 0, raw_lead = 0, raw_nickel = 0, raw_osmium = 0, raw_silver = 0, raw_uranium = 0, raw_platinum = 0, cinnabar = 0, fluorite = 0, cobbled_deepslate = 0, deepslate = 0, tuff = 0, granite = 0, diorite = 8, gravel = 32, dirt = 128, calcite = 0, flint = 8, oak_sapling = 64, stick = 64, apple = 8, raw_iron = 999, sand = 64,
+  raw_copper = 192, raw_zinc = 128, raw_gold = 64, raw_aluminum = 64, raw_iridium = 0, lapis_lazuli = 0, sapphire = 0, ruby = 0, peridot = 0, sulfur = 0, fluorite_gem = 0, limestone = 0, smooth_basalt = 0, lilac = 0,
+  birch_sapling = 0, birch_log = 64, seed = 0, wheat_seeds = 64 } -- above this it is thrown away, unless a list asks for more
 
 -- ---- where it is. Home is 0, 0, 0; d: 0 = the way it looked at the start, 1 = right, 2 = back, 3 = left
 local st = { x = 0, y = 0, z = 0, d = 0, h = nil, turn = nil, built = false, lane = 0, spots = {}, goal = 1, trips = 0, mined = {}, bare = {}, trees = {}, none = {}, wide = 0, dug = 0, lv = {} }
@@ -232,7 +234,7 @@ local function unload(keep)
 end
 -- brings n of a thing out of the chests into a slot of the turtle
 local function fetchOnce(name, n, slot)
-  local got = 0
+  local got, held = 0, nil
   for _, s in ipairs(boxes()) do
     face(0)
     local b = peripheral.wrap(s)
@@ -250,7 +252,12 @@ local function fetchOnce(name, n, slot)
             if not b.list()[1] then -- all of it found a place
             elseif free then b.pushItems(s, 1, 64, free)
             else for _, s2 in ipairs(boxes()) do if s2 ~= s then b.pushItems(s2, 1, 64) end end end -- this chest is full: into the other one
-            if b.list()[1] then return got end
+            if b.list()[1] then -- both chests are full: hold it for a moment
+              if s == "back" then face(2) end
+              for k = 16, 1, -1 do if k ~= slot and turtle.getItemCount(k) == 0 then turtle.select(k) turtle.suck(64) held = k break end end
+              face(0)
+              if b.list()[1] then return got end
+            end
           end
           b.pushItems(s, i, n - got, 1)
         end
@@ -260,6 +267,7 @@ local function fetchOnce(name, n, slot)
         turtle.suck(n - got)
         got = got + turtle.getItemCount(slot) - before
         face(0)
+        if held then turtle.select(held) for _, s2 in ipairs(boxes()) do if turtle.getItemCount(held) > 0 then dropTo(s2) end end held = nil end
       end
     end
   end
@@ -801,13 +809,13 @@ local function mine(list)
   for n, k in pairs(list) do wanted[n] = k end
   for n, k in pairs(wanted) do if (LEVEL[n] and k > best) then best, top, y = k, n, LEVEL[n] end end
   if wanted.diamond and wanted.redstone then top, y = "redstone", LEVEL.redstone end
-  if wanted.coal and turtle.getFuelLevel() < FUEL_FULL / 2 then y = LEVEL.coal end -- fuel first
+  if wanted.coal and turtle.getFuelLevel() < FUEL_FULL / 2 then top, y = "coal", LEVEL.coal end -- fuel first
   local top_ = PLAIN[top] and (y or 0) >= st.h - 10 -- dirt and sand: right at the surface
   y = top_ and math.min(y - st.h, -1) or math.min(y or 14, st.h - 10) - st.h
   if find("geo_scanner") or (stock().geo_scanner or 0) > 0 then -- it goes straight for what lies here. The rest gets its own trip
-    for n in pairs(wanted) do if n ~= top and (top_ or math.min(LEVEL[n] or 14, st.h - 10) - st.h - y > 24 or y - (math.min(LEVEL[n] or 14, st.h - 10) - st.h) > 24 or (LEVEL[n] or 0) > st.h) then wanted[n] = nil end end
+    for n in pairs(wanted) do if n ~= top and (top_ or math.min(LEVEL[n] or 14, st.h - 10) - st.h - y > 24 or y - (math.min(LEVEL[n] or 14, st.h - 10) - st.h) > 24 or PLAIN[n] and (LEVEL[n] or 0) > st.h) then wanted[n] = nil end end
   end
-  st.last = {} for n in pairs(wanted) do st.last[n] = true end
+  st.last = {} for n in pairs(wanted) do if not top or n == top then st.last[n] = true end end -- only what this height was chosen for can be used up here
   local names = {} for n, k in pairs(wanted) do names[#names + 1] = k .. " " .. n end
   st.trips = st.trips + 1
   if not refuel(FUEL_FULL, math.abs(y) * 2 + FUEL_MIN + FUEL_TRIP) then return false, "fuel" end
