@@ -1,16 +1,21 @@
 -- BUOK Metro growth builder. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_build.lua
--- Runs parts 2 to 5 of the factory over the computer cable, before there is a storage: empties the machines, feeds them, smelts,
+-- Runs parts 2 to 6 of the factory over the computer cable, until the storage takes over: empties the machines, feeds them, smelts,
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.1.0"
+local version = "0.2.0"
 
 -- Settings you can change
-local CAP = 1024          -- keep at most this many of one thing, the rest stays in the machines
+local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
+local KEEP = 256          -- of everything else, so that the chests do not fill up with what nobody needs
+local SPARE = 0.1         -- this part of the chests stays free for what is short
 local FURNACE = 16        -- items a furnace gets at once
 local FUEL = 24           -- charcoal kept in each deployer that feeds a burner
 local PAUSE = 2           -- seconds between two rounds
-local BURN = { "minecraft:coal", "minecraft:charcoal", "minecraft:oak_log" } -- what the furnaces burn, the first one that is there
+local BURN = { { "minecraft:stick", 32, 64 }, { "minecraft:oak_sapling", 32, 64 }, { "minecraft:coal", 2, 0 }, { "minecraft:charcoal", 2, 0 }, { "minecraft:oak_log", 11, 0 } }
+-- ^ what the furnaces burn: item, how many for 16 things, how many to keep. The first one that is there
+-- crafted here as well, because their machines are slower than the prints: from how many missing on. {} = never
+local HELP = { ["minecraft:stone_bricks"] = 16, ["minecraft:slime_ball"] = 1, ["minecraft:redstone"] = 1, ["minecraft:oak_log"] = 16 }
 local WAKE = true         -- switch computers on the cable back on when they stopped (a server that hangs for a moment stops them)
 local MARK = true         -- tick a print off when its cannon has used everything
 local FILE = ".growth_build"
@@ -57,7 +62,7 @@ for i, list in pairs(make.make) do
   RECIPE[N[i]] = o
 end
 for f, p in pairs(make.plots) do
-  local q = { outs = {}, ins = {}, ports = {} }
+  local q = { outs = {}, ins = {}, ports = {}, still = p.still }
   for i, o in ipairs(p.outs) do q.outs[i] = N[o]; MAKER[N[o]] = MAKER[N[o]] or {}; table.insert(MAKER[N[o]], f) end
   for a, r in pairs(p.ins) do q.ins[N[a]] = r end
   for i, t in ipairs(p.ports) do
@@ -120,14 +125,15 @@ local function scanStore()
   end
 end
 -- moves that bring n of id to a chest. Books them at once, so that jobs that run side by side never want the same stack
-local function give(id, n, to, toSlot, jobs)
+local function give(id, n, to, toSlot, jobs, short) -- short: called with what did not fit after all
   local list, moved = slots[id] or {}, 0
   while n > 0 and #list > 0 do
     local q = list[#list]
     local k = math.min(n, q[3], 64)
     jobs[#jobs + 1] = function()
       local w = inv(q[1])
-      pcall(function() return w.pushItems(to, q[2], k, toSlot) end)
+      local good, m = pcall(function() return w.pushItems(to, q[2], k, toSlot) end)
+      if short and (not good or type(m) == "number" and m < k) then short(k - (good and m or 0)) end
     end
     q[3], n, moved = q[3] - k, n - k, moved + k
     if q[3] <= 0 then list[#list] = nil end
@@ -136,9 +142,18 @@ local function give(id, n, to, toSlot, jobs)
   return moved
 end
 local full = false
--- takes a slot of another inventory into the chests
-local function take(from, slot, n)
+-- takes a slot of another inventory into the chests: started stacks of the same thing (id) first, or every chest would fill with scraps
+local function take(from, slot, n, id)
   local left = n
+  for _, q in ipairs(slots[id] or {}) do
+    if left <= 0 then return n end
+    local k = math.min(left, 64 - q[3])
+    if k > 0 then
+      q[3] = q[3] + k
+      local good, m = pcall(function() return inv(q[1]).pullItems(from, slot, k, q[2]) end)
+      if good and type(m) == "number" then left = left - m end
+    end
+  end
   for pass = 1, 2 do
     for _, c in ipairs(st.store) do
       if left <= 0 then return n end
@@ -149,14 +164,63 @@ local function take(from, slot, n)
       end
     end
   end
-  if left > 0 then full = true end
+  if left > 0 then -- the slot may simply hold less than it did a moment ago: only call it full when no chest has a free slot
+    local free = 0
+    for _, c in ipairs(st.store) do free = free + (room[c] or 0) end
+    if free == 0 then full = true end
+  end
   return n - left
+end
+
+-- puts scraps of the same thing together, a few in every round
+local alone = {} -- things that do not stack
+local function tidy()
+  local jobs = {}
+  for id, l in pairs(slots) do
+    local part = {}
+    for _, q in ipairs(l) do if q[3] < 64 then part[#part + 1] = q end end
+    table.sort(part, function(a, b) return a[3] < b[3] end)
+    local i, j = 1, #part
+    while i < j and #jobs < 40 and not alone[id] do
+      local a, b = part[i], part[j]
+      local k = math.min(a[3], 64 - b[3])
+      if k > 0 then
+        a[3], b[3] = a[3] - k, b[3] + k
+        jobs[#jobs + 1] = function()
+          local good, m = pcall(function() return inv(a[1]).pushItems(b[1], a[2], k, b[2]) end)
+          if good and m == 0 then alone[id] = true end
+        end
+      end
+      if a[3] <= 0 then i = i + 1 end
+      if b[3] >= 64 then j = j - 1 end
+      if k <= 0 and a[3] > 0 and b[3] < 64 then break end
+    end
+  end
+  if #jobs > 0 then batch(jobs) scanStore() end
 end
 
 -- ---- what is needed: goes from the prints back to the machines, crafts and furnaces
 local avail, jobsCraft, jobsSmelt, feed, bring, coming, known
+local powered = false -- nothing but the block generators works before the water wheels stand
 local function machine(id)
-  for _, f in ipairs(MAKER[id] or {}) do if linked(f) then return f, PLOT[f] end end
+  for _, f in ipairs(MAKER[id] or {}) do if linked(f) and (powered or PLOT[f].still) then return f, PLOT[f] end end
+end
+-- is there enough for a recipe, or does something make it?
+local function enough(r, times)
+  for x, k in pairs(r.need) do
+    if not st.source[x] and not machine(x) and (avail[x] or stock[x] or 0) < k * times then
+      local good = false
+      for _, r2 in ipairs(RECIPE[x] or {}) do
+        local all = true
+        for y, k2 in pairs(r2.need) do
+          if not st.source[y] and not machine(y) and (avail[y] or stock[y] or 0) < k2 * math.ceil(k * times / r2.n) then all = false break end
+        end
+        if all then good = true break end
+      end
+      if not good then return false end
+    end
+  end
+  return true
 end
 local function can(id)
   if (stock[id] or 0) > 0 or (coming[id] or 0) > 0 then return true end
@@ -177,6 +241,7 @@ local function can(id)
   return false
 end
 local want
+local wanted = {} -- what was short in the last round: this is fetched first, and more of it
 local function wantAll(need, times, path)
   for a, c in pairs(need) do want(a, c * times, path) end
 end
@@ -186,6 +251,7 @@ function want(id, n, path)
   avail[id] = (avail[id] or stock[id] or 0) - a
   n = n - a
   if n <= 0 then return end
+  wanted[id] = true
   local c = math.min(coming[id] or 0, n)
   coming[id] = (coming[id] or 0) - c
   n = n - c
@@ -202,12 +268,21 @@ function want(id, n, path)
       feed[f] = feed[f] or {}
       feed[f][x] = (feed[f][x] or 0) + n * r
     end
+    for _, r in ipairs(HELP[id] and n >= HELP[id] and RECIPE[id] or {}) do
+      local times = r.smelt and 0 or math.ceil(n / r.n)
+      for x, k in pairs(r.need) do times = math.min(times, math.floor((avail[x] or stock[x] or 0) / k)) end
+      if times > 0 then
+        for x, k in pairs(r.need) do avail[x] = (avail[x] or stock[x] or 0) - k * times end
+        jobsCraft[#jobsCraft + 1] = { id = id, r = r, n = times }
+      end
+    end
   else
     local pick
     for _, r in ipairs(RECIPE[id] or {}) do
       local good = true
       for x in pairs(r.need) do if not can(x) then good = false break end end
-      if good then pick = r break end
+      if good and enough(r, math.ceil(n / r.n)) then pick = r break end -- the first one that is not short of anything
+      if good and not pick then pick = r end
     end
     if not pick then
       -- nothing leads to it yet: name the first thing a person can help with
@@ -236,7 +311,7 @@ local GRID = { 1, 2, 3, 5, 6, 7, 9, 10, 11 }
 local function clear()
   for s = 1, 16 do
     local n = turtle.getItemCount(s)
-    if n > 0 then take(ME, s, n) end
+    if n > 0 then take(ME, s, n, (turtle.getItemDetail(s) or {}).name) end
   end
 end
 local function craft(j)
@@ -258,11 +333,17 @@ local function billOf(e)
   for i = 1, #b, 2 do o[G.data.names[b[i]]] = b[i + 1] end
   return o
 end
+-- the storage lines take a floor's goods away from this program, so they wait until the blocks for all four floors are together
+local function lines(e) return e.f and e.f:find("_storage_parts") ~= nil end
 local function nextPrint()
-  local on = {}
-  for _, c in pairs(st.cannon) do if c.step then on[c.step] = true end end
+  local on, busy = {}, {} -- two prints on the same place at once would get in each other's way
+  local function place(e) return e.x .. "," .. e.z .. "," .. e.fl end
+  for _, c in pairs(st.cannon) do if c.step then on[c.step] = true; if byKey[c.step] then busy[place(byKey[c.step])] = true end end end
   for _, e in ipairs(G.steps) do
-    if not e.up and tonumber(e.part:sub(1, 1)) < 6 and not G.isDone(e) and not on[e.k] and e.bill then return e end
+    if not e.up and tonumber(e.part:sub(1, 1)) < 7 and not G.isDone(e) and not on[e.k] and not busy[place(e)] and e.bill then
+      if lines(e) and not st.together then return nil end
+      return e
+    end
   end
 end
 
@@ -289,11 +370,15 @@ local function round()
   local look = listAll(names)
   -- 1. empty the machines
   local jobs, got = {}, {}
-  local function drain(n, only, cap)
+  local free, all = 0, 0
+  for _, c in ipairs(st.store) do free, all = free + (room[c] or 0), all + (st.size[c] or 0) end
+  local tight = free < all * SPARE
+  local function drain(n, only, times, busy) -- busy: another product of this machine is short, so nothing may clog it
     for s, q in pairs(look[n] or {}) do
       if not only or only[q.name] then
+        local cap = ((wanted[q.name] or busy and not tight) and CAP or tight and not busy and 64 or KEEP) * times
         local k = math.min(q.count, cap - (stock[q.name] or 0) - (got[q.name] or 0))
-        if k > 0 then got[q.name] = (got[q.name] or 0) + k; jobs[#jobs + 1] = function() take(n, s, k) end end
+        if k > 0 then got[q.name] = (got[q.name] or 0) + k; jobs[#jobs + 1] = function() take(n, s, k, q.name) end end
       end
     end
   end
@@ -304,20 +389,26 @@ local function round()
       if q and q.role == "out" then
         local only
         if q.kind == "create:deployer" then only = {} for _, o in ipairs(p.outs) do only[o] = true end end -- not its tool
-        drain(n, only, (#p.outs > 1 or not q.kind:find("barrel")) and CAP * 4 or CAP)
+        local busy = false
+        for _, o in ipairs(p.outs) do busy = busy or wanted[o] end
+        drain(n, only, (#p.outs > 1 or not q.kind:find("barrel")) and 2 or 1, busy)
       end
     end
   end
   for _, n in ipairs(st.other) do
     for _, q in pairs(look[n] or {}) do st.source[q.name] = true end
-    drain(n, nil, CAP)
+    drain(n, nil, 1)
   end
   for _, n in ipairs(furn) do
     local q = look[n] and look[n][3]
-    if q then jobs[#jobs + 1] = function() take(n, 3, q.count) end end
+    if q then jobs[#jobs + 1] = function() take(n, 3, q.count, q.name) end end
   end
   if #jobs > 0 then batch(jobs) scanStore() end
+  tidy()
   -- 2. plan
+  wanted = {}
+  powered = false
+  for _, e in ipairs(G.steps) do if plotOf(e) == "f1_water_power" and G.isDone(e) then powered = true end end
   avail, jobsCraft, jobsSmelt, feed, bring, coming, known = {}, {}, {}, {}, {}, {}, {}
   local SM = {}
   for id, l in pairs(RECIPE) do for _, r in ipairs(l) do if r.smelt then SM[r.grid[1]] = id end end end
@@ -332,7 +423,7 @@ local function round()
     local short = upto - have
     if short <= 0 or not look[n] then return end
     local k = math.min(short, avail[id] or stock[id] or 0)
-    if k > 0 then avail[id] = (avail[id] or stock[id] or 0) - k; give(id, k, n, slot, moves) avail[id] = math.min(avail[id], stock[id]) end
+    if k > 0 then avail[id] = (avail[id] or stock[id] or 0) - k; give(id, k, n, slot, moves) look[n]["+" .. id] = { name = id, count = (look[n]["+" .. id] or { count = 0 }).count + k } avail[id] = math.min(avail[id], stock[id]) end
     if short > k then want(id, short - k, { n = 0 }) end
   end
   for f, l in pairs(st.ports) do
@@ -350,9 +441,15 @@ local function round()
     c.sent = c.sent or {}
     c.need, c.got, c.lack = 0, 0, nil
     local inside, kinds = {}, 0
-    for _, q in pairs(l or {}) do inside[q.name] = (inside[q.name] or 0) + q.count; kinds = kinds + q.count end
+    local size, crowd = st.size[c.name], false
+    if l and not size then local good, n = pcall(function() return inv(c.name).size() end) size = good and n or 27; st.size[c.name] = size end
+    for _, q in pairs(l or {}) do inside[q.name] = (inside[q.name] or 0) + q.count; kinds = kinds + q.count; size = size - 1 end
     local open, missing = false, 0
-    for id, n in pairs(billOf(e)) do
+    local ids = {}
+    for id, n in pairs(billOf(e)) do ids[#ids + 1] = { id, n, (c.sent[id] or 0) > 0 and 1 + math.random() or math.random() } end
+    table.sort(ids, function(a, b) return a[3] < b[3] end) -- what was never in the chest goes first
+    for _, t in ipairs(ids) do
+      local id, n = t[1], t[2]
       local left = n - (c.sent[id] or 0)
       c.need, c.got = c.need + n, c.got + math.min(n, c.sent[id] or 0)
       if left > 0 and l then
@@ -360,8 +457,12 @@ local function round()
         local here_ = math.min(left, avail[id] or stock[id] or 0)
         avail[id] = (avail[id] or stock[id] or 0) - here_
         local push = math.min(here_, 64 - math.min(64, inside[id] or 0))
+        if push > 0 and not inside[id] then
+          if size <= 0 then push, crowd = 0, true else size = size - 1 end
+        end
         if push > 0 then
-          local k = give(id, push, c.name, nil, moves)
+          local sent = c.sent
+          local k = give(id, push, c.name, nil, moves, function(m) sent[id] = (sent[id] or 0) - m end)
           c.sent[id] = (c.sent[id] or 0) + k
           kinds = kinds + k
         end
@@ -376,26 +477,85 @@ local function round()
     if c.used ~= used or c.inside ~= kinds then c.used, c.inside, c.since = used, kinds, os.clock() end
     local still = os.clock() - (c.since or os.clock())
     c.state = not l and "chest not found" or open and (c.lack and "waits for " .. short(c.lack) or "printing") or "last blocks"
-    if l and kinds > 0 and used <= 0 and still > 60 and not c.lack then c.state = "press Play twice" end
-    if MARK and l and not open and (kinds == 0 and still > 20 or used > 0 and still > 120) then
-      for s, q in pairs(l) do moves[#moves + 1] = function() take(c.name, s, q.count) end end
+    -- more kinds of blocks than the chest has slots: when the cannon stands still, some go back and others get their turn
+    if crowd and still > 15 and os.clock() - (c.swap or 0) > 15 then
+      c.swap = os.clock()
+      local list = {}
+      for s, q in pairs(l) do list[#list + 1] = { s, q, math.random() } end
+      table.sort(list, function(a, b) return a[3] < b[3] end)
+      for i = 1, math.min(8, #list) do
+        local s, q = list[i][1], list[i][2]
+        c.sent[q.name] = math.max(0, (c.sent[q.name] or 0) - q.count)
+        moves[#moves + 1] = function() take(c.name, s, q.count, q.name) end
+      end
+    end
+    local rest = kinds <= math.max(16, c.need * 0.04) -- a few parts are left over at the end, a cannon that hangs leaves more
+    if l and kinds > 0 and still > 60 and not c.lack and (open or not rest) then c.state = used <= 0 and "press Play twice" or "stopped. Finished: F, hangs: reload" end -- blocks that stood already are not used up; after a server restart a waiting cannon hangs
+    if l and c.finished or MARK and l and not open and (kinds == 0 and still > 20 or used > 0 and rest and still > 120) then
+      for s, q in pairs(l) do moves[#moves + 1] = function() take(c.name, s, q.count, q.name) end end
       G.mark(e, true, "auto")
-      c.step, c.sent, c.used, c.since = nil, nil, nil, nil
+      c.step, c.sent, c.used, c.since, c.finished = nil, nil, nil, nil, nil
       info.last = e.t
     end
   end
-  -- 3. feed the machines
-  for f, need in pairs(feed) do
-    local p, l = PLOT[f], st.ports[f]
-    for i, n in pairs(l) do
-      local q = p.ports[i]
-      if q.role == "in" then
-        for _, id in ipairs(q.items) do
-          if need[id] then top(n, id, math.min(math.ceil(need[id]), (q.kind == "create:basin" or q.kind == "create:deployer") and 16 or 64)) end
+  -- too many nuggets become ingots: a full chest behind the washer would stop its redstone too. Too many iron ingots become blocks
+  local function press(x, id, r)
+    if (stock[x] or 0) > KEEP and (stock[id] or 0) < (id == "minecraft:iron_block" and CAP * 5 or CAP) then -- a block is nine ingots in one place, so many of them are fine
+      table.insert(jobsCraft, 1, { id = id, r = r, n = math.floor((stock[x] - KEEP / 2) / 9) })
+    end
+  end
+  for id, l in pairs(RECIPE) do
+    for _, r in ipairs(l) do
+      local x, k = next(r.need)
+      if not r.smelt and x and next(r.need, x) == nil and k == 9 and (x:find("nugget") or x == "minecraft:iron_ingot" and stock[x] and stock[x] > KEEP * 2) then press(x, id, r) end
+    end
+  end
+  local I, B = "minecraft:iron_ingot", "minecraft:iron_block"
+  if (stock[I] or 0) < KEEP / 2 and (stock[B] or 0) > 0 then
+    table.insert(jobsCraft, 1, { id = I, r = { n = 9, grid = { B }, need = { [B] = 1 } }, n = math.min(stock[B], 14) })
+  end
+  -- 3. feed the machines. What one of them lacks can put the machine before it on the list, so go on until nothing new comes
+  local function feedAll()
+    local fed = {}
+    while true do
+      local f
+      for g in pairs(feed) do if not fed[g] then f = g break end end
+      if not f then break end
+      fed[f] = true
+      local p, l, need = PLOT[f], st.ports[f], feed[f]
+      for i, n in pairs(l) do
+        local q = p.ports[i]
+        if q.role == "in" then
+          for _, id in ipairs(q.items) do
+            if need[id] then top(n, id, math.min(math.ceil(need[id]), (q.kind == "create:basin" or q.kind == "create:deployer") and 16 or 64)) end
+          end
         end
       end
     end
   end
+  feedAll()
+  -- the blocks of the storage lines, once every other print is on a cannon. They come last, or they would take the redstone from the prints
+  info.together = nil
+  if not st.together then
+    local sum, first = {}, nil
+    for _, e in ipairs(G.steps) do
+      if not e.up and e.bill and tonumber(e.part:sub(1, 1)) < 7 and not G.isDone(e) then
+        local on = false
+        for _, c in pairs(st.cannon) do on = on or c.step == e.k end
+        if not on and not lines(e) then first = nil sum = {} break end
+        if lines(e) then first = first or e for id, n in pairs(billOf(e)) do sum[id] = (sum[id] or 0) + n end end
+      end
+    end
+    if first then
+      local all, have = 0, 0
+      for id, n in pairs(sum) do
+        all, have = all + n, have + math.min(n, avail[id] or stock[id] or 0)
+        want(id, n, { n = 0 })
+      end
+      if have >= all then st.together = true else info.together = have / all end
+    end
+  end
+  feedAll()
   -- 4. furnaces: every kind of thing gets its turn
   local empty = {}
   for _, n in ipairs(furn) do if look[n] and not look[n][1] then empty[#empty + 1] = n end end
@@ -420,8 +580,8 @@ local function round()
       smelting = smelting + l[1].count
       if not l[2] then
         local got_ = 0
-        for _, id in ipairs(BURN) do
-          if got_ == 0 and (not l[2] or l[2].name == id) then got_ = give(id, id:find("coal") and 2 or 4, n, 2, moves) end
+        for _, b in ipairs(BURN) do
+          if got_ == 0 and (stock[b[1]] or 0) >= b[2] + b[3] then got_ = give(b[1], b[2], n, 2, moves) end
         end
         if got_ == 0 then cold = cold + 1 end
       end
@@ -438,7 +598,7 @@ local function round()
     while j.n > 0 and os.clock() < stop do
       info.crafting = j.id
       local got_ = craft(j)
-      if got_ == 0 then break end
+      if got_ == 0 then info.note = "Could not craft " .. short(j.id) break end
       j.n = j.n - got_ / j.r.n
       info.crafts = info.crafts + got_
     end
@@ -477,7 +637,11 @@ end
 local function wrap(text)
   local out, l = {}, ""
   for w in text:gmatch("%S+") do
-    if #l + #w + 1 > W then out[#out + 1] = l; l = w else l = l == "" and w or l .. " " .. w end
+    while #w > W do -- a file name can be longer than the screen
+      if l ~= "" then out[#out + 1] = l; l = "" end
+      out[#out + 1] = w:sub(1, W); w = w:sub(W + 1)
+    end
+    if l ~= "" and #l + #w + 1 > W then out[#out + 1] = l; l = w else l = l == "" and w or l .. " " .. w end
   end
   out[#out + 1] = l
   return out
@@ -540,10 +704,12 @@ local function draw()
         line(y, ("%s%d %s %d%%"):format(i == sel and ">" or " ", i, e.t, math.floor(100 * (c.got or 0) / math.max(1, c.need or 1))), colours.white)
         line(y + 1, "    " .. (c.state or ""), colours.lightGrey)
         y = y + 2
+      elseif not nextPrint() then line(y, ("%s%d free"):format(i == sel and ">" or " ", i), colours.lightGrey); y = y + 1
       else line(y, ("%s%d free: Enter loads a print"):format(i == sel and ">" or " ", i), colours.lime); y = y + 1 end
     end
+    if info.together then line(y, ("Storage lines: %d%% of the blocks"):format(math.floor(100 * info.together)), colours.yellow) end
     if info.crafting then line(H - 1, "Crafting " .. short(info.crafting), colours.lightGrey) end
-    line(H, info.note ~= "" and info.note or "P pause  X take the print off", info.note ~= "" and colours.orange or colours.grey)
+    line(H, info.note ~= "" and info.note or "P pause  F finished  X take it off", info.note ~= "" and colours.orange or colours.grey)
   elseif page == 2 then
     line(2, #info.bring == 0 and "Nothing to bring" or "Put into the yard chests:", colours.lightGrey)
     for i = sel, #info.bring do if y <= H then line(y, ("%6d %s"):format(info.bring[i][2], short(info.bring[i][1]))); y = y + 1 end end
@@ -571,9 +737,13 @@ local function waitModem(kinds, text)
   linking = text
   draw()
   local got, timer = {}, nil
+  local used = {} -- a Portable Storage Interface connects anew whenever its arm docks: what is linked already is not the click
+  for _, l in pairs(st.ports) do for _, n in pairs(l) do used[n] = true end end
+  for _, c in pairs(st.cannon) do if c.name then used[c.name] = true end end
+  for _, l in ipairs({ st.store, st.other }) do for _, n in ipairs(l) do used[n] = true end end
   while true do
     local ev, a = os.pullEvent()
-    if ev == "peripheral" then
+    if ev == "peripheral" and not used[a] then
       for k in pairs(kinds) do if peripheral.hasType(a, k) then got[#got + 1] = { k, a } end end
       if #got > 0 then timer = os.startTimer(1) end
     elseif ev == "timer" and a == timer then
@@ -591,7 +761,7 @@ local function linkAll()
     if not c then return end
     local kinds = {}
     for k in pairs(c.kinds) do kinds[#kinds + 1] = short(k) end
-    local got = waitModem(c.kinds, ("%s: right-click the modem at %s, at the %s. S skips it, Q stops"):format(c.t, G.fill(("{%d,%d,%d}"):format(c.x, c.y, c.z)), table.concat(kinds, " and ")))
+    local got = waitModem(c.kinds, ("%s: right-click the modem at %s, at the %s. Nothing happens? Its cable comes with a print beside it: S skips it for now. Q stops"):format(c.t, G.fill(("{%d,%d,%d}"):format(c.x, c.y, c.z)), table.concat(kinds, " and ")))
     if not got then return end
     if #got == 0 then skipped[c.x .. "," .. c.y .. "," .. c.z] = true end
     for _, q in ipairs(got) do
@@ -617,7 +787,7 @@ local function load(i)
   local y = 1
   line(y, ("Cannon %d at %s"):format(i, G.fill(("{%d,%d,%d}"):format(c.at[1], c.at[2], c.at[3]))), colours.yellow)
   y = y + 1
-  for _, t in ipairs({ e.t .. " (" .. e.part .. ")", "Schematic: " .. e.f, "Position: " .. (G.place(e) or ""), "Rotation: " .. (e.r == 180 and "180" or "none"), "Skip missing blocks: OFF", "Gunpowder in, then Play twice" }) do
+  for _, t in ipairs({ e.t .. " (" .. e.part .. ")", "Schematic: " .. e.f, "Position: " .. (G.place(e) or ""), "Rotation: " .. (e.r == 180 and "180" or "none"), "Skip missing blocks: OFF", "Protect Block Entities: " .. (lines(e) and "OFF" or "ON"), "Gunpowder in, then Play twice" }) do
     for _, l in ipairs(wrap(t)) do line(y, l); y = y + 1 end
   end
   line(H, "Enter: done, bring the blocks   Q: back", colours.lime)
@@ -640,7 +810,8 @@ local function ui()
       elseif a == keys.enter and page == 1 then load(sel)
       elseif a == keys.enter and page == 3 then local l = handList(); if l[sel] then st.hand[l[sel][1]] = true save() end
       elseif a == keys.p and page == 1 then st.paused = not st.paused or nil; save()
-      elseif a == keys.x and page == 1 and st.cannon[sel] then st.cannon[sel].step, st.cannon[sel].sent = nil, nil; save()
+      elseif a == keys.f and page == 1 and st.cannon[sel] and st.cannon[sel].step then st.cannon[sel].finished = true; save()
+      elseif a == keys.x and page == 1 and st.cannon[sel] then st.cannon[sel].finished = nil; st.cannon[sel].step, st.cannon[sel].sent = nil, nil; save()
       elseif a == keys.l and page == 4 then linkAll()
       elseif (a == keys.o or a == keys.c) and page == 4 then
         local got = waitModem({ ["inventory"] = true }, "Right-click the modem at that chest. Q stops")

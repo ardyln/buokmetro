@@ -137,6 +137,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Gunpowder | 100 | the cannons: 1 for 400 blocks |
 | Glowstone Dust | 64 | the first Glowstone seeds |
 | Redstone, Iron Ingots | 370, 130 | mostly for the computer cable: a cannon wants one Wired Modem for every block of it. Without the yard 280 and 45 are enough |
+| Crushing Wheels | 12 | they need 21 Mechanical Crafters, and that plot comes in part 5. 2 each for iron, sand, copper, zinc, quartz and gold |
 | Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
 | Brass Sheets, Glass, Diamonds | 32, 34, 16 | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
@@ -145,7 +146,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Slime Balls | 10 | for the first Slime seeds |
 | Charcoal, Golden Sheets, Inferium Seeds, Shears, Obsidian | 5, 4, 4, 6, 1 | |
 | Crimsite, Asurine, Ochrum, Veridium, Diorite, Netherrack | 4 each | the generators copy them |
-| Found outside | about 1,600 dirt, 200 mud, 60 wheat seeds, 6 saplings, 28 pointed dripstone, 3 red sheep, a carved pumpkin, a water and a lava source, and about 20 blazes to catch with Empty Blaze Burners (1 for the brass, 4 for the first boiler, 14 more for the big one) | |
+| Found outside | about 1,600 dirt, 25 grass blocks (Silk Touch, for the sheep), 200 mud, 60 wheat seeds, 6 saplings, 28 pointed dripstone, 3 red sheep, a carved pumpkin, a water and a lava source, and about 20 blazes to catch with Empty Blaze Burners (1 for the brass, 4 for the first boiler, 14 more for the big one) | |
 | To start with | the [Block Generator Turtle](scripts.md#block-generator-turtle-scriptsblockgen_turtlelua-v020), and the Schematicannons with their glue | |
 
 If something else is missing, wait for the machine that makes it. It is worth it: an earlier run that did not wait needed 1,200 casings, 4,500 glass and 430 diamonds from outside.
@@ -183,7 +184,7 @@ Nobody can press Play from a computer, but a cannon that is already running wait
 
 You still load the cannons, pour water and lava, plant, and right-click the modems. The turtle has a page for each of these.
 
-> **How far this is tested:** the yard, the first four cannons, and the turtle crafting, smelting and filling them. Asurine, Stone and Stairs were printed without a click after Play. Linking the plots and running parts 3 to 5 this way is **not tested yet**.
+> **How far this is tested:** parts 2 to 5 and the storage room and storage lines of part 6, printed from nothing by four cannons that the turtle supplied (26 December 2026). A script did the hand work and brought what came from outside, and the area was kept loaded with nobody there. **Not tested yet** after such a start: disks, patterns, `factory.lua`, and parts 7 and 8. Nobody has played it by hand yet.
 
 **Without a turtle**, use the same files and carry the goods yourself: empty the output chests (both halves of a double chest) and fill the input chests of what you need next. Feed the machines whose goods are short first. Washing crushed iron is the first source of redstone. In the plots with an arm (trees, wool, kelp, all crops) put a hopper and an andesite funnel where the Importer will come, and take them out again right before you print the storage lines of that floor in part 6.
 
@@ -208,11 +209,11 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
    - **The 17 bare tiles in the middle of each field** are where the arm stood while the plot was printed. Plant them by hand once it turns.
    - Then silicon, the processors, the other machines of floors 3 and 4, walls and roof. Pour lava in the Dripstone Lava Farm (`22` cauldrons) and the Obsidian pipe inlets, and put a Stick in the upper deployers of `f4_clay`.
 5. **Part 6 — Storage, control and `factory.lua` v0.7.0:**
-   - **`f3_storage.nbt`** needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
+   - **`f3_storage.nbt`** can be printed from the yard like everything before. The turtle makes all its blocks except the 3 Alternators, which need Create's 5 × 5 crafting: make them in Mechanical Crafters and put them into the yard. It needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
    - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs. With a full storage nearly every machine stops.
    - Set the priority of the External Storage on the Item Vault to `-1`, so that the vault fills last.
    - **Overflow valve:** pour the **lava source** under the piston-held cobblestone floor (beneath the Smart Chute pit in `Storage and control`), then move its **lever** on and off once.
-   - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold the storage and computer blocks that the early files left out. **Turn Protect Block Entities OFF for these four prints**: some of the new blocks go where the turtle's modems and cable stand. Stop `growth_build` first, its work is done. Collect the material for floors 1, 2 and 4 **before you print the first of them**: once an Importer stands, that floor's goods go into the storage and no longer into your hands. Do not print the old bricks again instead: in the plots with a turning arm the cannon would build a second arm into the first.
+   - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold the storage and computer blocks that the early files left out. **Turn Protect Block Entities OFF for these four prints**: some of the new blocks go where the turtle's modems and cable stand. `growth_build` makes their blocks too: once every other print is on a cannon it collects the material for **all four** in the yard (it shows *Storage lines: … % of the blocks*), and only then lets you load them. Once an Importer stands, that floor's goods go into the storage and no longer to the turtle. When all four stand, stop `growth_build`, its work is done. Do not print the old bricks again instead: in the plots with a turning arm the cannon would build a second arm into the first.
    - **Set every Exporter, Importer and Detector right after its floor is printed** ([`settings.md`](../schematics/1.21.1/factory/settings.md)): the cannon places them **empty**, and an empty Importer pours full barrels into the storage.
    - **Leave out the Regulator Upgrades and Stack Upgrades until `8 002`.** Each takes `16 FE/t`, together about `1,200`. The three alternators give only `810 FE/t`: with the upgrades in, the storage goes dark, and the program then learns wrong values while you link the slots.
    - **Brass funnels for the fans (by hand, 14 plots):** in every plot with fans (washing and smelting: iron nugget, copper, zinc and gold ingot, silicon, glass, smooth stone, charcoal, gunpowder, dried kelp, the three processors, and terracotta in part 7), break the andesite funnel beside the **input** chest and put a brass one there. An andesite funnel hands over single items, a brass one everything at once, and the fans do up to 16 items as fast as one. Iron nuggets went from about 200 to 560 a minute with the same power. The cannon doesn't do this for you, because it protects the old funnel.

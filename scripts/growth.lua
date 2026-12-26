@@ -570,6 +570,10 @@ end
 local function wrap(list, text, fg, what)
   local lead, line = "", ""
   for word in text:gmatch("%S+") do
+    while #word > w - 3 do -- a file name can be longer than the screen
+      if line ~= "" then list[#list + 1] = { lead .. line, fg, what }; lead, line = "  ", "" end
+      list[#list + 1] = { lead .. word:sub(1, w - 3), fg, what }; lead, word = "  ", word:sub(w - 2)
+    end
     if #line + #word + 1 > w - 1 and line ~= "" then list[#list + 1] = { lead .. line, fg, what }; lead, line = "  ", "" end
     line = line == "" and word or line .. " " .. word
   end

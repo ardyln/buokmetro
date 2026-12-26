@@ -162,9 +162,9 @@ Put a **Wireless Modem** on the turtle and one on a free side of the factory's c
 
 ## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.1.0`)
 
-Supplies the Schematicannons of [parts 2 to 5](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), before there is a storage. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
+Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
 
-> New, and tested only for the first prints of part 2 so far.
+> New. Tested in one run from nothing through the storage lines of part 6, with a script in place of the player.
 
 It runs on a **turtle with a Crafting Table and a Wireless Modem**, in the yard (`early_yard.nbt`) at `dx 36, dy 0, dz -5` from the corner of the factory:
 
@@ -179,14 +179,16 @@ growth_build
 
 | Page | What it shows | Keys |
 |---|---|---|
-| **1 Prints** | The four cannons and what each waits for | `Enter` loads the next print, `P` pause, `X` takes a print off |
+| **1 Prints** | The four cannons and what each waits for | `Enter` loads the next print, `P` pause, `F` ticks a print off that the cannon has finished, `X` takes a print off without ticking it |
 | **2 Bring** | What nothing in the factory makes yet: put it into the yard's chests | |
 | **3 By hand** | Water, lava, planting, clutches | `Enter` done |
 | **4 Links** | Modems to right-click | `L` shows them one after the other, `O` one more chest to take goods from, `C` one more storage chest |
 
 - **First of all** press `4`, then `L`, and right-click the modems it names.
 - **Cobblestone and andesite:** link the chest of your [Block Generator Turtle](#block-generator-turtle-scriptsblockgen_turtlelua-v020) with `O`.
-- **After a restart** start `growth_build` again, it remembers everything. Computers on the cable that a hanging server switched off are switched on again (`WAKE`).
+- **When a cannon says *Finished* but the turtle shows *stopped*:** some of the blocks stood already, so blocks are left over. Select that cannon and press `F`. The turtle takes the rest back and ticks the print off.
+- **After a server restart** a cannon that was waiting for blocks hangs for good (Create 6.0.10). The turtle shows *stopped*. Reload it: take the Schematic out of the cannon, put it back in, and press Play. It goes on where it was and does not use anything twice.
+- **After a restart** start `growth_build` again, it remembers everything. If the turtle itself was switched off by a hanging server and does not come back on, break it and place it again. Computers on the cable that a hanging server switched off are switched on again (`WAKE`).
 - The numbers at the top of the script can be changed: how much to keep (`CAP`), what the furnaces burn (`BURN`), whether finished prints are ticked off (`MARK`), and more.
 
 ## Factory Control
