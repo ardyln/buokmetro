@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.4.0"
+local version = "0.4.3"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -19,7 +19,7 @@ local FILE = ".growth_gather"
 
 -- What to have at home, one list after the other. Change the numbers or leave lines out as you like
 local GOALS = {
-  { "Tools", { chest = 4, furnace = 3, bucket = 1, charcoal = 16 } }, -- for itself
+  { "Tools", { chest = 4, furnace = 2, bucket = 1, charcoal = 16 } }, -- for itself
   { "Scanner", { geo_scanner = 1 } },
   { "First cannon", { schematicannon = 1, schematic_table = 1 } },
   -- the blocks of brick_spine_early.nbt and early_yard.nbt
@@ -202,7 +202,8 @@ end
 
 local sides = { "front", "back" }
 local function boxes() local o = {} for _, s in ipairs(sides) do if peripheral.hasType(s, "inventory") and not (peripheral.getType(s) or ""):find("furnace") then o[#o + 1] = s end end return o end
-local function ovens() local o = {} for _, s in ipairs{ "bottom", "left", "right" } do if (peripheral.getType(s) or ""):find("furnace") then o[#o + 1] = s end end return o end
+-- not at the right: its Crafting Table hides what stands there
+local function ovens() local o = {} for _, s in ipairs{ "bottom", "left" } do if (peripheral.getType(s) or ""):find("furnace") then o[#o + 1] = s end end return o end
 local function stock()
   local c = {}
   for _, s in ipairs(boxes()) do for _, q in pairs(peripheral.call(s, "list")) do local n = short(q.name) c[n] = (c[n] or 0) + q.count end end
@@ -330,6 +331,19 @@ local function craft(name, times)
   end
   return true
 end
+local BURNS = { coal = 8, charcoal = 8, oak_planks = 1.5 } -- how many items one of them smelts
+local function stoke(f, planks) -- fuel for what lies in this furnace. A slot with planks in it takes only planks
+  local l = peripheral.call(f, "list")
+  if not l[1] then return end
+  local left = l[1].count - (l[2] and l[2].count * (BURNS[short(l[2].name)] or 1) or 0)
+  for _, w in ipairs{ "coal", "charcoal", planks and "oak_planks" or nil } do
+    for _, s in ipairs(boxes()) do
+      for i, q in pairs(peripheral.call(s, "list")) do
+        if left > 0 and short(q.name) == w then left = left - BURNS[w] * peripheral.call(s, "pushItems", f, i, math.ceil(left / BURNS[w]), 2) end
+      end
+    end
+  end
+end
 local function smelt(name, n)
   local from, o = SMELT[name], ovens()
   if #o == 0 then return false, "no furnace" end
@@ -349,16 +363,7 @@ local function smelt(name, n)
           end
         end
       end
-      l = oven.list()
-      if l[1] then -- also when it went out with something still in it
-        local fuel = math.ceil(l[1].count / 8) - ((l[2] or {}).count or 0)
-        for _, w in ipairs{ "coal", "charcoal", "oak_planks" } do
-          for _, s in ipairs(boxes()) do
-            local b = peripheral.wrap(s)
-            for i, q in pairs(b.list()) do if fuel > 0 and short(q.name) == w then fuel = fuel - b.pushItems(f, i, w == "oak_planks" and fuel * 6 or fuel, 2) end end
-          end
-        end
-      end
+      stoke(f, true) -- also when it went out with something still in it
     end
     local work = false
     for _, f in ipairs(o) do local l = peripheral.call(f, "list") if l[1] and l[2] or l[3] then work = true end end
@@ -371,7 +376,7 @@ local function smelt(name, n)
       for _, f in ipairs(o) do
         local l = peripheral.call(f, "list")
         if l[3] then for _, s in ipairs(boxes()) do if peripheral.call(f, "pushItems", s, 3) > 0 then quiet = 0 end end end
-        if l[1] then busy = true end
+        if l[1] then busy = true if not l[2] and quiet > 20 then stoke(f, true) end end
       end
     until not busy or quiet > 60
     if quiet > 60 then return false, "the furnace has no fuel" end
@@ -818,7 +823,7 @@ local function furnish() -- second chest and the furnaces, as soon as they are t
     unload({}) if fetch("chest", 1, 1) > 0 then face(2) if turtle.detect() then turtle.dig() end pick("chest") turtle.place() face(0) say("Second chest stands") end
   end
   have = stock()
-  if st.wide < 2 and #boxes() == 2 and (have.chest or 0) > 0 and #ovens() < 3 then -- a second half for each chest
+  if st.wide < 2 and #boxes() == 2 and (have.chest or 0) > 0 then -- a second half for each chest
     unload({}) if fetch("chest", 1, 1) > 0 then
       tool("diamond_pickaxe")
       toX(1) face(st.wide == 0 and 0 or 2) if turtle.detect() then turtle.dig() end
@@ -826,10 +831,10 @@ local function furnish() -- second chest and the furnaces, as soon as they are t
     end
   end
   have = stock()
-  if #ovens() < 3 and (st.wide > 1 or #ovens() < 2) and (have.furnace or 0) > 0 then
+  if #ovens() < 2 and (have.furnace or 0) > 0 then
     unload({}) if fetch("furnace", 1, 1) > 0 then
       if not (peripheral.getType("bottom") or ""):find("furnace") then tool("diamond_pickaxe") if turtle.detectDown() then turtle.digDown() end pick("furnace") turtle.placeDown()
-      else face((peripheral.getType("left") or ""):find("furnace") and 1 or 3) if turtle.detect() then turtle.dig() end pick("furnace") turtle.place() face(0) end
+      else face(3) if turtle.detect() then turtle.dig() end pick("furnace") turtle.place() face(0) end
       say("Furnace stands")
     end
   end
@@ -880,13 +885,7 @@ local function bank(steps)
         end
       end
     end
-    l = peripheral.call(f, "list")
-    if l[1] then
-      local fuel = math.ceil(l[1].count / 8) - ((l[2] or {}).count or 0)
-      for _, w in ipairs{ "coal", "charcoal" } do for _, b in ipairs(boxes()) do for i, it in pairs(peripheral.call(b, "list")) do
-        if fuel > 0 and short(it.name) == w then fuel = fuel - peripheral.call(b, "pushItems", f, i, fuel, 2) end
-      end end end
-    end
+    stoke(f)
   end
 end
 
@@ -959,7 +958,12 @@ local function round()
       st.goal = keep + 1
       local l2 = missing(GOALS[st.goal][2])
       local can = false for n in pairs(l2) do if MINED[n] or n == "oak_log" then can = true end end
-      if can then local r = GOALS[st.goal] GOALS[st.goal], GOALS[keep] = GOALS[keep], r st.goal = keep return true end
+      if can then
+        GOALS[st.goal], GOALS[keep] = GOALS[keep], GOALS[st.goal]
+        st.goal, st.order = keep, {}
+        for i, g2 in ipairs(GOALS) do st.order[i] = g2[1] end
+        save() return true
+      end
       st.goal = keep
     end
     sleep(30)
@@ -977,6 +981,12 @@ if not st.h then
   local h = tonumber(args[1])
   while not h do write("Which height am I at? (the second number of F3) ") h = tonumber(read()) end
   st.h = h save()
+end
+if st.order then -- a list that waits for you was moved back: keep it so after a restart
+  local by = {} for _, g in ipairs(GOALS) do by[g[1]] = g end
+  local o = {} for _, n in ipairs(st.order) do if by[n] then o[#o + 1] = by[n] by[n] = nil end end
+  for _, g in ipairs(GOALS) do if by[g[1]] then o[#o + 1] = g end end
+  GOALS = o
 end
 say("Growth gatherer " .. version)
 if st.mv then
