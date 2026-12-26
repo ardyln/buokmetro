@@ -160,7 +160,7 @@ A turtle **can't start a print**. The Schematicannon takes nothing from a turtle
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.4.4`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.4.6`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -176,7 +176,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
 - **After a restart** start it again: it remembers its lists and where it is, and looks for its home when it was moved by one block.
 
-## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.1`)
+## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.2`)
 
 Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
 

@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.4.4"
+local version = "0.4.6"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -238,8 +238,12 @@ local function fetchOnce(name, n, slot)
           local first = b.list()[1]
           if first then
             local size, l, free = b.size(), b.list(), nil
+            for k = 2, size do -- onto the same things first, or the chest fills up with scraps
+              if l[k] and l[k].name == first.name and l[k].count < 64 and k ~= i then b.pushItems(s, 1, 64, k) if not b.list()[1] then break end end
+            end
             for k = 2, size do if not l[k] then free = k break end end
-            if free then b.pushItems(s, 1, 64, free)
+            if not b.list()[1] then -- all of it found a place
+            elseif free then b.pushItems(s, 1, 64, free)
             else for _, s2 in ipairs(boxes()) do if s2 ~= s then b.pushItems(s2, 1, 64) end end end -- this chest is full: into the other one
             if b.list()[1] then return got end
           end
@@ -264,6 +268,28 @@ local function fetch(name, n, slot)
 end
 
 -- throws out what is over the limits of JUNK, so that the chests never fill up with stone
+local function merge() -- scraps of the same thing together
+  for _, s in ipairs(boxes()) do
+    local b, open = peripheral.wrap(s), {}
+    local l = b.list()
+    for i = 1, b.size() do
+      local q = l[i]
+      if q and q.count < 64 then
+        local left = q.count
+        while left > 0 and open[q.name] do
+          local m = b.pushItems(s, i, 64, open[q.name])
+          left = left - m
+          if left > 0 then open[q.name] = nil end
+        end
+        if left > 0 then open[q.name] = i end
+      end
+    end
+  end
+end
+local function roomy() -- is there a free slot at home?
+  for _, s in ipairs(boxes()) do local n = 0 for _ in pairs(peripheral.call(s, "list")) do n = n + 1 end if n < peripheral.call(s, "size") then return true end end
+  return #boxes() == 0
+end
 local function thin()
   local have = stock()
   for n, max in pairs(JUNK) do
@@ -350,12 +376,12 @@ local function smelt(name, n)
   unload({})
   local left = n
   while left > 0 do
-    local put = 0
+    local put, half = 0, math.min(32, math.ceil(left / #o)) -- every furnace gets its share
     for _, f in ipairs(o) do
       local oven = peripheral.wrap(f)
       local l = oven.list()
       if left - put > 0 and not l[1] then
-        local k = math.min(32, left - put)
+        local k = math.min(half, left - put)
         for _, s in ipairs(boxes()) do
           local b = peripheral.wrap(s)
           for i, q in pairs(b.list()) do
@@ -904,7 +930,9 @@ local function round()
   local g = GOALS[st.goal]
   if not g then return false end
   furnish()
+  merge()
   thin()
+  if not roomy() then say("My chests are full: please take out what you need") sleep(30) if not roomy() then return true end end
   bank({})
   local lack, steps = missing(g[2])
   yours = {}

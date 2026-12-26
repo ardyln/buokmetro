@@ -3,7 +3,7 @@
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.3.1"
+local version = "0.3.2"
 
 -- Settings you can change
 local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
@@ -42,6 +42,7 @@ local st = { wall = {}, ports = {}, store = {}, cannon = {}, other = {}, hand = 
 do
   local f = fs.exists(FILE) and fs.open(FILE, "r")
   if f then local t = textutils.unserialize(f.readAll() or "") f.close() if type(t) == "table" then for k, v in pairs(t) do st[k] = v end end end
+  for _, c in pairs(st.cannon) do c.swap, c.since, c.used = nil, nil, nil end -- times of the clock that starts anew with the turtle
 end
 local function save()
   local f = fs.open(FILE .. ".new", "w")
@@ -399,7 +400,10 @@ local function nextPrint()
   for _, c in pairs(st.cannon) do if c.step then on[c.step] = true; if byKey[c.step] then busy[place(byKey[c.step])] = true end end end
   for _, e in ipairs(G.steps) do
     if (not e.up or WALL and e.f == "early_wall.nbt") and tonumber(e.part:sub(1, 1)) < 7 and not G.isDone(e) and not on[e.k] and not busy[place(e)] and e.bill then
-      if lines(e) and not st.together then return nil end
+      if lines(e) then -- they go where the modems of this turtle stand: afterwards it can't feed the boiler any more. So the storage room has to stand first
+        if not st.together then return nil end
+        for _, o in ipairs(G.steps) do if not o.up and o.f and not lines(o) and tonumber(o.part:sub(1, 1)) < 7 and not G.isDone(o) then return nil end end
+      end
       return e
     end
   end
@@ -492,7 +496,7 @@ local function round()
   for f, l in pairs(st.ports) do
     for i, n in pairs(l) do
       local q = PLOT[f] and PLOT[f].ports[i]
-      if q and q.role == "fuel" then top(n, q.items[1], f == "f2_power" and FUEL or 8)
+      if q and q.role == "fuel" then top(n, q.items[1], f == "f2_power" and (st.together and 64 or FUEL) or 8)
       elseif q and q.role == "tool" then top(n, q.items[1], 1) end
     end
   end
