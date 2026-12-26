@@ -160,7 +160,7 @@ A turtle **can't start a print**. The Schematicannon takes nothing from a turtle
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.4.6`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.4.8`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -175,6 +175,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **It works through lists**, one after the other: tools for itself, the Geo Scanner, the first cannon, the blocks of the spine and the yard, part 2, the crops. They are in `GOALS` at the top of the script; change the numbers or leave lines out.
 - **Fuel is wood.** It plants a sapling where it felled a tree and a grove around its home (`TREES`, 16), comes back when they have grown (`GROW`, 24 hours in the game), and makes its own charcoal. It never comes home with less than `FUEL_MIN`. `REPLANT = false` switches the planting off.
 - **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
+- **When an ore is used up** at one height within `RANGE`, it looks 16 blocks higher, then deeper. When there is none left it asks for it. Then put it into the chest, or start a turtle at another place.
 - **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
 - **After a restart** start it again: it remembers its lists and where it is, and looks for its home when it was moved by one block.
 

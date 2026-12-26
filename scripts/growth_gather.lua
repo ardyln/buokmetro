@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.4.6"
+local version = "0.4.8"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -79,7 +79,7 @@ local YOURS = { string = "spiders, or cobwebs in a mineshaft", quartz = "the Net
 local JUNK = { cobblestone = 128, andesite = 320, raw_tin = 0, raw_lead = 0, raw_nickel = 0, raw_osmium = 0, raw_silver = 0, raw_uranium = 0, raw_platinum = 0, cinnabar = 0, fluorite = 0, cobbled_deepslate = 0, deepslate = 0, tuff = 0, granite = 0, diorite = 8, gravel = 32, dirt = 128, calcite = 0, flint = 8, oak_sapling = 64, stick = 64, apple = 8, raw_iron = 999, sand = 64 }
 
 -- ---- where it is. Home is 0, 0, 0; d: 0 = the way it looked at the start, 1 = right, 2 = back, 3 = left
-local st = { x = 0, y = 0, z = 0, d = 0, h = nil, turn = nil, built = false, lane = 0, spots = {}, goal = 1, trips = 0, mined = {}, bare = {}, trees = {}, none = {}, wide = 0, dug = 0 }
+local st = { x = 0, y = 0, z = 0, d = 0, h = nil, turn = nil, built = false, lane = 0, spots = {}, goal = 1, trips = 0, mined = {}, bare = {}, trees = {}, none = {}, wide = 0, dug = 0, lv = {} }
 do
   local f = fs.exists(FILE) and fs.open(FILE, "r")
   if f then local t = textutils.unserialize(f.readAll() or "") f.close() if type(t) == "table" then for k, v in pairs(t) do st[k] = v end end end
@@ -211,6 +211,11 @@ local function stock()
   return c
 end
 local function dropTo(s, n) if s == "front" then face(0) return turtle.drop(n) end face(2) local ok = turtle.drop(n) face(0) return ok end
+local function want(n) -- as much as this list or a later one asks for is never thrown away
+  local k = (st.need or {})[n] or 0
+  for i = st.goal, #GOALS do k = math.max(k, GOALS[i][2][n] or 0) end
+  return k
+end
 local function unload(keep)
   face(0)
   local have = stock()
@@ -219,7 +224,7 @@ local function unload(keep)
     if q and not (keep and keep[short(q.name)]) then
       turtle.select(i)
       local n = short(q.name)
-      if JUNK[n] and (have[n] or 0) - q.count >= math.max(JUNK[n], (st.need or {})[n] or 0) then turtle.dropUp() have[n] = have[n] - q.count
+      if JUNK[n] and (have[n] or 0) - q.count >= math.max(JUNK[n], want(n)) then turtle.dropUp() have[n] = have[n] - q.count
       else for _, s in ipairs(boxes()) do if turtle.getItemCount(i) > 0 then dropTo(s) end end end
     end
   end
@@ -293,7 +298,7 @@ end
 local function thin()
   local have = stock()
   for n, max in pairs(JUNK) do
-    local over = (have[n] or 0) - math.max(max, (st.need or {})[n] or 0)
+    local over = (have[n] or 0) - math.max(max, want(n))
     while over > 0 do
       local k = fetch(n, math.min(64, over), 1)
       if k == 0 then break end
@@ -775,7 +780,22 @@ local function hunt(y, from) -- with the scanner: straight to every ore. from: h
   return true, "all"
 end
 
+-- an ore that is used up at one height is looked for higher, then deeper. false: there is none left within RANGE
+local BASE, STEPS = {}, { 0, 16, 32, 48, -16, -32, -48, -64 }
+for n, y in pairs(LEVEL) do BASE[n] = y end
+local function height(n) -- the height of the step it is at, nil when that is above the ground or in the bedrock
+  local y = math.min(BASE[n], st.h - 10) + STEPS[st.lv[n] or 1]
+  return y <= st.h - 10 and y >= -58 and y or nil
+end
+local function nextHeight(n)
+  if not BASE[n] or PLAIN[n] then return false end
+  repeat st.lv[n] = (st.lv[n] or 1) + 1 until not STEPS[st.lv[n]] or height(n)
+  if not STEPS[st.lv[n]] then st.lv[n] = nil return false end
+  LEVEL[n] = height(n)
+  return true
+end
 local function mine(list)
+  for n in pairs(st.lv) do if BASE[n] and height(n) then LEVEL[n] = height(n) end end
   wanted = {}
   local top, y, best = nil, nil, 0
   for n, k in pairs(list) do wanted[n] = k end
@@ -944,11 +964,11 @@ local function round()
     end
     lack.coal = math.max(lack.coal or 0, 48)
   end
-  st.need = lack
+  st.need = {} for n, k in pairs(lack) do st.need[n] = k + (s[n] or 0) end -- all it wants to have, not only what is missing: the rest may be thrown away
   local dig, log = {}, 0
   for n, k in pairs(lack) do
     if n == "oak_log" then log = k
-    elseif MINED[n] and not st.none[n] and (not PLAIN[n] or n == "andesite" or (s.geo_scanner or 0) > 0) then dig[type(MINED[n]) == "string" and MINED[n] or n] = k
+    elseif MINED[n] and not st.none[n] and not st.none[MINED[n]] and (not PLAIN[n] or n == "andesite" or (s.geo_scanner or 0) > 0) then dig[type(MINED[n]) == "string" and MINED[n] or n] = k
     else yours[n] = k end
   end
   if next(lack) == nil and #steps == 0 then say("Done: " .. g[1]) st.goal = st.goal + 1 save() return true end
@@ -974,7 +994,14 @@ local function round()
   if next(dig) then
     local ok, why = mine(dig)
     if not ok then say("I need fuel: coal or charcoal into the chest") yours.coal = 16 sleep(20) end
-    if why == "all" then say("Nothing more within " .. RANGE .. " blocks at this height. Raise RANGE or move me") for n in pairs(st.last) do if PLAIN[n] then st.none[n] = true else LEVEL[n] = LEVEL[n] and LEVEL[n] + 16 end end save() end
+    if why == "all" then
+      for n in pairs(st.last) do
+        local at = LEVEL[n]
+        if nextHeight(n) then say("No more " .. n:gsub("_", " ") .. " at height " .. at .. " within " .. RANGE .. " blocks. Next: height " .. LEVEL[n])
+        else st.none[n] = true say("No more " .. n:gsub("_", " ") .. " within " .. RANGE .. " blocks. Raise RANGE, move me, or put it into my chest") end
+      end
+      save()
+    end
     return true
   end
   if next(yours) then
