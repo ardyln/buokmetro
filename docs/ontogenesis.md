@@ -57,7 +57,7 @@ The runs below were made with only the mods in the table above, in their default
 
 Crushed raw metals keep their Create names. `factory.lua` and `growth_build.lua` count both columns as one item by themselves (`SAME_ITEM`, in `factory.lua` also under **Settings**).
 
-**2. Harvests give no second seed.** The pack switches spare seeds off, so a field does not fill up from its first plants. Every plant needs its own seed: 4 Prosperity Shards, 4 of the crop's item and 4 essence of its tier at the Infusion Altar. Only Inferium seeds need no shards (8 Inferium Essence and a wheat seed). See [Shards in the pack](#shards-in-the-pack-fewer-plants-more-accelerators). The Seed Reprocessor has nothing to do there: leave it out.
+**2. Harvests give no second seed.** The pack switches spare seeds off, so a field does not fill up from its first plants. Every plant needs its own seed: 4 Prosperity Shards, 4 of the crop's item and 4 essence of its tier at the Infusion Altar. Only Inferium seeds need no shards (8 Inferium Essence and a wheat seed). A high tier is expensive: a Diamond seed takes 1,024 Inferium Essence. So don't fill the fields one after the other, see [Growing the crops in the pack](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short). The Seed Reprocessor has nothing to do there: leave it out.
 
 **3. An Infusion Crystal lasts 500 uses**, not 1,000.
 
@@ -163,7 +163,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 
 | What to bring | How much | Why |
 | :--- | :--- | :--- |
-| Prosperity Shards | **60 to start**, 184 more before the big boiler, about 1,460 more for all other upgrades | mined from ore (y -60 to 24), nothing in the pack makes them. See [Shards](#shards-start-with-60-add-the-rest-later) |
+| Prosperity Shards | **60 to start**, 184 more before the big boiler, about 1,460 more for all other upgrades. In All the Mods 10 better [about 150 to start and 460 until the big boiler](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short) | mined from ore (y -60 to 24). The mods in the table above have no other way, All the Mods 10 has three. See [Shards](#shards-start-with-60-add-the-rest-later) |
 | Oak Logs | 270 | before the tree farm runs |
 | Andesite Casing | 160, better 360 | the first machines. With 160 the cannons wait until the casing machine runs; you can also make them by hand from stripped logs and alloy |
 | Gunpowder | 100 | the cannons: 1 for 400 blocks |
@@ -173,7 +173,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Alternators | 3 | for the storage room. They need Create's 5 × 5 crafting, so you can also make them in the Mechanical Crafters of part 5 |
 | Crushing Wheels | 12 | they need 21 Mechanical Crafters, and that plot comes in part 5. 2 each for iron, sand, copper, zinc, quartz and gold |
 | Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
-| Brass Sheets, Glass, Diamonds | 50, 34, 16 | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
+| Brass Sheets, Glass, Diamonds | 50, 34, 16 (All the Mods 10: about 170 diamonds, see below) | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
 | Iron Sheets, Dried Kelp | 44, 70 | |
 | Red Dye, Aluminium Ingots, Zinc Ingots, Gold Ingots, Inferium Essence, Polished Rose Quartz, String | 20 each | |
@@ -202,24 +202,58 @@ Growth Accelerators are the only thing that needs many shards, and every field a
 | Upgrade | Kelp, Sugar Cane, Bamboo | 24, 56, 88 |
 | Upgrade | [Seed Reprocessor](modules.md#spare-seeds) for Wood, with 4 Soulium Dust from the Nether | 8 |
 
-Every 3 accelerators also take 1 diamond and 6 Inferium Essence. Good order: **Diamond** first (it pays the diamonds for all others), then **Wood**, then what runs short. Wood is the one upgrade that can't wait for ever: the big boiler burns about 13 charcoal a minute, and trees and a Wood field without accelerators make about 9. Aluminium comes last, its wire piles up anyway. The run of 22 December started with 850 shards. A start with 60 is worked out from the recipes and not played yet: expect parts 4.2 and 5 to take longer.
+Every 3 accelerators also take 1 diamond and 6 Inferium Essence. Good order **with the default settings, where fields fill up from spare seeds** (for the pack see below): **Diamond** first (it pays the diamonds for all others), then **Wood**, then what runs short. Wood is the one upgrade that can't wait for ever: the big boiler burns about 13 charcoal a minute, and trees and a Wood field without accelerators make about 9. Aluminium comes last, its wire piles up anyway. The run of 22 December started with 850 shards. A start with 60 is worked out from the recipes and not played yet: expect parts 4.2 and 5 to take longer.
 
-#### Shards in the pack: fewer plants, more accelerators
+#### Growing the crops in the pack: Inferium first, then what runs short
 
-In All the Mods 10 every plant costs 4 shards for its seed. Accelerators can be stacked under a plant, and 3 of them cost 4 shards. So a few plants with two accelerators each give more than a full field without any:
+> The prices are from the pack's recipes and the harvests are measured. The order is new and is being tried now, nobody has finished a build with it yet.
 
-| For each plant | Shards | Harvests a minute | Harvests per 100 shards |
-|:---|---:|---:|---:|
-| no accelerator | 4 | about 0.02 | about 0.5 |
-| 1 accelerator | 5.3 | 0.15 | 2.8 |
-| 2 accelerators | 6.7 | 0.29 | 4.3 |
+In All the Mods 10 no field fills up by itself, you pay for every plant. What a seed costs depends on the tier of the crop:
 
-- **Start** with 4 to 8 plants of a crop, each with two accelerators below it (`y` −1 and −2 under the soil), and add plants as shards come in.
-- **28 plants with two accelerators** give about 8 harvests a minute, as much as the full fields of the finished runs had with one layer. That is about 187 shards for a field, 75 for Inferium, and about 1,400 for all eight.
-- **Wood and Diamond first**, then what runs short. The big boiler of part 8 needs the Wood field at about 8 harvests a minute. Each Diamond seed also takes 4 diamonds.
-- Prosperity Ore is also in the pack's mining dimension, between y 65 and 250.
+| Crop | Tier | Inferium Essence for one seed | Uses of the Infusion Crystal | Prosperity Shards | Also |
+|:---|---:|---:|---:|---:|:---|
+| **Inferium** | 1 | 8 | – | **0** | a wheat seed |
+| **Wood** | 1 | 4 | – | 4 | 4 logs |
+| Light Blue Dye, Slime, Aluminium | 2 | 16 | 4 | 4 | 4 of the item |
+| Redstone, Glowstone | 3 | 64 | 20 | 4 | 4 of the item |
+| **Diamond** | 5 | **1,024** | 340 | 4 | 4 diamonds |
 
-The harvests are measured, the plan is worked out from them. Nobody has built it like this yet.
+Put **two accelerators below every plant** (`y` −1 and −2 under the soil). They cost less than a second plant and do much more:
+
+| For each plant | Shards (Inferium) | Harvests a minute |
+|:---|---:|---:|
+| no accelerator | 4 (0) | about 0.02 |
+| 1 accelerator | 5.3 (1.3) | 0.15 |
+| 2 accelerators | 6.7 (2.7) | 0.29 |
+
+So let the fields grow out of the Inferium field:
+
+1. **Inferium is the stem.** Start with 4 plants and put the harvest back into new seeds until you have 12.
+2. **Every other crop starts small**, as soon as its field stands: 4 Wood, 2 of each of the others, 1 Diamond. Diamond comes last, when the essence for it is there.
+3. **Then plant what runs short.** Look into the storage now and then. Is an item of a crop short and can you pay a seed? Plant two more of that crop, or one Diamond. Nothing is short? Plant Inferium until its field is full.
+4. **Wood up to 28 plants before the big boiler** (`8 001`). It needs about 8 harvests a minute.
+
+Leave the rest of the places empty. A field that already gives enough does not need more plants.
+
+| Until | Shards, about |
+|:---|---:|
+| 12 Inferium plants, the first plants of all other crops, one Infusion Crystal, 7 accelerators under the saplings | 150 |
+| Inferium field full (68 plants) | 300 |
+| 28 Wood plants, ready for the big boiler | 460 |
+
+With only 60 shards you can still start: one plant of each crop, 6 Inferium plants, and accelerators only below those and the saplings. It is slower.
+
+**Diamonds:** mine about 170. The accelerators of this list take about 75, the first seeds and the crystal 5, the processors of the storage 47 and its six disks 24. The rest is a reserve.
+
+**28 Diamond plants are not worth it:** the seeds alone would take about 28,700 Inferium Essence and 19 Infusion Crystals. One Diamond plant with two accelerators gives a diamond about every half hour.
+
+**Shards without mining.** The pack has three ways. None of them is tried with this factory yet:
+
+- **Productive Bees:** feed a Block of Prosperity (9 shards) to a Crystalline Bee and it becomes a Prosperity Bee. Its combs give 1 or 2 shards in a centrifuge, but only 3 times out of 10.
+- **Occultism:** the Dimensional Mineshaft with an eldritch miner can bring Blocks of Prosperity.
+- **Theurgy:** incubation makes a shard from Prosperity Sulfur, a mercury shard and mineral salt.
+
+Prosperity Ore is also in the pack's mining dimension, between y 65 and 250. Crushed or enriched, one ore gives about 3 shards.
 
 #### Keeping track
 
@@ -251,17 +285,20 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
    - **Inferium first, with a head start:** print `f2_inferium_essence_early.nbt`, plant 4 seeds, print `f2_inferium_essence_max_early.nbt` right after it (Supremium Farmland, `68` dirt), and put 12 Growth Accelerators under the first plants. More seeds: 8 essence and a wheat seed. With 36 accelerators, essence went from under 3 to about 18 a minute.
    - **Then Wood Essence**, the same way.
    - **Fill the fields from the harvest:** start each crop with 4 seeds (Diamond with **one**), and plant every seed that comes back. Harvested on Supremium Farmland with an accelerator below, one Diamond plant became 51 in about 2½ hours.
+     **All the Mods 10:** nothing comes back but the plant itself. Buy every seed, in the order of [this list](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short): Inferium to 12 plants, 4 Wood, then more of what runs short.
    - Dry farmland turns to dirt while the cannon works: pour the water, then print the plot once more.
    - The last rows of 4.2 are the windows, the empty slots and the outer walls. `f1_print_yard` is in the middle.
 4. **Part 5 — Slime farm, floor 4 and all crops:**
    - **`f3_slime_ball_early.nbt` first.** Pour the 3 water sources opposite the Mechanical Drills, and place a **Carved Pumpkin** on the `4` `iron_block` T-body: `f3_slime_ball.nbt` leaves that block empty so that the Iron Golem appears when you place it.
    - **Then the crops**, each with its `_max_early` file right behind it (the soil), in the order Redstone, Glowstone, Diamond, Light Blue Dye, Slime, Aluminium. **Slime Essence** (`f1_slime_essence.nbt`) goes over `brick_empty_double_slot_row3_first.nbt`, not over two single empty slots: the wall between them would stay and block the crop.
    - **Growth Accelerators go to the Diamond plants first.** While you have no diamonds of your own, move some over from the Inferium field, one for every new Diamond plant. Then every field gets them, as an upgrade, but only below places where something grows.
-   - **The accelerator layers (upgrades):** the `_max` file of a crop holds two accelerators for every plant, also for the 17 tiles under the harvest arm. Print it with *Skip missing blocks*: what you don't have yet stays stone brick. Print the same file again when you have more, the arm can keep turning. After all crops stand, `stages.tsv` lists **Diamond** (it pays its 29 diamonds back in under half an hour), then **Wood**. A field goes from about 8 harvests a minute with one layer to about 19 with two.
-   - **The 17 bare tiles in the middle of each field** are where the arm stood while the plot was printed. Plant them by hand once it turns.
+     **All the Mods 10:** 2 plants of each crop are enough to begin with. Leave Diamond for last, its seed takes 1,024 Inferium Essence.
+   - **The accelerator layers (upgrades):** the `_max` file of a crop holds two accelerators for every plant, also for the 17 tiles under the harvest arm. Print it with *Skip missing blocks*: what you don't have yet stays stone brick. Print the same file again when you have more, the arm can keep turning. After all crops stand, `stages.tsv` lists **Diamond** (it pays its 29 diamonds back in under half an hour), then **Wood**. That order is for the default settings. In All the Mods 10 [plant what runs short](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short) and put accelerators only below plants that are there. A field goes from about 8 harvests a minute with one layer to about 19 with two.
+   - **The 17 bare tiles in the middle of each field** are where the arm stood while the plot was printed. Plant them by hand once it turns (in All the Mods 10 only in the Inferium field, the others stay partly empty).
    - Then silicon, the processors, the other machines of floors 3 and 4, walls and roof. Pour lava in the Dripstone Lava Farm (`22` cauldrons) and the Obsidian pipe inlets, and put a Stick in the upper deployers of `f4_clay`.
 5. **Part 6 — Storage, control and `factory.lua` v0.7.1:**
    - **`f3_storage.nbt`** can be printed from the yard like everything before. The turtle makes all its blocks except the 3 Alternators, which need Create's 5 × 5 crafting: make them in Mechanical Crafters and put them into the yard. It needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
+     **All the Mods 10:** one Diamond plant gives about 2 diamonds an hour, so this would take a day. Bring about **80 mined diamonds** (47 for the processors, 24 for the six disks, the rest as a reserve).
    - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs. With a full storage nearly every machine stops.
    - Set the priority of the External Storage on the Item Vault to `-1`, so that the vault fills last.
    - **Overflow valve:** pour the **lava source** under the piston-held cobblestone floor (beneath the Smart Chute pit in `Storage and control`), then move its **lever** on and off once.
@@ -280,11 +317,12 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
      ```
    - Open `Setup` on the monitor (or run `auto_detect`) so `factory.lua` links every slot, speed/stress monitor, redstone relay, RS Bridge, and Overflow Valve. (Note: `factory.lua` `v0.6.1` refuses to auto-bind an Overflow Valve relay while unrelated module relays are still unlinked — bind the Overflow relay in **Doctor → Overflow** if setting up incrementally.)
    - If a unit is linked wrongly (marked `#`, or it is said to need 32,768 SU), start the linking again from the beginning: stop the program, delete the file `.factory` on the computer, start it, and right-click the modems in order.
-   - **Upgrades, whenever you have shards:** print the `_max` file of Wood once more for its **Seed Reprocessor** and set its two Exporters and its Detector ([`settings.md`](../schematics/1.21.1/factory/settings.md)). Then the accelerators of Redstone, Slime, Inferium, Glowstone, Light Blue Dye and Aluminium (their `_max` files again), of Sugar Cane (`f1_accelerators.nbt`) and of Kelp (`f2_accelerators.nbt`). They can all wait until the 47 processors are made.
+   - **Upgrades, whenever you have shards:** print the `_max` file of Wood once more for its **Seed Reprocessor** (not in All the Mods 10, there are no spare seeds for it) and set its two Exporters and its Detector ([`settings.md`](../schematics/1.21.1/factory/settings.md)). Then the accelerators of Redstone, Slime, Inferium, Glowstone, Light Blue Dye and Aluminium (their `_max` files again), of Sugar Cane (`f1_accelerators.nbt`) and of Kelp (`f2_accelerators.nbt`). They can all wait until the 47 processors are made.
 6. **Part 7 — Bamboo:** `f1_bamboo.nbt` (16 RPM saw arm). Its 66 accelerators are an upgrade: put later ones in by hand, because this file must not be printed again. If you print it before you have them, turn *Skip missing blocks* ON, or the cannon waits for them. All the other plots of the old part 7 come earlier now.
 7. **Part 8 — Max Ontogenesis (`f2_power_max`, `f3_storage_max`, Supremium Farmland, Diamond Block Generators):** `8 001` and `8 002` are base steps, everything after them is an upgrade.
    - **While you collect the material for parts 7 and 8, switch off the machines that eat it:** tap *Copper Wire* and *Precision Mechanism* on the monitor and press **Off**. They took every copper sheet and every plank. Switch them on again afterwards.
    - **The Wood field needs its two accelerator layers before `8 001`.** On 26 December 2026 the big boiler was lit without them: its feeders ran down and would have been empty a few minutes later. With the two layers they were full again within three minutes, and the storage kept its 512 charcoal.
+     **All the Mods 10:** 28 Wood plants with two accelerators each instead of the full field, about 190 shards. Put the accelerators in by hand below the plants: the print would put them below every place.
    - **First (`8 001`):** **Wrench/dismantle the old `f2_power.nbt` boiler machinery first** (`65` old blocks are omitted in `f2_power_max.nbt`, `42` block entities change, and updating `encased_chain_drive` in place leaves Create's rotation graph disconnected), then print `f2_power_max.nbt` (`18` Steam Engines across two `3×3×4` Level-9 boilers = `294,912 SU`, `307,200 SU` total), pour the 12 new boiler water pools, set all `18` bottom Charcoal Exporters (`minecraft:charcoal`, always-active), put 32 Charcoal into each of the 18 deployers by hand (`576` together, about 40 minutes), pour the pools and light the burners. Both boilers were at full heat (`ActiveHeat: 9`) within a minute. If the capacity stays near `258,000 SU`, one of the six pumps is dry: break it and put it back.
    - **Second (`8 002`):** Print `f3_storage_max.nbt` in place with **Protect Block Entities ON** (`36` Autocrafters total, `12` Disk Drives total, `7` RS Controllers, `15` Alternators = `5,130 FE/t`, Autocrafter Manager & Monitor — un-browns Floor 4 IE automation immediately), right-click the 19 new wired modems, load the `12` Part 8 overflow patterns (`slots 162..173` in [`patterns.md`](../schematics/1.21.1/factory/patterns.md)), put `4× Speed Upgrade` in all `36` Autocrafters, and hold newly crafted `64k_storage_disk` / `4096b_fluid_storage_disk` items once in player inventory before inserting into Drives 5–12 (or keep empty Drive Exporters off until ready). Keep `4` spare Cobblestone and `1` Sticky Piston in the cannon's chest: the floor of the Overflow Valve can move while it prints, and then the cannon wants its parts again. **Now put in the Regulator Upgrades (`63`) and Stack Upgrades (`14`)** you left out in part 6. The Speed Upgrades (`144`, each about 5 Quartz Enriched Iron) can wait; the run of 22 December did without them.
    - **Second lanes (`8 010..018`):** Print the nine `_max` files for the four ore crushers, quartz, stripped logs, gravel, copper sheets and aluminium plates over the running plots. Saws, presses and mills work item by item, so only a second lane makes them faster. The new Exporters and Detectors are in [`settings.md`](../schematics/1.21.1/factory/settings.md).

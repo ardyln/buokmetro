@@ -274,7 +274,7 @@ The arm keeps up at 64 rpm. A third layer gave Wood only about a quarter more. I
 
 #### Spare seeds
 
-A harvest sometimes gives a second seed: 10% of the time, 20% on farmland of the crop's own tier. Wood is a tier 1 crop, so its upgrade uses Inferium Farmland. In the Wood plot a **Seed Reprocessor** in the corner turns each spare seed into 2 essence, about 6 seeds a minute. It burns charcoal and always leaves 64 seeds in the storage. To switch it off, take the item out of its upper Exporter.
+A harvest sometimes gives a second seed: 10% of the time, 20% on farmland of the crop's own tier (not in All the Mods 10, it switches spare seeds off). Wood is a tier 1 crop, so its upgrade uses Inferium Farmland. In the Wood plot a **Seed Reprocessor** in the corner turns each spare seed into 2 essence, about 6 seeds a minute. It burns charcoal and always leaves 64 seeds in the storage. To switch it off, take the item out of its upper Exporter.
 
 ### Part 8: Max upgrades (ontogeny)
 
