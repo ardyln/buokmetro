@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.4.3"
+local version = "0.4.4"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -68,7 +68,7 @@ local R = {
   wired_modem = { 1, { "stone", "stone", "stone", "stone", "redstone", "stone", "stone", "stone", "stone" } },
   observer = { 1, { "cobblestone", "cobblestone", "cobblestone", "redstone", "redstone", "quartz", "cobblestone", "cobblestone", "cobblestone" } },
   peripheral_casing = { 1, { "iron_ingot", "iron_bars", "iron_ingot", "iron_bars", "redstone_block", "iron_bars", "iron_ingot", "iron_bars", "iron_ingot" } },
-  geo_scanner = { 1, { "diamond", "wired_modem", "diamond", "diamond", "peripheral_casing", "diamond", "redstone_block", "observer", "redstone_block" } },
+  geo_scanner = { 1, { "diamond", "wired_modem_full", "diamond", "diamond", "peripheral_casing", "diamond", "redstone_block", "observer", "redstone_block" } },
 }
 local OTHER = { "birch", "spruce", "jungle", "acacia", "dark_oak", "cherry", "mangrove" } -- wood that is only burned
 for _, w in ipairs(OTHER) do R[w .. "_planks"] = { 4, { w .. "_log" } } end
