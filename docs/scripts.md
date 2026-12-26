@@ -217,7 +217,7 @@ The program needs nobody after a server start: the computer starts by itself, wa
 3. Put the script on the computer as `factory`: drag the file onto its screen, or
 
    ```
-   wget https://raw.githubusercontent.com/ardyln/buokmetro/main/scripts/factory.lua factory
+   wget https://raw.githubusercontent.com/ardyln/buokmetro/factory/scripts/factory.lua factory
    ```
 
 4. Type `factory`. The first time it opens **Connect slots**. Select a slot (`F1-R1-S1`, etc., or `F3-ST-ALT` for the fast alternators) and right-click its modems (relay, chests/barrels/interfaces, speedometer, and optional slot sign). The program notes which hardware belongs to that slot, measures how much power it takes, and advances to the next unlinked slot. Use **Clear module** to re-detect or re-pick what sits in a slot while keeping its sign and wiring, or **Clear slot** to unlink everything.
