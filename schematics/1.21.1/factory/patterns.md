@@ -4,6 +4,7 @@ All crafting patterns loaded into `Storage and control` on Floor 3 (`162` slots 
 
 - **Part 6 (`162` patterns):** Load into the bottom two rows (`l = 1..2`) of the 9×2 Autocrafter bank (slots `0..161`).
 - **Part 8 (`12` patterns):** Load into row `l = 3` (`max` upgrade, slots `162..173`). Install `4× Speed Upgrade` in all 36 Autocrafters.
+- **In All the Mods 10** some items have another name: see the [list](../../../docs/ontogenesis.md#in-all-the-mods-10--aeronautics).
 - **Exporter Autocrafting Upgrades:** Any machine Exporter requesting a craftable item below needs an `Autocrafting Upgrade`.
 
 ## Part 6 — Base Autocrafting Bank (`162` patterns)

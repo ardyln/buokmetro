@@ -3,7 +3,7 @@
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.2.0"
+local version = "0.2.1"
 
 -- Settings you can change
 local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
@@ -17,6 +17,7 @@ local BURN = { { "minecraft:stick", 32, 64 }, { "minecraft:oak_sapling", 32, 64 
 -- crafted here as well, because their machines are slower than the prints: from how many missing on. {} = never
 local HELP = { ["minecraft:stone_bricks"] = 16, ["minecraft:slime_ball"] = 1, ["minecraft:redstone"] = 1, ["minecraft:oak_log"] = 16 }
 local WAKE = true         -- switch computers on the cable back on when they stopped (a server that hangs for a moment stops them)
+local SAME_ITEM = true    -- packs with Almost Unified: alltheores:brass_plate counts as create:brass_sheet and so on; false: every item only under its own name
 local MARK = true         -- tick a print off when its cannon has used everything
 local FILE = ".growth_build"
 
@@ -31,6 +32,7 @@ if not ok then print(bad) return end
 G.open()
 local make = assert(loadfile(near("growth_make.lua"), "t", {}), "growth_make.lua is missing")()
 local N = make.names
+local SAME = SAME_ITEM and make.same or {}
 local short = G.short
 
 -- ---- what it remembers
@@ -97,7 +99,10 @@ local function listAll(names)
     jobs[#jobs + 1] = function()
       local w = inv(n)
       local good, l = pcall(function() return w.list() end)
-      if good and type(l) == "table" then out[n] = l else wraps[n] = nil end
+      if good and type(l) == "table" then
+        for _, q in pairs(l) do q.name = SAME[q.name] or q.name end
+        out[n] = l
+      else wraps[n] = nil end
     end
   end
   batch(jobs)
@@ -311,7 +316,10 @@ local GRID = { 1, 2, 3, 5, 6, 7, 9, 10, 11 }
 local function clear()
   for s = 1, 16 do
     local n = turtle.getItemCount(s)
-    if n > 0 then take(ME, s, n, (turtle.getItemDetail(s) or {}).name) end
+    if n > 0 then
+      local id = (turtle.getItemDetail(s) or {}).name
+      take(ME, s, n, id and SAME[id] or id)
+    end
   end
 end
 local function craft(j)

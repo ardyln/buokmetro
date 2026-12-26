@@ -1,7 +1,7 @@
 -- BUOK Metro factory. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/factory.lua
 -- Shows every building slot on the main monitor with what it makes per minute, auto-detects moved modules,
 -- switches machines on and off, guards the power and storage, and drives per-slot signs. Manual: docs/scripts.md
-local version = "0.7.0"
+local version = "0.7.1"
 
 -- Settings you can change
 local SCALE = 1            -- text size on the main monitor
@@ -38,6 +38,30 @@ local AUTO_DETECT = true   -- true: identify modules from slot inventories when 
 local TOP_INFO = true      -- true: show static overview at the top and push clickable slots down into player reach
 local GROWTH = true        -- true: show the Growth page (needs growth.lua and growth_data.lua beside this program) and share its list with the turtle over a wireless modem
 local RS_BRIDGE = true     -- true: use Advanced Peripherals RS Bridge when connected for live stock & Keep/Cap limits
+-- Packs with Almost Unified (All the Mods 10 and others) swap some results for the same item from another mod:
+-- a press then gives alltheores:brass_plate, not create:brass_sheet. Left the name in such a pack, right the
+-- name this program uses. Both count as one item; a pack without the left ones is not affected
+local SAME_ITEM = true     -- false: every item only under its own name
+local SAME = {
+  ["alltheores:brass_ingot"] = "create:brass_ingot",
+  ["alltheores:brass_nugget"] = "create:brass_nugget",
+  ["alltheores:brass_plate"] = "create:brass_sheet",
+  ["alltheores:copper_nugget"] = "create:copper_nugget",
+  ["alltheores:copper_plate"] = "create:copper_sheet",
+  ["alltheores:gold_plate"] = "create:golden_sheet",
+  ["alltheores:iron_plate"] = "create:iron_sheet",
+  ["mekanism:dust_obsidian"] = "create:powdered_obsidian",
+  ["alltheores:zinc_ingot"] = "create:zinc_ingot",
+  ["alltheores:zinc_nugget"] = "create:zinc_nugget",
+  ["alltheores:electrum_nugget"] = "createaddition:electrum_nugget",
+  ["alltheores:iron_rod"] = "createaddition:iron_rod",
+  ["alltheores:aluminum_ingot"] = "immersiveengineering:ingot_aluminum",
+  ["alltheores:aluminum_nugget"] = "immersiveengineering:nugget_aluminum",
+  ["alltheores:aluminum_plate"] = "immersiveengineering:plate_aluminum",
+  ["alltheores:aluminum_block"] = "immersiveengineering:storage_aluminum",
+  ["ae2:silicon"] = "refinedstorage:silicon",
+}
+
 local DOCTOR = {           -- Storage Doctor, Overflow Valve, Pattern Verifier & Auto-Stock defaults (editable live & saved in .factory)
   mode = "auto",           -- "auto" (pause hogs before overages), "advise" (inspect + manual toggle), "off"
   high = 0.80,             -- RS2 fill fraction where Doctor starts pausing top hogs
@@ -318,7 +342,7 @@ local list, byId, slotGrid, order = {}, {}, {}, {}
 local saved = { version = 2, slots = {}, wayfind = {}, cfg = {}, guard = true, sleep = true, stopped = false }
 local CFG_DEF = {
   idle = IDLE, full = FULL, room = ROOM, stuck = STUCK,
-  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM, diskFree = DISK_FREE, signWalk = SIGN_WALK, growth = GROWTH, watchdog = WATCHDOG,
+  diskGrace = DISK_GRACE, fullChests = FULL_CHESTS, diskRoom = DISK_ROOM, diskFree = DISK_FREE, signWalk = SIGN_WALK, growth = GROWTH, sameItem = SAME_ITEM, watchdog = WATCHDOG,
   autoDetect = AUTO_DETECT, planLabels = PLAN_LABELS, topInfo = TOP_INFO, signs = SIGNS, dropdown = DROPDOWN, rsBridge = RS_BRIDGE,
   docMode = DOCTOR.mode, docHigh = DOCTOR.high, docLow = DOCTOR.low, docCrit = DOCTOR.crit,
   docShare = DOCTOR.share, docMinFree = DOCTOR.minFree, docKeepSafe = DOCTOR.keepSafe,
@@ -753,6 +777,7 @@ local function readChests()
           for _, item in pairs(items or {}) do
             slots = slots + 1
             if item.name then
+              item.name = cfg("sameItem") and SAME[item.name] or item.name
               snap[item.name] = true
               recordSeen(s, item.name)
               if mod and item.name == mod.item then mine = true end
@@ -913,7 +938,8 @@ local function readRS()
     return
   end
 
-  local stock, total = {}, 0
+  local stock, total, forms = {}, 0, {}
+  local same = cfg("sameItem") and SAME or {}
   local okI, items
   if p.getItems then
     okI, items = pcall(p.getItems, {})
@@ -926,7 +952,10 @@ local function readRS()
       local id = it.name or it.id
       local cnt = it.count or it.amount or 0
       if id and cnt > 0 then
-        stock[id] = (stock[id] or 0) + cnt
+        local our = same[id] or id
+        stock[our] = (stock[our] or 0) + cnt
+        forms[our] = forms[our] or {}
+        forms[our][id] = (forms[our][id] or 0) + cnt
         total = total + cnt
       end
     end
@@ -950,8 +979,9 @@ local function readRS()
   end
 
   local usedD, maxD, maxE, fe, feS, feC, flU, flC = 0, 0, 0, 0, 0, 0, 0, 0
-  if p.getTotalItemStorage then
-    local ok, v = pcall(p.getTotalItemStorage)
+  local maxItems = p.getTotalItemStorage or p.getMaxItemStorage -- the second name is Advanced Peripherals 0.8
+  if maxItems then
+    local ok, v = pcall(maxItems)
     if ok and type(v) == "number" and v > 0 then maxD = v end
   elseif p.getMaxItemDiskStorage then
     local ok, v = pcall(p.getMaxItemDiskStorage)
@@ -963,8 +993,9 @@ local function readRS()
   else
     usedD = total
   end
-  if p.getTotalExternalItemStorage then
-    local ok, v = pcall(p.getTotalExternalItemStorage)
+  local maxExtern = p.getTotalExternalItemStorage or p.getMaxExternalItemStorage
+  if maxExtern then
+    local ok, v = pcall(maxExtern)
     if ok and type(v) == "number" and v > 0 then maxE = v end
   elseif p.getMaxItemExternalStorage then
     local ok, v = pcall(p.getMaxItemExternalStorage)
@@ -986,12 +1017,37 @@ local function readRS()
     local ok, v = pcall(p.getUsedFluidStorage)
     if ok and type(v) == "number" and v >= 0 then flU = v end
   end
-  if p.getTotalFluidStorage then
-    local ok, v = pcall(p.getTotalFluidStorage)
+  local maxFluid = p.getTotalFluidStorage or p.getMaxFluidStorage
+  if maxFluid then
+    local ok, v = pcall(maxFluid)
     if ok and type(v) == "number" and v > 0 then flC = v end
   end
   rsOnline, rsStock, rsTotalItems, rsUsedDisk, rsMaxDisk, rsMaxExt, rsEnergy = true, stock, total, usedD, maxD, maxE, fe
   doctor.feStored, doctor.feCap, doctor.fluidUsed, doctor.fluidCap = feS, feC, flU, flC
+  doctor.forms = forms
+end
+
+-- The name under which the storage holds most of an item, and how many of that one
+function doctor.storedAs(id)
+  local best, n = id, 0
+  for name, cnt in pairs((doctor.forms or {})[id] or {}) do
+    if cnt > n then best, n = name, cnt end
+  end
+  return best, n
+end
+
+-- The name a pattern makes it under: our own, or the one of the other mod
+function doctor.madeAs(p, id)
+  if not cfg("sameItem") or not p.isCraftable then return id end
+  local ok, yes = pcall(p.isCraftable, { name = id })
+  if ok and yes == true then return id end
+  for name, our in pairs(SAME) do
+    if our == id then
+      ok, yes = pcall(p.isCraftable, { name = name })
+      if ok and yes == true then return name end
+    end
+  end
+  return id
 end
 
 -- Is there too little fuel for the boiler? Without the RS Bridge nobody knows, so the answer is yes:
@@ -1275,7 +1331,14 @@ function doctor.valveDump(itemId, amount)
   local p = peripheral.wrap(rsName)
   if not p or not p.exportItem then v.lastMsg = "RS Bridge lacks exportItem"; return false end
   v.busy = true
-  local ok, moved, err = pcall(p.exportItem, { name = itemId, count = amt }, barrel)
+  local real, have = doctor.storedAs(itemId)
+  local what = { name = real, count = have > 0 and math.min(amt, have) or amt }
+  local ok, moved, err
+  if p.getMaxItemStorage then -- Advanced Peripherals 0.8: the target comes first
+    ok, moved, err = pcall(p.exportItem, barrel, what)
+  else
+    ok, moved, err = pcall(p.exportItem, what, barrel)
+  end
   v.busy = false
   if ok and type(moved) == "number" and moved > 0 then
     v.lastMsg = "Dumped " .. moved .. " " .. shortId(itemId) .. (v.incinActive and " -> LAVA" or " -> pit")
@@ -1516,13 +1579,14 @@ function doctor.stockTick(force)
   for _, entry in ipairs(DOCTOR.stockList) do
     local goal = cfg(entry.key) or 0
     local cur = rsStock[entry.id] or 0
+    local made = goal > 0 and cur < goal and doctor.madeAs(p, entry.id) or entry.id
     local itemSt = "off"
     if goal > 0 then
       if cur >= goal then
         itemSt = "ok"
-      elseif p.isCrafting and (select(2, pcall(p.isCrafting, { name = entry.id })) == true) then
+      elseif p.isCrafting and (select(2, pcall(p.isCrafting, { name = made })) == true) then
         itemSt = "craft"
-      elseif p.isCraftable and (select(2, pcall(p.isCraftable, { name = entry.id })) ~= true) then
+      elseif p.isCraftable and (select(2, pcall(p.isCraftable, { name = made })) ~= true) then
         itemSt = "nopat"
       elseif p.craftItem then
         -- The storage works out only after the order whether it has enough. So look at how the last
@@ -1535,7 +1599,7 @@ function doctor.stockTick(force)
           size = refused and math.floor(size / 4) or size * 2
         end
         size = math.max(1, math.min(size, cfg("stockBatch")))
-        local ok, job = doctor.order(p, { name = entry.id, count = math.min(goal - cur, size) })
+        local ok, job = doctor.order(p, { name = made, count = math.min(goal - cur, size) })
         st.size[entry.id], st.jobs[entry.id] = size, ok and job or nil
         if ok and job then
           itemSt = (refused and size == 1) and "miss" or "craft"
@@ -1602,6 +1666,7 @@ local function amount(s, chest, what)
   if items then
     for _, item in pairs(items) do
       if item.name then
+        item.name = cfg("sameItem") and SAME[item.name] or item.name
         recordSeen(s, item.name)
         if what and item.name == what then n = n + item.count end
       end
@@ -2352,6 +2417,7 @@ function UI.drawSettings(show, x, y, wide, maxY)
   togRow("Slot signs:", "signs")
   togRow("RS2 bridge:", "rsBridge")
   togRow("Growth page:", "growth")
+  togRow("Count same items of other mods together:", "sameItem")
   local wd = cfg("watchdog")
   stepRow("Watchdog:", (wd == 0 and "Off" or wd .. "s") .. (doctor.hung.n > 0 and "  (" .. doctor.hung.n .. "x " .. doctor.hung.name .. ")" or ""), "watchdog", colors.white)
 

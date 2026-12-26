@@ -2,7 +2,7 @@
 -- Shows the next print of the factory with its position, what to bring and what to do by hand, keeps the list of what
 -- stands and of the upgrades, and lets a turtle with a Geo Scanner look by itself. Runs on a turtle or a computer, and
 -- factory.lua uses it for its Growth page. Needs growth_data.lua beside it. How to use it: docs/scripts.md
-local version = "0.1.0"
+local version = "0.1.1"
 
 -- Settings you can change
 local HOME = { 32, 0, 44 }     -- where the turtle waits, counted from the corner of the factory. Keep 32, and the last number between 26 and 46
@@ -285,7 +285,7 @@ local function look()
   local why
   for _ = 1, 20 do
     local list
-    list, why = scanner.scan(8)
+    list, why = (scanner.scanBlocks or scanner.scan)(8) -- scanBlocks: Advanced Peripherals 0.8
     if list then
       local seen = {}
       for _, b in ipairs(list) do seen[b.x .. "," .. b.y .. "," .. b.z] = b.name end

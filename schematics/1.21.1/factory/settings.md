@@ -6,6 +6,7 @@ The Schematicannon places Refined Storage blocks empty. This is what each Export
 - **Exporter:** put the item in the first filter slot. *Redstone mode High* only where it says so: that one stands beside the Detector.
 - **Detector:** the item, then the mode and the number.
 - **Autocrafting Upgrade** only does something once its pattern is in an Autocrafter ([patterns.md](patterns.md)).
+- **In All the Mods 10** some items have another name, for example *Iron Plate* for Iron Sheet: see the [list](../../../docs/ontogenesis.md#in-all-the-mods-10--aeronautics).
 - The Regulator Upgrade is told its item and its number by right-clicking with it in the hand.
 
 321 blocks in all.
