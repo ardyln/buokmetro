@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.4.9"
+local version = "0.5.0"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -948,13 +948,24 @@ local yours = {}
 local function missing(list)
   lacks = {}
   local have, steps = stock(), {}
+  local later = st.wait and GOALS[st.goal + 1] -- a list that only waits for you keeps what is there for it
+  if later and later[2] ~= list then for n, k in pairs(later[2]) do have[n] = math.max(0, (have[n] or 0) - k) end end
   for n, k in pairs(list) do
     if n == "chest" and st.goal == 1 then k = k - #boxes() - st.wide elseif n == "furnace" and st.goal == 1 then k = k - #ovens() elseif n == "coal" then k = k - (have.charcoal or 0) elseif n == "charcoal" and #ovens() == 0 then k = 0 end
     if k > 0 then plan(n, k, have, steps, 0) end
   end
   return lacks, steps
 end
+local function back() -- you brought what the list before was waiting for: that one first again
+  if not st.wait or not GOALS[st.goal + 1] then st.wait = nil return end
+  local have = stock()
+  for n, k in pairs(st.wait) do if (have[n] or 0) < k then return end end
+  GOALS[st.goal], GOALS[st.goal + 1] = GOALS[st.goal + 1], GOALS[st.goal]
+  st.order = {} for i, g in ipairs(GOALS) do st.order[i] = g[1] end
+  st.wait = nil save() say("Thank you. Back to: " .. GOALS[st.goal][1])
+end
 local function round()
+  back()
   local g = GOALS[st.goal]
   if not g then return false end
   furnish()
@@ -979,7 +990,7 @@ local function round()
     elseif MINED[n] and not st.none[n] and not st.none[MINED[n]] and (not PLAIN[n] or n == "andesite" or (s.geo_scanner or 0) > 0) then dig[type(MINED[n]) == "string" and MINED[n] or n] = k
     else yours[n] = k end
   end
-  if next(lack) == nil and #steps == 0 then say("Done: " .. g[1]) st.goal = st.goal + 1 save() return true end
+  if next(lack) == nil and #steps == 0 then say("Done: " .. g[1]) st.goal, st.wait = st.goal + 1, nil save() return true end
   -- first what can be made now
   local did = false
   for n, k in pairs(g[2]) do
@@ -1016,7 +1027,7 @@ local function round()
     local t = {} for n, k in pairs(yours) do t[#t + 1] = k .. " " .. n:gsub("_", " ") .. (YOURS[n] and (" (" .. YOURS[n] .. ")") or "") end
     say("Please put into my chest: " .. table.concat(t, ", "))
     -- the next list can start meanwhile
-    if st.goal < #GOALS then
+    if st.goal < #GOALS and not st.wait then
       local keep = st.goal
       st.goal = keep + 1
       local l2 = missing(GOALS[st.goal][2])
@@ -1025,6 +1036,7 @@ local function round()
         GOALS[st.goal], GOALS[keep] = GOALS[keep], GOALS[st.goal]
         st.goal, st.order = keep, {}
         for i, g2 in ipairs(GOALS) do st.order[i] = g2[1] end
+        st.wait = {} for n, k in pairs(yours) do st.wait[n] = k + (s[n] or 0) end
         save() return true
       end
       st.goal = keep
