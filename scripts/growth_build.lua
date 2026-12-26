@@ -3,7 +3,7 @@
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.3.2"
+local version = "0.3.3"
 
 -- Settings you can change
 local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
@@ -312,8 +312,13 @@ function want(id, n, path)
     end
     if not pick then
       -- nothing leads to it yet: name the first thing a person can help with
-      local r = (RECIPE[id] or {})[1]
-      if r and not r.smelt then
+      local r
+      for _, r2 in ipairs(RECIPE[id] or {}) do -- not by way of an essence: then the thing itself is easier to get
+        local plain = not r2.smelt
+        for x in pairs(r2.need) do if x:find("_essence$") then plain = false end end
+        if plain then r = r2 break end
+      end
+      if r then
         for x, k in pairs(r.need) do
           want(x, k * math.ceil(n / r.n), path)
         end
@@ -667,7 +672,10 @@ local function round()
     end
   end
   local coal = (stock["minecraft:coal"] or 0) + (stock["minecraft:charcoal"] or 0)
-  if coal < math.min(64, smelting / 8) then want("minecraft:charcoal", math.ceil(math.min(64, smelting / 8)), { n = 0 }) end
+  if coal < math.min(64, smelting / 8) then
+    local k = math.ceil(math.min(64, smelting / 8))
+    if machine("minecraft:charcoal") then want("minecraft:charcoal", k, { n = 0 }) else bring["minecraft:coal"] = k end
+  end
   if cold > 0 then info.note = cold .. " furnaces need coal" end
   batch(moves)
   if wall then

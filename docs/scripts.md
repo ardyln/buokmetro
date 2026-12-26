@@ -179,7 +179,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
 - **After a restart** start it again: it remembers its lists and where it is, and looks for its home when it was moved by one block.
 
-## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.2`)
+## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.3`)
 
 Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
 
