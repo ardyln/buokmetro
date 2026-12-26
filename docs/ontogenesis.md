@@ -175,7 +175,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Glowstone Dust | 64 | the first Glowstone seeds |
 | Redstone, Iron Ingots | 430, 150 | mostly for the computer cable: a cannon wants one Wired Modem for every block of it. Without the yard 280 and 45 are enough |
 | Copper Ingots | 80 | the first copper machines and pipes |
-| Nether Quartz | 8 | 7 for the 21 Mechanical Crafters of the [crafting wall](scripts.md#growth-builder-scriptsgrowth_buildlua-v031), which makes the Crushing Wheels and the 3 Alternators, and 1 for the turtle's Geo Scanner. Without the wall bring 12 Crushing Wheels and 3 Alternators |
+| Nether Quartz | 8 | 7 for the 21 Mechanical Crafters of the [crafting wall](scripts.md#growth-builder-scriptsgrowth_buildlua-v032), which makes the Crushing Wheels and the 3 Alternators, and 1 for the turtle's Geo Scanner. Without the wall bring 12 Crushing Wheels and 3 Alternators |
 | Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
 | Brass Sheets, Glass, Diamonds | 50, 34, 16 (All the Mods 10: 50 diamonds, see below) | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
@@ -270,7 +270,7 @@ Prosperity Ore is also in the pack's mining dimension, between y 65 and 250. Cru
 Nobody can press Play from a computer, but a cannon that is already running waits for its blocks. So you prepare up to four cannons in one visit, and a turtle brings the blocks while you do something else.
 
 1. Print `brick_spine_early.nbt`, then `early_yard.nbt` right behind it. The yard stands north of the factory: chests, 15 furnaces, 4 cannons, and a computer cable into the spine. From there every early print brings its own piece of cable.
-2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v031) on it.
+2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v032) on it.
 3. For each cannon it tells you the file, position and rotation. Put in gunpowder and the Schematic, leave *Skip missing blocks* OFF, and press Play **twice**: the first time only loads.
 4. The turtle empties the machines, feeds them, smelts, crafts and fills the cannons' chests. When a print is finished it ticks it off.
 
@@ -309,11 +309,15 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
    - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs. With a full storage nearly every machine stops.
    - Set the priority of the External Storage on the Item Vault to `-1`, so that the vault fills last.
    - **Overflow valve:** pour the **lava source** under the piston-held cobblestone floor (beneath the Smart Chute pit in `Storage and control`), then move its **lever** on and off once.
-   - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold the storage and computer blocks that the early files left out. **Turn Protect Block Entities OFF for these four prints**: some of the new blocks go where the turtle's modems and cable stand. `growth_build` makes their blocks too: once every other print is on a cannon it collects the material for **all four** in the yard (it shows *Storage lines: … % of the blocks*), and only then lets you load them. Once an Importer stands, that floor's goods go into the storage and no longer to the turtle. When all four stand, stop `growth_build`, its work is done. Do not print the old bricks again instead: in the plots with a turning arm the cannon would build a second arm into the first.
+   - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold the storage and computer blocks that the early files left out. **Turn Protect Block Entities OFF for these four prints**: some of the new blocks go where the turtle's modems and cable stand. `growth_build` makes their blocks too: once every other print up to part 6 **stands**, the storage room included, it collects the material for **all four** in the yard (it shows *Storage lines: … % of the blocks*), and only then lets you load them. When all four stand, stop `growth_build`, its work is done.
+     **Never print the lines before the storage room.** They take the place of the turtle's modems: from then on it can't feed the charcoal machine, and no storage is there to do it. In the test of 26 December 2026 the boiler was cold a few minutes later and the whole factory stood still. If that happens: [restart a dead factory](#restart-a-dead-factory). Do not print the old bricks again instead: in the plots with a turning arm the cannon would build a second arm into the first.
    - **One Stack Upgrade is needed right away**, in the Importer of the iron washer (`58, -1, 28` from the corner of the factory). It alone moves about 120 items a minute and the washer makes more, so its chests fill up and iron runs short everywhere.
-   - **Set every Exporter, Importer and Detector right after its floor is printed** ([`settings.md`](../schematics/1.21.1/factory/settings.md)): the cannon places them **empty**, and an empty Importer pours full barrels into the storage.
+   - **Set the fuel first, before anything else:** the Importer of Oak Log, the Exporters and Importers of Charcoal, and the four Charcoal Exporters below the boiler. Until they are set, the boiler lives on what lies in its deployers: 64 charcoal in each last about 85 minutes, so fill them up before you print the lines.
+   - **Then set every other Exporter, Importer and Detector** ([`settings.md`](../schematics/1.21.1/factory/settings.md)): the cannon places them **empty**, and an empty Importer pours full barrels into the storage.
    - **Leave out the Regulator Upgrades and the other Stack Upgrades until `8 002`.** Each takes `16 FE/t`, together about `1,200`. The three alternators give only `810 FE/t`: with the upgrades in, the storage goes dark, and the program then learns wrong values while you link the slots.
    - **Brass funnels for the fans (by hand, 14 plots):** in every plot with fans (washing and smelting: iron nugget, copper, zinc and gold ingot, silicon, glass, smooth stone, charcoal, gunpowder, dried kelp, the three processors, and terracotta in part 7), break the andesite funnel beside the **input** chest and put a brass one there. An andesite funnel hands over single items, a brass one everything at once, and the fans do up to 16 items as fast as one. Iron nuggets went from about 200 to 560 a minute with the same power. The cannon doesn't do this for you, because it protects the old funnel.
+   - **Set the target of the Advanced Processor to 16 at first** (its Detector, normally 64). Each one takes a diamond, and up to 64 it takes every diamond the field grows. Put it back to 64 when the Wood field has the plants it needs for part 8.
+   - **All the Mods 10:** use the pack's names in filters and patterns, [the list is above](#in-all-the-mods-10--aeronautics). With them all 162 patterns and 76 machines worked right away in the test.
    - Load all **162** base crafting patterns from [`patterns.md`](../schematics/1.21.1/factory/patterns.md) into the `18` Autocrafters of floor 3 (`l = 1..2`), after linking the slots, and put an `Autocrafting Upgrade` into every Exporter whose ingredient is crafted by the storage.
    - Right-click all **Wired Modems** along the CC network until each turns red, turn on **RS Bridge**, and install [`scripts/factory.lua`](../scripts/factory.lua) as `startup.lua` on the Storage room Advanced Computer facing the `8×6` monitor (`82×40` at `SCALE = 1`):
      ```lua
@@ -338,6 +342,17 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
    - **Fourth, module displays (`8 401..404`):** Print `f1..f4_slot_signs_max.nbt`. Every slot gets a 2 × 1 display at eye height on the left wall, with its modem below. Start `factory`, open **Connect slots**, select the **first** slot, and right-click the display modems in walking order: each one takes the next slot by itself. The free slots get one too. Print the displays last: a plot printed again later can take out the cable under its display, and then that display stays dark and shifts all that follow in the walk.
    - Run **Rescan / Setup** in `factory.lua` so all 74 modules + Overflow Valve + Storage Doctor (`Storage`, `Overflow`, `Patterns`, `Auto-Stock`, `Rules`) are active.
    - Before you leave the factory alone, set **Doctor → Overflow → Auto-dump above** to `75%` and the dump size to `1024`. It burns the largest stock when the storage gets that full. Without it the by-products fill every disk within about a day, and then no wood fits in for the boiler.
+
+### Restart a dead factory
+
+When the boiler has gone out, the water wheels alone (`12,288 SU`) can't turn all the machines, so nothing moves, not even the deployers that feed the burners. Take the load off for a moment:
+
+1. Break these three blocks (counted from the corner of the factory, `y` 0 is the ground floor): the Encased Chain Drives in the shaft at `36, -1, 30` and `36, 9, 30`, and the vertical Shaft at `35, 17, 22`. That cuts off rows 3 and 4 of floors 1 and 2 and everything above. About `10,400 SU` are left.
+2. Put charcoal into the four deployers of the boiler, a full stack each if you have it. The burners light within seconds.
+3. Wait until the monitor or a Stressometer shows `77,824 SU`, then put the three blocks back the way they were.
+4. Find out why the charcoal ran out before you leave: wood, the charcoal machine, or a filter that is not set.
+
+Tested on 26 December 2026 with the small boiler of part 4.1.
 
 ### If you print a module into a free slot
 

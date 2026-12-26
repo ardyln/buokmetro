@@ -154,7 +154,7 @@ A turtle with a **Geo Scanner** (Advanced Peripherals) has a **Check** button. I
 - If the server stops while it is in the air, it finds its way home when you start `growth` again.
 - It never takes the mark off a print by itself: what is marked but not there it only reports. Only accelerators are counted anew each time.
 
-A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v031).
+A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v032).
 
 ### Sharing the list
 
@@ -164,7 +164,9 @@ Put a **Wireless Modem** on the turtle and one on a free side of the factory's c
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
-> New. Tested in normal terrain with the versions and recipes of All the Mods 10: from 16 coal, 1 Nether Quartz and 15 string it made its chests, furnaces, bucket, charcoal and the first Schematicannon, and kept 19 trees of its own. The later lists (Geo Scanner, spine and yard, part 2, crops) are still being tested.
+> New. Tested in normal terrain with the versions and recipes of All the Mods 10: from 16 coal, 1 Nether Quartz and 15 string it made its chests, furnaces, bucket, charcoal, the Geo Scanner, and everything for the spine and the yard, five Schematicannons included. The lists for part 2 and the crops are still being tested.
+>
+> Have the Nether Quartz and the string in its chest **from the start**: without them it can't make the scanner and digs blindly.
 
 1. Take a turtle with a **Diamond Pickaxe on the left** and a **Crafting Table on the right**. Put it on level ground in a forest, looking at the trunk of an oak, with 16 coal in its first slot.
 2. Start it with the height it stands at (the second number of F3): `growth_gather 63`.
