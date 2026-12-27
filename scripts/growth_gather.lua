@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.3"
+local version = "0.5.4"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -1008,6 +1008,11 @@ local function back() -- you brought what the list before was waiting for: that 
   st.wait = nil save() say("Thank you. Back to: " .. GOALS[st.goal][1])
 end
 local function round()
+  face(0)
+  if st.built and not peripheral.hasType("front", "inventory") then -- better to say so than to wander about
+    st.x, st.y, st.z, st.d, st.mv = 0, 0, 0, 0, nil save()
+    stop("I lost my way, my chest is not in front of me. Please break me, put me back at my place, looking at the first chest, and start me again.")
+  end
   back()
   local g = GOALS[st.goal]
   if not g then return false end
