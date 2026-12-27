@@ -12,7 +12,7 @@ local SPARE = 0.1         -- this part of the chests stays free for what is shor
 local FURNACE = 16        -- items a furnace gets at once
 local FUEL = 24           -- charcoal kept in each deployer that feeds a burner
 local PAUSE = 2           -- seconds between two rounds
-local BURN = { { "minecraft:stick", 32, 64 }, { "minecraft:oak_sapling", 32, 64 }, { "minecraft:coal", 2, 0 }, { "minecraft:charcoal", 2, 0 }, { "minecraft:oak_log", 11, 0 } }
+local BURN = { { "minecraft:stick", 32, 64 }, { "minecraft:oak_sapling", 32, 64 }, { "minecraft:coal", 2, 0 }, { "minecraft:charcoal", 2, 0 }, { "minecraft:oak_log", 11, 96 } } -- the last logs are for building
 -- ^ what the furnaces burn: item, how many for 16 things, how many to keep. The first one that is there
 -- crafted here as well, because their machines are slower than the prints: from how many missing on. {} = never
 local HELP = { ["minecraft:stone_bricks"] = 16, ["minecraft:slime_ball"] = 1, ["minecraft:redstone"] = 1, ["minecraft:oak_log"] = 16 }
