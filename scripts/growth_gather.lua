@@ -1,13 +1,14 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.1"
+local version = "0.5.3"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
 local FUEL_MIN = 600      -- comes home with at least this much, so that it can always go and fell trees
 local FUEL_TRIP = 1200    -- what a mining trip may burn on top of the way there and back. Wood is enough for it
 local FUEL_FULL = 4000    -- burns coal up to this
+local FUEL_LATER = 8000   -- and up to this from part 2 on, so that it can go on when you empty its chests
 local REPLANT = true      -- plants a sapling where it felled a tree and comes back for the new one
 local TREES = 16          -- how many trees it keeps: it plants spare saplings in a grove around its home
 local GROW = 24           -- hours in the game until it looks at a planted tree again
@@ -103,8 +104,9 @@ end
 local function stop(t) say(t) error(t, 0) end
 local DX, DZ = { [0] = 0, 1, 0, -1 }, { [0] = 1, 0, -1, 0 }
 
-local function right() turtle.turnRight() st.d = (st.d + 1) % 4 save() end
-local function left() turtle.turnLeft() st.d = (st.d + 3) % 4 save() end
+-- written down before it turns: a restart in between is found out by whichWay()
+local function right() st.d = (st.d + 1) % 4 save() turtle.turnRight() end
+local function left() st.d = (st.d + 3) % 4 save() turtle.turnLeft() end
 local function face(d) local t = (d - st.d) % 4 if t == 3 then left() else for _ = 1, t do right() end end end
 
 local function slots() local n = 0 for i = 1, 16 do if turtle.getItemCount(i) == 0 then n = n + 1 end end return n end
@@ -119,6 +121,33 @@ local function tool(name)
   if not i then return false end
   turtle.select(i)
   return turtle.equipLeft()
+end
+
+-- When the server stops while it turns, it can't know whether it did. A chest always looks at who placed it, so it puts one down for a moment and reads that.
+local WORLD = { north = 0, east = 1, south = 2, west = 3 }
+local function chestSide()
+  if not pick("chest") then return end
+  for _, w in ipairs{ { turtle.detectUp, turtle.digUp, turtle.placeUp, turtle.inspectUp }, { turtle.detectDown, turtle.digDown, turtle.placeDown, turtle.inspectDown } } do
+    for _ = 1, 10 do if not w[1]() or not w[2]() then break end sleep(0.3) end
+    if w[3]() then
+      local ok, b = w[4]()
+      w[2]()
+      if ok and b.state and WORLD[b.state.facing or ""] then return WORLD[b.state.facing] end
+    end
+  end
+end
+local function whichWay() -- after every start
+  if st.x == 0 and st.y == 0 and st.z == 0 then
+    local function oven(side) return (peripheral.getType(side) or ""):find("furnace") end
+    if oven("front") then st.d = 3 elseif oven("back") then st.d = 1 elseif oven("left") then st.d = 0 end
+  elseif st.north then
+    local w = chestSide()
+    if w then
+      local d = (w - st.north) % 4
+      if d ~= st.d then say("I was looking the other way than I thought. Put right.") st.d = d end
+    end
+  end
+  save()
 end
 
 local function home() return math.abs(st.x) + math.abs(st.y) + math.abs(st.z) end
@@ -319,6 +348,7 @@ end
 -- burns coal up to full, and wood when it is below must. make and wood come further down
 local make, wood
 local function refuel(full, must, stay)
+  if full == FUEL_FULL and st.goal > 4 then full = FUEL_LATER end
   for _ = 1, 60 do
     local fuel, have, burn, k = turtle.getFuelLevel(), stock(), nil, 0
     if fuel >= full then return true end
@@ -489,6 +519,12 @@ make = function(name, n)
   return true
 end
 
+local function compass() -- takes a chest along, for whichWay(). At home it learns once how a chest stands when it looks ahead
+  unload({})
+  if fetch("chest", 1, 3) == 0 and (not make("chest", 1) or fetch("chest", 1, 3) == 0) then return end
+  if not st.north then face(0) st.north = chestSide() save() end
+end
+
 -- ---- wood: walks over the ground in growing squares and fells every trunk in its way
 local function now() return os.day() * 24 + os.time() end
 local function count1(name) local c = 0 for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == name then c = c + q.count end end return c end
@@ -499,7 +535,7 @@ local function leaves()
   for _ = 1, 4 do
     if isLeaf(turtle.inspect()) then
       turtle.dig()
-      if REPLANT and (count1("oak_sapling") < 1 or #st.trees < TREES and count1("oak_sapling") < 3) and turtle.getFuelLevel() > home() + 200 and slots() > 2 and go() then
+      if REPLANT and (count1("oak_sapling") < 2 or #st.trees < TREES and count1("oak_sapling") < 4) and turtle.getFuelLevel() > home() + 200 and slots() > 2 and go() then
         if isLeaf(turtle.inspect()) then turtle.dig() end
         left() if isLeaf(turtle.inspect()) then turtle.dig() end
         right() right() if isLeaf(turtle.inspect()) then turtle.dig() end
@@ -517,7 +553,9 @@ local function plant() -- it stands on the ground
   go("up")
   local ok = pick("oak_sapling") and turtle.placeDown()
   if not t and ok then t = { x = st.x, z = st.z } st.trees[#st.trees + 1] = t end
-  if t then t.y, t.at = y, now() save() end
+  if t and ok then t.y, t.at = y, now()
+  elseif t then for i, q in ipairs(st.trees) do if q == t then table.remove(st.trees, i) break end end end -- no sapling: nothing grows here, so it does not come back for it
+  save()
 end
 local function fell()
   -- the trunk is in front
@@ -601,12 +639,15 @@ end
 wood = function(n)
   if turtle.getFuelLevel() < 800 then refuel(800, 800, true) end
   tool("diamond_pickaxe")
-  unload({})
+  compass()
   if REPLANT then fetch("oak_sapling", 16, 2) end
   n = math.max(n, 24)
   local ripe = false
   for _, t in ipairs(st.trees) do if now() - (t.at or 0) >= GROW then ripe = true end end
   if st.woodOut and not ripe then return 0 end
+  local far = st.woodAt and math.abs(st.woodAt[1]) + math.abs(st.woodAt[3]) or 0 -- the way to where it looks for the next tree
+  local near = turtle.getFuelLevel() < far * 2 + 300
+  if near and not ripe then return 0 end -- it would only burn its last fuel
   say("Looking for " .. n .. " logs")
   local start = (stock().oak_log or 0)
   local function got() local c = 0 for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == "oak_log" then c = c + q.count end end return c end
@@ -625,11 +666,12 @@ wood = function(n)
     return false
   end
   -- first the trees it planted
-  for _, t in ipairs(st.trees) do
+  local all = {} for i, t in ipairs(st.trees) do all[i] = t end -- the list gets shorter on the way
+  for _, t in ipairs(all) do
     if got() >= n or slots() <= 3 or weak() then break end
     if now() - (t.at or 0) >= GROW then visit(t) end
   end
-  if got() >= n or st.woodOut or weak() then grove() toY(st.y + 3) goHome() unload({}) return (stock().oak_log or 0) - start end
+  if got() >= n or st.woodOut or near or weak() then grove() toY(st.y + 3) goHome() unload({}) return (stock().oak_log or 0) - start end
   for _ = 1, HOVER do go("up") end
   local legs, d = st.woodLeg or 5, st.woodDir or 0
   if st.woodAt then to(st.woodAt[1], math.max(st.y, st.woodAt[2] + HOVER), st.woodAt[3]) hover() end
@@ -820,7 +862,8 @@ local function mine(list)
   st.trips = st.trips + 1
   if not refuel(FUEL_FULL, math.abs(y) * 2 + FUEL_MIN + FUEL_TRIP) then return false, "fuel" end
   local have = stock()
-  unload({ geo_scanner = true, diamond_pickaxe = true })
+  compass()
+  unload({ geo_scanner = true, diamond_pickaxe = true, chest = true })
   if (have.geo_scanner or 0) > 0 and not find("geo_scanner") then fetch("geo_scanner", 1, 1) end
   local scanner = find("geo_scanner") and heading()
   tool("diamond_pickaxe")
@@ -1068,6 +1111,7 @@ say("Growth gatherer " .. version)
 if st.mv then
   if turtle.getFuelLevel() == st.mv.f - 1 then moved(st.mv.k) else st.mv = nil save() end
 end
+whichWay()
 if home() ~= 0 then goHome() end
 build()
 while round() do sleep(0.2) end
