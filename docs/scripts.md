@@ -154,17 +154,17 @@ A turtle with a **Geo Scanner** (Advanced Peripherals) has a **Check** button. I
 - If the server stops while it is in the air, it finds its way home when you start `growth` again.
 - It never takes the mark off a print by itself: what is marked but not there it only reports. Only accelerators are counted anew each time.
 
-A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v032).
+A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v034).
 
 ### Sharing the list
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.4`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.5`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
-> New. Tested in normal terrain with the versions and recipes of All the Mods 10: from 16 coal, 1 Nether Quartz and 15 string it made its chests, furnaces, bucket, charcoal, the Geo Scanner, and everything for the spine and the yard, five Schematicannons included. The lists for part 2 and the crops are still being tested.
+> New. Tested in normal terrain with the versions and recipes of All the Mods 10: from 16 coal, 1 Nether Quartz and 15 string it worked through all its lists, 50 diamonds and 210 Prosperity Shards included. Then a new factory was started from its chests: the spine, the yard and all of part 2 stand. While that was tested the program was corrected many times, so a clean run from the start, and how long it takes, is still open.
 >
 > Have the Nether Quartz and the string in its chest **from the start**: without them it can't make the scanner and digs blindly.
 
@@ -177,7 +177,8 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
 - **When an ore is used up** at one height within `RANGE`, it looks 16 blocks higher, then deeper. When there is none left it asks for it. Then put it into the chest, or start a turtle at another place.
 - **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
-- **After a restart** start it again: it remembers its lists and where it is, and looks for its home when it was moved by one block.
+- **Leave it about 32 coal** when you empty its chests. It needs fuel to go on.
+- **After a restart** start it again: it remembers its lists and where it is. It carries a chest and puts it down for a moment to see which way it looks. If its first chest is not in front of it at home, it stops and says so: put it back at its place and start it again.
 
 ## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.4`)
 

@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.4"
+local version = "0.5.5"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -25,7 +25,7 @@ local GOALS = {
   { "First cannon", { schematicannon = 1, schematic_table = 1 } },
   -- the blocks of brick_spine_early.nbt and early_yard.nbt
   { "Spine and yard", { stone_bricks = 306, wired_modem = 88, encased_chain_drive = 36, lantern = 8, chest = 20, furnace = 15, wired_modem_full = 8, schematicannon = 5, barrel = 2 } },
-  { "Part 2", { iron_ingot = 125, redstone = 300, oak_log = 190, andesite_casing = 115, zinc_ingot = 20, gold_ingot = 20, brass_sheet = 28, iron_sheet = 44, copper_ingot = 40, coal = 128, glass = 32, dirt = 256, diorite = 4, ochrum = 4, asurine = 4, crimsite = 4, veridium = 4 } },
+  { "Part 2", { iron_ingot = 125, redstone = 400, oak_log = 256, andesite_casing = 180, zinc_ingot = 40, gold_ingot = 20, brass_sheet = 28, brass_casing = 8, iron_sheet = 56, copper_ingot = 40, coal = 256, glass = 32, dirt = 256, diorite = 4, ochrum = 4, asurine = 4, crimsite = 4, veridium = 4 } }, -- measured on 27 December 2026
   { "Crops and later", { diamond = 50, prosperity_shard = 210, inferium_essence = 256, redstone = 430, copper_ingot = 80, gold_ingot = 20, coal = 256, andesite_casing = 200, dirt = 800 } },
 }
 
@@ -242,9 +242,9 @@ local function stock()
   return c
 end
 local function dropTo(s, n) if s == "front" then face(0) return turtle.drop(n) end face(2) local ok = turtle.drop(n) face(0) return ok end
-local function want(n) -- as much as this list or a later one asks for is never thrown away
+local function want(n) -- as much as one of the lists asks for is never thrown away
   local k = (st.need or {})[n] or 0
-  for i = st.goal, #GOALS do k = math.max(k, GOALS[i][2][n] or 0) end
+  for _, g in ipairs(GOALS) do k = math.max(k, g[2][n] or 0) end
   return k
 end
 local function unload(keep)

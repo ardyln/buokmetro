@@ -175,7 +175,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Glowstone Dust | 64 | the first Glowstone seeds |
 | Redstone, Iron Ingots | 430, 150 | mostly for the computer cable: a cannon wants one Wired Modem for every block of it. Without the yard 280 and 45 are enough |
 | Copper Ingots | 80 | the first copper machines and pipes |
-| Nether Quartz | 8 | 7 for the 21 Mechanical Crafters of the [crafting wall](scripts.md#growth-builder-scriptsgrowth_buildlua-v032), which makes the Crushing Wheels and the 3 Alternators, and 1 for the turtle's Geo Scanner. Without the wall bring 12 Crushing Wheels and 3 Alternators |
+| Nether Quartz | 8 | 7 for the 21 Mechanical Crafters of the [crafting wall](scripts.md#growth-builder-scriptsgrowth_buildlua-v034), which makes the Crushing Wheels and the 3 Alternators, and 1 for the turtle's Geo Scanner. Without the wall bring 12 Crushing Wheels and 3 Alternators |
 | Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
 | Brass Sheets, Glass, Diamonds | 50, 34, 16 (All the Mods 10: 50 diamonds, see below) | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
@@ -284,7 +284,7 @@ Prosperity Ore is also in the pack's mining dimension, between y 65 and 250. Cru
 Nobody can press Play from a computer, but a cannon that is already running waits for its blocks. So you prepare up to four cannons in one visit, and a turtle brings the blocks while you do something else.
 
 1. Print `brick_spine_early.nbt`, then `early_yard.nbt` right behind it. The yard stands north of the factory: chests, 15 furnaces, 4 cannons, and a computer cable into the spine. From there every early print brings its own piece of cable.
-2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v032) on it.
+2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v034) on it.
 3. For each cannon it tells you the file, position and rotation. Put in gunpowder and the Schematic, leave *Skip missing blocks* OFF, and press Play **twice**: the first time only loads.
 4. The turtle empties the machines, feeds them, smelts, crafts and fills the cannons' chests. When a print is finished it ticks it off.
 
