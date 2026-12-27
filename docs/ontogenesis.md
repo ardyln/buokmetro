@@ -68,7 +68,7 @@ Crushed raw metals keep their Create names. `factory.lua` and `growth_build.lua`
    git clone -b factory https://github.com/ardyln/buokmetro.git
    cd buokmetro
    ```
-2. Copy all **241** `.nbt` schematics from [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory) into your Schematicannon schematics folder:
+2. Copy all **244** `.nbt` schematics from [`schematics/1.21.1/factory/`](../schematics/1.21.1/factory) into your Schematicannon schematics folder:
    - **Singleplayer:** `<instance>/schematics/`
    - **Multiplayer server:** `<server>/schematics/uploaded/<your-player-name>/` (or place via a client upload)
 3. *(Optional)* View the interactive **Floor Plan** and **Dependency Tree** locally in your browser:
