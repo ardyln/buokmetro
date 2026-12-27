@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.6"
+local version = "0.5.7"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -23,10 +23,12 @@ local GOALS = {
   { "Tools", { chest = 4, furnace = 2, bucket = 1, charcoal = 16 } }, -- for itself
   { "Scanner", { geo_scanner = 1 } },
   { "First cannon", { schematicannon = 1, schematic_table = 1 } },
+  { "Coal", { coal = 192 } }, -- or it makes charcoal from its trees for every batch of stone
   -- the blocks of brick_spine_early.nbt and early_yard.nbt
   { "Spine and yard", { stone_bricks = 306, wired_modem = 88, encased_chain_drive = 36, lantern = 8, chest = 20, furnace = 15, wired_modem_full = 8, schematicannon = 5, barrel = 2 } },
   { "Part 2", { iron_ingot = 125, redstone = 400, oak_log = 256, andesite_casing = 180, zinc_ingot = 40, gold_ingot = 20, brass_sheet = 28, brass_casing = 8, iron_sheet = 56, copper_ingot = 40, coal = 256, glass = 32, dirt = 256, diorite = 4, ochrum = 4, asurine = 4, crimsite = 4, veridium = 4 } }, -- measured on 27 December 2026
-  { "Crops and later", { diamond = 50, prosperity_shard = 210, inferium_essence = 256, redstone = 430, copper_ingot = 80, gold_ingot = 20, coal = 256, andesite_casing = 200, dirt = 800 } },
+  { "Floor 2", { andesite_casing = 240, glass = 72, iron_sheet = 112, brass_sheet = 24, golden_sheet = 4 } }, -- until the machines of floor 2 are linked
+  { "Crops and later", { diamond = 50, prosperity_shard = 210, inferium_essence = 256, redstone = 430, copper_ingot = 80, gold_ingot = 20, coal = 256, dirt = 1100 } },
 }
 
 if not turtle then print("This needs a turtle.") return end
@@ -64,7 +66,7 @@ local R = {
   stone_bricks = { 4, { "stone", "stone", "", "stone", "stone" } }, barrel = { 1, { "oak_planks", "oak_slab", "oak_planks", "oak_planks", "", "oak_planks", "oak_planks", "oak_slab", "oak_planks" } },
   torch = { 4, { "charcoal", "", "", "stick" } }, lantern = { 1, { "iron_nugget", "iron_nugget", "iron_nugget", "iron_nugget", "torch", "iron_nugget", "iron_nugget", "iron_nugget", "iron_nugget" } },
   encased_chain_drive = { 1, { "andesite_casing", "iron_nugget", "iron_nugget", "iron_nugget" } }, wired_modem_full = { 1, { "wired_modem" } },
-  brass_sheet = { 1, { "", "", "", "copper_ore_hammer", "brass_ingot", "", "brass_ingot" }, keep = "copper_ore_hammer" }, iron_sheet = { 1, { "", "", "", "copper_ore_hammer", "iron_ingot", "", "iron_ingot" }, keep = "copper_ore_hammer" },
+  brass_sheet = { 1, { "", "", "", "copper_ore_hammer", "brass_ingot", "", "brass_ingot" }, keep = "copper_ore_hammer" }, iron_sheet = { 1, { "", "", "", "copper_ore_hammer", "iron_ingot", "", "iron_ingot" }, keep = "copper_ore_hammer" }, golden_sheet = { 1, { "", "", "", "copper_ore_hammer", "gold_ingot", "", "gold_ingot" }, keep = "copper_ore_hammer" },
   cable = { 6, { "", "stone", "", "stone", "redstone", "stone", "", "stone" } },
   wired_modem = { 1, { "stone", "stone", "stone", "stone", "redstone", "stone", "stone", "stone", "stone" } },
   observer = { 1, { "cobblestone", "cobblestone", "cobblestone", "redstone", "redstone", "quartz", "cobblestone", "cobblestone", "cobblestone" } },
@@ -348,7 +350,7 @@ end
 -- burns coal up to full, and wood when it is below must. make and wood come further down
 local make, wood
 local function refuel(full, must, stay)
-  if full == FUEL_FULL and st.goal > 4 then full = FUEL_LATER end
+  if full == FUEL_FULL and st.goal > 5 then full = FUEL_LATER end
   for _ = 1, 60 do
     local fuel, have, burn, k = turtle.getFuelLevel(), stock(), nil, 0
     if fuel >= full then return true end
@@ -700,9 +702,10 @@ end
 
 -- ---- mining
 local wanted = {}
+local sent = {} -- what this trip went out for: that is never junk, also when there is enough of it
 local function tidyBag()
   for i = 1, 16 do local q = turtle.getItemDetail(i)
-    if q then local n = short(q.name) if JUNK[n] and not wanted[n] and not (n == "cobblestone" and (st.need or {}).cobblestone) then turtle.select(i) turtle.dropDown() end end
+    if q then local n = short(q.name) if JUNK[n] and not sent[MINED[n] == true and n or MINED[n] or n] and not (n:find("^raw_") and JUNK[n] > 0) and not (n == "cobblestone" and (st.need or {}).cobblestone) then turtle.select(i) turtle.dropDown() end end
   end
   turtle.select(1)
 end
@@ -795,7 +798,12 @@ local function scan()
 end
 local function hunt(y, from) -- with the scanner: straight to every ore. from: how far out it begins, so that dirt and sand do not come from under its trees
   local ring = from < 1 and { { 0, 0 } } or {}
-  for r = math.max(1, from), math.floor(RANGE / 16) do for a = -r, r do for b = -r, r do if math.max(math.abs(a), math.abs(b)) == r then ring[#ring + 1] = { a * 16, b * 16 } end end end end
+  for r = math.max(1, from), math.floor(RANGE / 16) do -- once around, not to and fro
+    for b = -r, r do ring[#ring + 1] = { -r * 16, b * 16 } end
+    for a = -r + 1, r do ring[#ring + 1] = { a * 16, r * 16 } end
+    for b = r - 1, -r, -1 do ring[#ring + 1] = { r * 16, b * 16 } end
+    for a = r - 1, -r + 1, -1 do ring[#ring + 1] = { a * 16, -r * 16 } end
+  end
   for i, p in ipairs(ring) do
     local key = y .. ":" .. i
     local bad = false
@@ -857,6 +865,7 @@ local function mine(list)
   if find("geo_scanner") or (stock().geo_scanner or 0) > 0 then -- it goes straight for what lies here. The rest gets its own trip
     for n in pairs(wanted) do if n ~= top and (top_ or math.min(LEVEL[n] or 14, st.h - 10) - st.h - y > 24 or y - (math.min(LEVEL[n] or 14, st.h - 10) - st.h) > 24 or PLAIN[n] and (LEVEL[n] or 0) > st.h) then wanted[n] = nil end end
   end
+  sent = {} for n in pairs(wanted) do sent[n] = true end
   st.last = {} for n in pairs(wanted) do if not top or n == top then st.last[n] = true end end -- only what this height was chosen for can be used up here
   local names = {} for n, k in pairs(wanted) do names[#names + 1] = k .. " " .. n end
   st.trips = st.trips + 1

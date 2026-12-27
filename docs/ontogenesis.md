@@ -184,7 +184,7 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 | Slime Balls | 10 | for the first Slime seeds. From a swamp at night, or in All the Mods 10 from dough and lime dye |
 | Charcoal, Golden Sheets, Inferium Seeds, Shears, Obsidian | 5, 4, 4, 6, 1 | |
 | Crimsite, Asurine, Ochrum, Veridium, Diorite, Netherrack | 4 each | the generators copy them |
-| Found outside | about 800 dirt, 25 grass blocks (Silk Touch, for the sheep), 200 mud, 60 wheat seeds, 6 saplings, 32 pointed dripstone, 3 red sheep, a carved pumpkin, a water and a lava source, and 23 blazes to catch with Empty Blaze Burners (1 for the brass, 4 for the first boiler, 18 for the big one; 19 are enough if you reuse the first four) | |
+| Found outside | about 1,200 dirt (every crop field takes 68, and 68 more for its better soil), 25 grass blocks (Silk Touch, for the sheep), 200 mud, 60 wheat seeds, 6 saplings, 32 pointed dripstone, 3 red sheep, a carved pumpkin, a water and a lava source, and 23 blazes to catch with Empty Blaze Burners (1 for the brass, 4 for the first boiler, 18 for the big one; 19 are enough if you reuse the first four) | |
 | To start with | the [Block Generator Turtle](scripts.md#block-generator-turtle-scriptsblockgen_turtlelua-v020), and the Schematicannons with their glue | |
 
 If something else is missing, wait for the machine that makes it. It is worth it: an earlier run that did not wait needed 1,200 casings, 4,500 glass and 430 diamonds from outside.
