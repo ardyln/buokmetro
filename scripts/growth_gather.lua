@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.5"
+local version = "0.5.6"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -383,7 +383,7 @@ local function craft(name, times)
   while times > 0 do
     local k = math.min(per, times)
     unload({})
-    if find("oak_log") or slots() < 16 then for i = 1, 16 do if turtle.getItemCount(i) > 0 then return false, "the chests are full" end end end
+    if find("oak_log") or slots() < 16 then for i = 1, 16 do local q = turtle.getItemDetail(i) if q then return false, ("the chests are full (%d %s does not fit)"):format(q.count, short(q.name)) end end end
     for c = 1, 9 do
       local n = r[2][c]
       if n and n ~= "" then
@@ -885,6 +885,7 @@ end
 -- ---- the first minutes
 local function build()
   if st.built then return end
+  while turtle.suckDown() do end -- stopped in the middle of its first chest: its things are still in the hole
   for i = 1, 16 do local q = turtle.getItemDetail(i) if q and (short(q.name) == "coal" or short(q.name) == "charcoal") and turtle.getFuelLevel() < 1000 then turtle.select(i) turtle.refuel() end end
   tool("diamond_pickaxe")
   if (stock().oak_log or 0) < 8 then
@@ -899,18 +900,30 @@ local function build()
     local logs = find("oak_log")
     if not logs then stop("I found no oak. Put me in front of an oak tree and start again.") end
     face(0)
-    for i = 1, 16 do if i ~= logs and turtle.getItemCount(i) > 0 then turtle.select(i) turtle.dropUp() end end
-    turtle.select(logs) local extra = turtle.getItemCount() - 4 if extra > 0 then turtle.dropUp(extra) end
+    -- crafting needs an empty turtle: everything else waits in a hole below it. Thrown upwards, some of it would fall beside the turtle and be lost
+    if turtle.detectDown() then turtle.digDown() end
+    if go("down") then
+      for d = 0, 3 do face(d) if not turtle.detect() and (pick("dirt") or pick("cobblestone")) then turtle.place() end end
+      if not turtle.detectDown() and (pick("dirt") or pick("cobblestone")) then turtle.placeDown() end
+      go("up") face(0)
+    end
+    logs = find("oak_log")
+    for i = 1, 16 do if i ~= logs and turtle.getItemCount(i) > 0 then turtle.select(i) turtle.dropDown() end end
+    turtle.select(logs) local extra = turtle.getItemCount() - 4 if extra > 0 then turtle.dropDown(extra) end
     turtle.transferTo(1) turtle.select(1) turtle.craft(4)
     -- 16 planks in slot 1: a chest needs 8
     for _, s in ipairs{ 2, 3, 5, 7, 9, 10, 11 } do turtle.select(1) turtle.transferTo(s, 1) end
     turtle.select(1) turtle.transferTo(16, turtle.getItemCount(1) - 1)
-    turtle.select(16) turtle.dropUp()
+    turtle.select(16) turtle.dropDown()
     turtle.select(4) turtle.craft(1)
   end
   if not pick("chest") then stop("I could not make a chest.") end
   if not turtle.place() then stop("There is no room for a chest in front of me.") end
-  while turtle.suckUp() do end
+  for _ = 1, 20 do if peripheral.hasType("front", "inventory") then break end sleep(0.1) end -- a moment until the computer sees its chest
+  repeat
+    while turtle.suckDown() do end
+    unload({})
+  until not turtle.suckDown()
   unload({})
   st.built = true save()
 end

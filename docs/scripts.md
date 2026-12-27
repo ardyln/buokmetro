@@ -160,7 +160,7 @@ A turtle **can't start a print**. The Schematicannon takes nothing from a turtle
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.5`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.6`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -180,7 +180,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **Leave it about 32 coal** when you empty its chests. It needs fuel to go on.
 - **After a restart** start it again: it remembers its lists and where it is. It carries a chest and puts it down for a moment to see which way it looks. If its first chest is not in front of it at home, it stops and says so: put it back at its place and start it again.
 
-## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.4`)
+## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.5`)
 
 Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
 
@@ -207,8 +207,9 @@ growth_build
 - **First of all** press `4`, then `L`, and right-click the modems it names.
 - **The crafting wall** (`early_wall.nbt`, right after the first prints of part 2): 21 linked Mechanical Crafters and one Large Water Wheel beside the yard. Crushing Wheels and Alternators need a 5 × 5 grid, long before the factory has its own crafters. The turtle fills the wall over the cable and takes the results out. It makes what the prints ask for, and from the Andesite Alloy print on also what later prints will need (`AHEAD`). Pour one block of water between the four cobblestones at its top. Its modems are on page 4 like all others. Leave it standing until it has made 3 Alternators in part 5. `WALL = false`: no wall, you bring the wheels and Alternators.
 - **Cobblestone and andesite:** link the chest of your [Block Generator Turtle](#block-generator-turtle-scriptsblockgen_turtlelua-v020) with `O`.
-- **When a cannon says *Finished* but the turtle shows *stopped*:** some of the blocks stood already, so blocks are left over. Select that cannon and press `F`. The turtle takes the rest back and ticks the print off.
-- **After a server restart** a cannon that was waiting for blocks hangs for good (Create 6.0.10). The turtle shows *stopped*. Reload it: take the Schematic out of the cannon, put it back in, and press Play. It goes on where it was and does not use anything twice.
+- **When a cannon says *Finished* but the turtle shows *stopped* or still waits for something:** some of the blocks stood already, so blocks are left over. Select that cannon and press `F`. The turtle takes the rest back and ticks the print off.
+- **A waiting cannon can hang for good** (Create 6.0.10): after a server restart, or when the block it waits for stands there by now. So don't place a missing block by hand while a cannon waits for it. The turtle shows *stopped*. Reload it: take the Schematic out of the cannon, put it back in, and press Play. It goes on where it was. Only a few computer cables may be used twice.
+- **A block that got lost on its way** is brought again after a minute (`AGAIN`).
 - **After a restart** start `growth_build` again, it remembers everything. If the turtle itself was switched off by a hanging server and does not come back on, break it and place it again. Computers on the cable that a hanging server switched off are switched on again (`WAKE`).
 - The numbers at the top of the script can be changed: how much to keep (`CAP`), what the furnaces burn (`BURN`), whether finished prints are ticked off (`MARK`), and more.
 

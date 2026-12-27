@@ -3,7 +3,7 @@
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.3.4"
+local version = "0.3.5"
 
 -- Settings you can change
 local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
@@ -21,6 +21,7 @@ local SAME_ITEM = true    -- packs with Almost Unified: alltheores:brass_plate c
 local WALL = true         -- print the crafting wall (early_wall.nbt) and make Crushing Wheels and Alternators on it; false: you bring them
 local AHEAD = true        -- the wall also makes what the later prints need, because it is taken down before them; from Andesite Alloy on
 local MARK = true         -- tick a print off when its cannon has used everything
+local AGAIN = true        -- bring a block once more when a cannon stands still and its chest has none of it left (it got lost on its way)
 local FILE = ".growth_build"
 
 if not turtle or not turtle.craft then print("This needs a turtle with a Crafting Table.") return end
@@ -512,7 +513,13 @@ local function round()
     end
   end
   local order = {}
-  for i, c in pairs(st.cannon) do if c.step then order[#order + 1] = c end end
+  for i, c in pairs(st.cannon) do
+    local l = look[c.name]
+    if c.clear and l then -- a print was taken off: its goods go back first, or the next one is counted wrong
+      if next(l) then for s, q in pairs(l) do moves[#moves + 1] = function() take(c.name, s, q.count, q.name) end end c.state = "emptying its chest" else c.clear = nil end
+    end
+    if c.step and not c.clear then order[#order + 1] = c end
+  end
   table.sort(order, function(a, b) return byKey[a.step].i < byKey[b.step].i end)
   for _, c in ipairs(order) do
     local e, l = byKey[c.step], look[c.name]
@@ -551,7 +558,7 @@ local function round()
       end
     end
     -- is it finished?
-    local used = c.got - kinds
+    local used = c.got - kinds + (c.extra or 0)
     if c.used ~= used or c.inside ~= kinds then c.used, c.inside, c.since = used, kinds, os.clock() end
     local still = os.clock() - (c.since or os.clock())
     c.state = not l and "chest not found" or open and (c.lack and "waits for " .. short(c.lack) or "printing") or "last blocks"
@@ -567,12 +574,22 @@ local function round()
         moves[#moves + 1] = function() take(c.name, s, q.count, q.name) end
       end
     end
-    local rest = kinds <= math.max(16, c.need * 0.04) -- a few parts are left over at the end, a cannon that hangs leaves more
+    local rest = kinds <= math.max(16, c.need * 0.04) + (c.extra or 0) -- a few parts are left over at the end, a cannon that hangs leaves more
+    -- a block can get lost on its way. What the chest has none of any more is brought once again, a little of each
+    if l and AGAIN and not c.finished and still > 60 and used > 0 and (open and not c.once or not open and (c.again or 0) < (rest and 1 or 5)) then
+      if open then c.once = true else c.again = (c.again or 0) + 1 end -- while it waits for something else: once, and only what is in stock
+      c.since = os.clock()
+      for id in pairs(billOf(e)) do
+        local k = inside[id] and 0 or math.min(2, c.sent[id] or 0, math.max(stock[id] or 0, (rest or open) and 0 or 1))
+        if k > 0 then c.sent[id], c.extra = c.sent[id] - k, (c.extra or 0) + k end
+      end
+      save()
+    end
     if l and kinds > 0 and still > 60 and not c.lack and (open or not rest) then c.state = used <= 0 and "press Play twice" or "stopped. Finished: F, hangs: reload" end -- blocks that stood already are not used up; after a server restart a waiting cannon hangs
     if l and c.finished or MARK and l and not open and (kinds == 0 and still > 20 or used > 0 and rest and still > 120) then
       for s, q in pairs(l) do moves[#moves + 1] = function() take(c.name, s, q.count, q.name) end end
       G.mark(e, true, "auto")
-      c.step, c.sent, c.used, c.since, c.finished = nil, nil, nil, nil, nil
+      c.step, c.sent, c.used, c.since, c.finished, c.again, c.extra, c.once = nil, nil, nil, nil, nil, nil, nil, nil
       info.last = e.t
     end
   end
@@ -901,7 +918,7 @@ local function load(i)
   line(H, "Enter: done, bring the blocks   Q: back", colours.lime)
   while true do
     local _, k = os.pullEvent("key")
-    if k == keys.enter then c.step, c.sent = e.k, {}; save() return elseif k == keys.q or k == keys.backspace then return end
+    if k == keys.enter then c.step, c.sent, c.again, c.extra, c.once = e.k, {}, nil, nil, nil; save() return elseif k == keys.q or k == keys.backspace then return end
   end
 end
 local function ui()
@@ -919,7 +936,7 @@ local function ui()
       elseif a == keys.enter and page == 3 then local l = handList(); if l[sel] then st.hand[l[sel][1]] = true save() end
       elseif a == keys.p and page == 1 then st.paused = not st.paused or nil; save()
       elseif a == keys.f and page == 1 and st.cannon[sel] and st.cannon[sel].step then st.cannon[sel].finished = true; save()
-      elseif a == keys.x and page == 1 and st.cannon[sel] then st.cannon[sel].finished = nil; st.cannon[sel].step, st.cannon[sel].sent = nil, nil; save()
+      elseif a == keys.x and page == 1 and st.cannon[sel] then local c = st.cannon[sel] c.finished, c.step, c.sent, c.again, c.extra, c.once, c.used, c.since, c.clear = nil, nil, nil, nil, nil, nil, nil, nil, true; save()
       elseif a == keys.l and page == 4 then linkAll()
       elseif (a == keys.o or a == keys.c) and page == 4 then
         local got = waitModem({ ["inventory"] = true }, "Right-click the modem at that chest. Q stops")
