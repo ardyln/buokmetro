@@ -3,7 +3,7 @@
 -- crafts, and fills the chests of the Schematicannons, which print as soon as their blocks arrive. For a turtle with a Crafting
 -- Table and a Wireless Modem in the carrier yard (early_yard.nbt). Needs growth.lua, growth_data.lua and growth_make.lua beside it.
 -- How to use it: docs/scripts.md
-local version = "0.3.3"
+local version = "0.3.4"
 
 -- Settings you can change
 local CAP = 768           -- take at most this many of a thing that is short, the rest stays in the machines
@@ -271,6 +271,12 @@ local wanted = {} -- what was short in the last round: this is fetched first, an
 local function wantAll(need, times, path)
   for a, c in pairs(need) do want(a, c * times, path) end
 end
+local function ask(id, n) -- goes on the list for the person. Ingots are easier to bring than nuggets
+  for _, r in ipairs(id:find("_nugget$") and RECIPE[id] or {}) do
+    if r.n == 9 and not r.smelt then for x in pairs(r.need) do id, n = x, math.ceil(n / 9) end break end
+  end
+  bring[id] = (bring[id] or 0) + n
+end
 function want(id, n, path)
   n = math.ceil(n)
   local a = math.min(avail[id] or stock[id] or 0, n)
@@ -283,7 +289,7 @@ function want(id, n, path)
   n = n - c
   if n <= 0 then return end
   if st.source[id] then return end -- more comes by itself
-  if path[id] or path.n > 12 then bring[id] = (bring[id] or 0) + n return end
+  if path[id] or path.n > 12 then ask(id, n) return end
   path[id], path.n = true, path.n + 1
   local f, p = machine(id)
   local all = p ~= nil
@@ -318,11 +324,11 @@ function want(id, n, path)
         for x in pairs(r2.need) do if x:find("_essence$") then plain = false end end
         if plain then r = r2 break end
       end
-      if r then
+      if r and not id:find("_nugget$") then
         for x, k in pairs(r.need) do
           want(x, k * math.ceil(n / r.n), path)
         end
-      else bring[id] = (bring[id] or 0) + n end
+      else ask(id, n) end
     else
       local times = math.ceil(n / pick.n)
       local nowTimes = times
