@@ -164,7 +164,16 @@ Put a **Wireless Modem** on the turtle and one on a free side of the factory's c
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
-> New. Tested in normal terrain with the versions and recipes of All the Mods 10: from 16 coal, 1 Nether Quartz and 15 string it worked through all its lists, 50 diamonds and 210 Prosperity Shards included. Then a new factory was started from its chests: the spine, the yard and all of part 2 stand. While that was tested the program was corrected many times, so a clean run from the start, and how long it takes, is still open.
+> Tested on 27 December 2026 in normal terrain with the versions and recipes of All the Mods 10, in one clean run from 16 coal, 1 Nether Quartz and 15 string through all lists, 50 diamonds and 210 Prosperity Shards included. The goods of an earlier run fed a factory from nothing. Times at normal speed, with the area loaded:
+>
+> | Until | Hours, about |
+> |:---|---:|
+> | Geo Scanner and first cannon | 1 |
+> | Spine and yard: you can start to print | 4 |
+> | Part 2 and floor 2 | 12 |
+> | Everything for the crops | 13 |
+>
+> It asked for two things: 4 Ochrum and 4 Asurine, which were not within its range, and to empty its chests when they were full. It stands still while they are full, so take finished goods out now and then. A bug that is fixed now cost it more than an hour.
 >
 > Have the Nether Quartz and the string in its chest **from the start**: without them it can't make the scanner and digs blindly.
 
