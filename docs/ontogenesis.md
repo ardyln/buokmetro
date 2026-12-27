@@ -164,28 +164,42 @@ Always configure the Schematicannon with **Replace Solid with Any** + **Protect 
 
 ### High-level progression
 
-**The factory pays for itself.** The print order in `stages.tsv` was worked out so that each machine is printed as soon as the ones before it can pay for it. The list is worked out from the prints and the recipes, for all parts together. It includes the cable for the [cannon yard](#the-cannon-yard-prints-that-start-by-themselves). It was corrected after the run of 26 December 2026, the first one with the yard and the turtle, which needed more wood, redstone and copper than worked out:
+**The factory pays for itself.** The print order in `stages.tsv` was worked out so that each machine is printed as soon as the ones before it can pay for it. Only the start comes from outside, and most of that is work for a turtle.
 
-| What to bring | How much | Why |
+The amounts below were counted on 27 December 2026 in a build from nothing with the recipes of All the Mods 10 and both turtle programs, up to the storage lines of part 6. The numbers are what was used, rounded up.
+
+**What you bring.** You don't need it on the first day, the last column says when.
+
+| What | How much | For what, and when |
 | :--- | :--- | :--- |
-| Prosperity Shards | **60 to start**, 184 more before the big boiler, about 1,460 more for all other upgrades. In All the Mods 10 better [about 210 for the first crops and 370 until the big boiler](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short) | mined from ore (y -60 to 24). The mods in the table above have no other way, All the Mods 10 has three. See [Shards](#shards-start-with-60-add-the-rest-later) |
-| Oak Logs | 270 | before the tree farm runs |
-| Andesite Casing | 160, better 360 | the first machines. With 160 the cannons wait until the casing machine runs; you can also make them by hand from stripped logs and alloy |
-| Gunpowder | 100 | the cannons: 1 for 400 blocks |
-| Glowstone Dust | 64 | the first Glowstone seeds |
-| Redstone, Iron Ingots | 430, 150 | mostly for the computer cable: a cannon wants one Wired Modem for every block of it. Without the yard 280 and 45 are enough |
-| Copper Ingots | 80 | the first copper machines and pipes |
-| Nether Quartz | 8 | 7 for the 21 Mechanical Crafters of the [crafting wall](scripts.md#growth-builder-scriptsgrowth_buildlua-v034), which makes the Crushing Wheels and the 3 Alternators, and 1 for the turtle's Geo Scanner. Without the wall bring 12 Crushing Wheels and 3 Alternators |
-| Coal | 300 | the furnaces of the yard, until the charcoal plot runs |
-| Brass Sheets, Glass, Diamonds | 50, 34, 16 (All the Mods 10: 50 diamonds, see below) | 7 diamonds are for the first 19 accelerators, 1 for the Infusion Crystal, the rest for the first Diamond seed |
+| Two turtles | 2 | the [gatherer](scripts.md#growth-gatherer-scriptsgrowth_gatherlua-v058) (Diamond Pickaxe, Crafting Table, 16 coal) first, then the [builder](scripts.md#growth-builder-scriptsgrowth_buildlua-v035) (Crafting Table, Wireless Modem). A [Block Generator Turtle](scripts.md#block-generator-turtle-scriptsblockgen_turtlelua-v020) for cobblestone and andesite in part 2 |
+| Nether Quartz, String | 12, 15 | 1 quartz and the string for the gatherer **right at the start**, 7 quartz for the crafting wall |
+| Gunpowder | 100 | the cannons, 1 for 400 blocks. About 70 are gone when the factory makes its own |
+| Super Glue | a few | for the Schematicannons |
+| Water and lava | one source of each, and a bucket | part 2 |
+| Oak saplings, grass blocks, mud | 6, 25, 6 | part 2 and the sheep of part 3. Grass needs Silk Touch |
+| Red sheep | 3 | part 3 |
+| Pointed Dripstone, Obsidian, Netherrack | 60, 1, 4 | parts 3 and 4 |
+| Dried Kelp, Polished Rose Quartz | 130, 20 | parts 3 and 4 |
 | Kelp, Sugar Cane, Bamboo | 16, 16, 8 | the first plants, their harvest fills the plots |
-| Iron Sheets, Dried Kelp | 44, 70 | |
-| Red Dye, Aluminium Ingots, Zinc Ingots, Gold Ingots, Inferium Essence, Polished Rose Quartz, String | 20 each | |
-| Slime Balls | 10 | for the first Slime seeds. From a swamp at night, or in All the Mods 10 from dough and lime dye |
-| Charcoal, Golden Sheets, Inferium Seeds, Shears, Obsidian | 5, 4, 4, 6, 1 | |
-| Crimsite, Asurine, Ochrum, Veridium, Diorite, Netherrack | 4 each | the generators copy them |
-| Found outside | about 1,200 dirt (every crop field takes 68, and 68 more for its better soil), 25 grass blocks (Silk Touch, for the sheep), 200 mud, 60 wheat seeds, 6 saplings, 32 pointed dripstone, 3 red sheep, a carved pumpkin, a water and a lava source, and 23 blazes to catch with Empty Blaze Burners (1 for the brass, 4 for the first boiler, 18 for the big one; 19 are enough if you reuse the first four) | |
-| To start with | the [Block Generator Turtle](scripts.md#block-generator-turtle-scriptsblockgen_turtlelua-v020), and the Schematicannons with their glue | |
+| Blazes, caught with Empty Blaze Burners | 5, and 18 more | 1 for the brass, 4 for the first boiler. The other 18 only for the big boiler in part 8 |
+| Inferium Seeds, wheat seeds | 4, 10 | part 4.2 |
+| Slime Balls, Light Blue Dye, Glowstone Dust, Aluminium Ingots | 20, 16, 16, 16 | the first seeds in part 5. Slime balls from a swamp at night, or from dough and lime dye |
+
+**What the gathering turtle gets.** Its lists contain all of this. Without that turtle you mine and craft it yourself.
+
+| What | How much |
+| :--- | :--- |
+| Blocks of the spine and the yard | 306 stone bricks, 88 wired modems, 36 encased chain drives, 20 chests, 15 furnaces, 4 Schematicannons and small parts |
+| Andesite Casings | 420, until the casing machine keeps up |
+| Iron: ingots, plates | 80, 180 |
+| Glass, Brass Sheets, Brass Casings, Golden Sheets | 100, 50, 8, 4 |
+| Redstone, Coal, Oak Logs | 380, 200, 300 |
+| Copper, Zinc, Gold Ingots | 80, 40, 20 |
+| Dirt | 1,200: every crop field takes 68, and 68 more for its better soil |
+| Crimsite, Asurine, Ochrum, Veridium, Diorite | 4 each, the generators copy them. They are not everywhere: when the turtle finds none, it asks you |
+| Diamonds, Inferium Essence | 54, 270 |
+| Prosperity Shards | 240 until the storage runs, 162 more for the Wood plants before the big boiler. See [Growing the crops in the pack](#growing-the-crops-in-the-pack-inferium-first-then-what-runs-short). With the default settings of the mods [60 are enough to start](#shards-start-with-60-add-the-rest-later) |
 
 If something else is missing, wait for the machine that makes it. It is worth it: an earlier run that did not wait needed 1,200 casings, 4,500 glass and 430 diamonds from outside.
 
@@ -252,14 +266,14 @@ So let the fields grow out of the Inferium field:
 3. **Every other crop starts small**, as soon as its field stands: 4 Wood, 2 of each of the others.
 4. **Diamond as soon as its field stands: 7 plants** in one row. Each needs 1,024 essence and 4 diamonds for the seed. In the test there was enough for six at once and for the seventh 27 minutes later. Together they give about 25 diamonds an hour.
 5. **After that plant what runs short:** is an item of a crop short and can you pay a seed? Two more plants of that crop. **Look one part ahead:** plants grow while the cannons print, so plant now what the next part needs.
-6. **Wood up to 28 plants before the big boiler** (`8 001`). It needs about 8 harvests a minute. In rows fewer should do, but that is not measured.
+6. **Wood up to 28 plants before the big boiler** (`8 001`). It needs about 8 harvests a minute. In rows that was enough: charcoal stayed at its target and Wood Essence piled up.
 
 Leave the rest of the places empty. A field that already gives enough does not need more plants.
 
 | Until | Shards, about | Diamonds from outside |
 |:---|---:|---:|
 | 12 Inferium, the first plants of the other crops, 7 Diamond plants | 205 | **50** |
-| 28 Wood plants, ready for the big boiler | 370 | 0 |
+| 28 Wood plants, ready for the big boiler | 400 | 0 |
 
 **The clock of the test:** 12 Inferium at the start, the first six Diamond plants after 343 minutes with about 7,000 essence saved, 47 diamonds after about 480 minutes, 57 after 500. If the storage comes earlier for you, it waits for the diamonds and nothing breaks.
 
@@ -284,13 +298,13 @@ Prosperity Ore is also in the pack's mining dimension, between y 65 and 250. Cru
 Nobody can press Play from a computer, but a cannon that is already running waits for its blocks. So you prepare up to four cannons in one visit, and a turtle brings the blocks while you do something else.
 
 1. Print `brick_spine_early.nbt`, then `early_yard.nbt` right behind it. The yard stands north of the factory: chests, 15 furnaces, 4 cannons, and a computer cable into the spine. From there every early print brings its own piece of cable.
-2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v034) on it.
+2. Put a turtle with a **Crafting Table** and a **Wireless Modem** in the yard and start [`growth_build.lua`](scripts.md#growth-builder-scriptsgrowth_buildlua-v035) on it.
 3. For each cannon it tells you the file, position and rotation. Put in gunpowder and the Schematic, leave *Skip missing blocks* OFF, and press Play **twice**: the first time only loads.
 4. The turtle empties the machines, feeds them, smelts, crafts and fills the cannons' chests. When a print is finished it ticks it off.
 
 You still load the cannons, pour water and lava, plant, and right-click the modems. The turtle has a page for each of these.
 
-> **How far this is tested:** parts 2 to 5 and the storage room and storage lines of part 6, printed from nothing by four cannons that the turtle supplied (26 December 2026). A script did the hand work and brought what came from outside, and the area was kept loaded with nobody there. The rest of part 6 and parts 7 and 8 were then finished in the same world, paid from the storage. Nobody has played it by hand yet.
+> **How far this is tested:** all 155 base steps, twice from nothing with the recipes and crop rules of All the Mods 10 (27 December 2026). In the second build the blocks came out of the chests of the gathering turtle. A script played the person: it loaded the cannons, did the hand work and brought what is in the first table above. The area was kept loaded with nobody there. **Nobody has played it by hand yet**, and not all of the pack's about 450 mods were installed.
 
 **Without a turtle**, use the same files and carry the goods yourself: empty the output chests (both halves of a double chest) and fill the input chests of what you need next. Feed the machines whose goods are short first. Washing crushed iron is the first source of redstone. In the plots with an arm (trees, wool, kelp, all crops) put a hopper and an andesite funnel where the Importer will come, and take them out again right before you print the storage lines of that floor in part 6.
 
@@ -320,7 +334,7 @@ You still load the cannons, pour water and lava, plant, and right-click the mode
 5. **Part 6 — Storage, control and `factory.lua` v0.7.1:**
    - **`f3_storage.nbt`** can be printed from the yard like everything before. The turtle makes all its blocks, the 3 Alternators on the crafting wall. It needs 47 Advanced Processors, that is 47 diamonds (9 essence each). Don't make anything else from diamonds meanwhile.
      **All the Mods 10:** the 7 Diamond plants of part 5 grow them in about 2½ hours. If you planted fewer, plant more or mine the rest.
-   - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs. With a full storage nearly every machine stops.
+   - **Disks:** craft two `64k_storage_disk` and one `4096b_fluid_storage_disk` (4 diamonds, about 45 redstone and 11 quartz each) and put them into the first two drives. You must hold a disk once, or it stores nothing: Refined Storage `2.0.9` gives it its identity only in a player's inventory. Make four more as soon as the program runs: the first two were full after two hours, and then most machines pause. With a full storage nearly every machine stops.
    - Set the priority of the External Storage on the Item Vault to `-1`, so that the vault fills last.
    - **Overflow valve:** pour the **lava source** under the piston-held cobblestone floor (beneath the Smart Chute pit in `Storage and control`), then move its **lever** on and off once.
    - **Storage lines (`f1..f4_storage_parts.nbt`):** these four files hold the storage and computer blocks that the early files left out. **Turn Protect Block Entities OFF for these four prints**: some of the new blocks go where the turtle's modems and cable stand. `growth_build` makes their blocks too: once every other print up to part 6 **stands**, the storage room included, it collects the material for **all four** in the yard (it shows *Storage lines: … % of the blocks*), and only then lets you load them. When all four stand, stop `growth_build`, its work is done.
@@ -411,7 +425,12 @@ The empty-slot floor carries the power line past the slot with encased shafts. T
    - **At the end:** `78` units linked, `174` patterns, `271,000 / 307,200 SU`, `11` disks, storage energy steady at `1,060 FE/t`.
    - **Found and fixed:** without the Wood accelerators the big boiler ran out of charcoal (they come before `8 001` now); the iron washer needs its Stack Upgrade at once; Copper Wire and Precision Mechanism took the material for parts 7 and 8; one of the six boiler pumps stayed dry until it was taken out and put back.
    - **More than a player would have:** 945 casings from outside, mostly because of mistakes in the script. The disks got their identity from a script and not from a player's hand, and the shards for the Wood accelerators were not mined.
-12. **The finished factory of run 5 with the versions and settings of All the Mods 10 – Aeronautics** (NeoForge 21.1.268, CC:Tweaked 1.123.0, Advanced Peripherals 0.8.2a, AllTheOres, Mekanism, Applied Energistics 2, Almost Unified and the pack's configs, but **not** all of its about 450 mods): the factory started by itself with all `78` units. With the old names in the filters the renamed items piled up unused. After changing `22` filters and `30` patterns everything ran again, also after a server restart. `131` of `170` patterns were crafted, the other `39` only lacked raw material. The Geo Scanner turtle scans. **Not tested there:** `growth_build.lua`, a build from nothing, and crops without spare seeds.
+12. **The finished factory of run 5 with the versions and settings of All the Mods 10 – Aeronautics** (NeoForge 21.1.268, CC:Tweaked 1.123.0, Advanced Peripherals 0.8.2a, AllTheOres, Mekanism, Applied Energistics 2, Almost Unified and the pack's configs, but **not** all of its about 450 mods): the factory started by itself with all `78` units. With the old names in the filters the renamed items piled up unused. After changing `22` filters and `30` patterns everything ran again, also after a server restart. `131` of `170` patterns were crafted, the other `39` only lacked raw material. The Geo Scanner turtle scans. The build from nothing and the crops without spare seeds followed in run 13.
+13. **Sixth and seventh independent run, from nothing with the versions, recipes and crop rules of the pack (26 and 27 December 2026):** Parts 2 → 8, all `155` base steps, without the slime farm. In the seventh run the four cannons and `growth_build.lua` printed parts 2 to 6 with blocks that `growth_gather.lua` had mined, felled and crafted in normal terrain. Bamboo, the big boiler and the larger storage were paid from the storage.
+   - **At the end:** `77` units linked, `264,000 / 307,200 SU`, `9` disks. `151` early prints and the larger storage were compared with their files: no block was missing.
+   - **Crops:** 54 diamonds, 4 Inferium Seeds and 270 Inferium Essence were enough for 12 Inferium and 7 Diamond plants, and those grew the diamonds for the storage room. 28 Wood plants in rows feed the big boiler.
+   - **Found and fixed:** the boiler went out 80 minutes after the storage lines, because its fuel filters were not set and its deployers not filled first ([Restart a dead factory](#restart-a-dead-factory) got it going again); a cannon hung after a server restart; the turtle waited for lost blocks for ever; the first two disks were full after two hours; the gatherer's list was too short.
+   - **More than a player would have:** the gatherer's list lacked 100 casings, 460 dirt, 64 glass, 64 iron plates and 20 brass sheets, which were put in and are on its list now. Water, lava, plants and settings were placed by commands. The 162 shards for the Wood plants were counted and not mined.
 
 ---
 

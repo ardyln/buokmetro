@@ -154,13 +154,13 @@ A turtle with a **Geo Scanner** (Advanced Peripherals) has a **Check** button. I
 - If the server stops while it is in the air, it finds its way home when you start `growth` again.
 - It never takes the mark off a print by itself: what is marked but not there it only reports. Only accelerators are counted anew each time.
 
-A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v034).
+A turtle **can't start a print**. The Schematicannon takes nothing from a turtle, does not react to redstone, and computers can't talk to it (tried with Create 6.0.10). Loading the Schematic and pressing Play stays with you. But a cannon that is running already waits for its blocks, and a turtle can bring those: see [Growth builder](#growth-builder-scriptsgrowth_buildlua-v035).
 
 ### Sharing the list
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.7`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.8`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -184,7 +184,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 
 Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
 
-> New. Tested in one run from nothing through the storage lines of part 6, with a script in place of the player. With the versions and recipes of All the Mods 10 it is being tested in a second run.
+> New. Tested in three runs from nothing through the storage lines of part 6, two of them with the versions and recipes of All the Mods 10. A script stood in for the player.
 
 It runs on a **turtle with a Crafting Table and a Wireless Modem**, in the yard (`early_yard.nbt`) at `dx 36, dy 0, dz -5` from the corner of the factory:
 

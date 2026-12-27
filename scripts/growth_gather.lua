@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.7"
+local version = "0.5.8"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -1053,7 +1053,8 @@ local function round()
     end
     lack.coal = math.max(lack.coal or 0, 48)
   end
-  st.need = {} for n, k in pairs(lack) do st.need[n] = k + (s[n] or 0) end -- all it wants to have, not only what is missing: the rest may be thrown away
+  if next(lack) ~= nil or #steps == 0 then st.need = {} end -- while it still makes things of it, the material is not thrown away
+  for n, k in pairs(lack) do st.need[n] = k + (s[n] or 0) end -- all it wants to have, not only what is missing: the rest may be thrown away
   local dig, log = {}, 0
   for n, k in pairs(lack) do
     if n == "oak_log" then log = k
@@ -1063,7 +1064,9 @@ local function round()
   if next(lack) == nil and #steps == 0 then say("Done: " .. g[1]) st.goal, st.wait = st.goal + 1, nil save() return true end
   -- first what can be made now
   local did = false
+  local later = st.wait and GOALS[st.goal + 1] -- what is kept for the waiting list does not count here either
   for n, k in pairs(g[2]) do
+    if later then k = k + (later[2][n] or 0) end
     if n == "chest" and st.goal == 1 then k = k - #boxes() - st.wide elseif n == "furnace" and st.goal == 1 then k = k - #ovens() elseif n == "charcoal" and #ovens() == 0 then k = 0 end
     if k > 0 and (stock()[n] or 0) < k then
       local ok = make(n, k)
