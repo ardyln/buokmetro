@@ -160,7 +160,7 @@ A turtle **can't start a print**. The Schematicannon takes nothing from a turtle
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.5.11`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.6.0`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -188,6 +188,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **When an ore is used up** at one height within `RANGE`, it looks 16 blocks higher, then deeper. When there is none left it asks for it. Then put it into the chest, or start a turtle at another place.
 - **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
 - **Leave it about 32 coal** when you empty its chests. It needs fuel to go on.
+- **It can report to you** (optional): type `set gatherer.report https://ntfy.sh/<a long random name>` on the turtle and start it again. Then it sends its list, position, fuel, chest contents and what it needs as JSON to that [ntfy](https://ntfy.sh) topic, every `REPORT` (6) minutes and at once when it needs something, has finished a list or stops. Anybody who knows the name can read it, so choose one that can't be guessed. ntfy.sh allows 250 messages a day. `set gatherer.report nil` switches it off.
 - **After a restart** start it again: it remembers its lists and where it is. It carries a chest and puts it down for a moment to see which way it looks. If its first chest is not in front of it at home, it stops and says so: put it back at its place and start it again. When you have carried it home by hand, it notices that too: it needs its first chest in front and a furnace below or at its left.
 
 ## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.5`)

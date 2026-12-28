@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.11"
+local version = "0.6.0"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -13,6 +13,7 @@ local REPLANT = true      -- plants a sapling where it felled a tree and comes b
 local TREES = 16          -- how many trees it keeps: it plants spare saplings in a grove around its home
 local GROW = 20           -- real minutes until it looks at a planted tree again (not the time of the game: servers skip nights)
 local AGAIN = 45          -- real minutes until it searches the woods again after it found no more trees
+local REPORT = 6          -- minutes between two reports. It only reports when you set an address: set gatherer.report https://ntfy.sh/<a long random name>
 local SCAN = 8            -- blocks around it that the Geo Scanner looks at
 local LANE = 40           -- length of a tunnel while there is no Geo Scanner
 local FLOOR = -59         -- never lower than this: below it lies bedrock, between which it gets stuck
@@ -97,12 +98,32 @@ local function save()
   if fs.exists(FILE) then fs.delete(FILE) end
   fs.move(FILE .. ".new", FILE)
 end
+-- ---- reports: what it does, where it is and what it needs, as JSON to the address in the setting gatherer.report. Without that nothing is sent
+local where = settings and settings.get("gatherer.report")
+local seen = { list = "", need = {}, miss = {}, box = {}, last = -1e9, text = "", hot = "" } -- what it knew when it was at home
+local URGENT = { "^Please put", "^I need fuel", "^My chests are full", "^Done:", "^Everything on", "^Waiting for my trees", "^Stopped:" }
+local function report(text)
+  if not where or not http then return end
+  local t = os.epoch("utc") / 60000
+  local hot = false
+  if text then seen.text = text for _, p in ipairs(URGENT) do if text:find(p) then hot = true end end end
+  if hot and text == seen.hot then hot = false end -- the same call for help only as often as everything else
+  if t - seen.last < (hot and 0.5 or REPORT) and not (text and text:find("^Stopped:")) then return end
+  if hot then seen.hot = text end
+  seen.last = t
+  pcall(function()
+    http.request{ url = where, method = "POST", headers = { Title = "Growth gatherer" }, body = textutils.serializeJSON({
+      version = version, text = seen.text, list = seen.list, number = st.goal, lists = #GOALS, trips = st.trips, fuel = turtle.getFuelLevel(),
+      right = st.x, up = st.y, forward = st.z, height = (st.h or 0) + st.y, need = seen.need, missing = seen.miss, chest = seen.box }) }
+  end)
+end
 local logText = ""
 local function say(...)
   local t = table.concat({ ... }, " ")
   if t == logText then return end
   logText = t
   print(t)
+  report(t)
   local f = fs.open("gather.log", "a") if f then f.writeLine(os.day() .. "/" .. textutils.formatTime(os.time(), true) .. " " .. t) f.close() end
 end
 local function stop(t) say(t) error(t, 0) end
@@ -171,7 +192,7 @@ local function digWith(inspect, dig, attack)
 end
 local function moved(kind)
   if kind == "up" then st.y = st.y + 1 elseif kind == "down" then st.y = st.y - 1 else st.x, st.z = st.x + DX[st.d], st.z + DZ[st.d] end
-  st.mv = nil save()
+  st.mv = nil save() report()
 end
 local function go(kind)
   local move, inspect, dig, attack
@@ -763,11 +784,12 @@ local function look(depth) -- follows a vein without a scanner
     right()
   end
 end
-local function lane() -- one tunnel, sees what is above, below and in front
-  local n = st.lane
-  st.lane = n + 1
+local function lane(y) -- one tunnel, sees what is above, below and in front. Every height has its own count
+  st.lanes = st.lanes or {}
+  local n = st.lanes[y] or 0
+  st.lanes[y] = n + 1
   local off = (n % 2 == 0 and 1 or -1) * (math.floor(n / 2) * 2 + 1)
-  if math.abs(off) > RANGE then st.lane = 0 return false end
+  if math.abs(off) > RANGE then st.lanes[y] = 0 return false, "all" end -- every tunnel at this height is dug: on to the next height
   if not toX(SHAFT + off) then return true end
   face(st.z > LANE / 2 and 2 or 0) -- out and back, so that it stays near home
   for _ = 1, LANE do
@@ -909,7 +931,8 @@ local function mine(list)
   if scanner then local _, w = hunt(y, top_ and 2 or 0) why = w
   else
     for _ = 1, 40 do
-      if not lane() then break end
+      local on, w = lane(y)
+      if not on then why = w break end
       if full() or low() then break end
       toY(y)
     end
@@ -1073,6 +1096,11 @@ local function round()
   local lack, steps = missing(g[2])
   yours = {}
   local s = stock()
+  seen.list, seen.miss = g[1], lack
+  local all = {} for n, k in pairs(s) do all[#all + 1] = { n, k } end
+  table.sort(all, function(a, b) return a[2] > b[2] end)
+  seen.box = {} for i = 1, math.min(#all, 50) do seen.box[all[i][1]] = all[i][2] end -- a report stays under 4 kB
+  report()
   if (s.coal or 0) + (s.charcoal or 0) < 12 then -- or the furnaces stay cold: charcoal from its own trees, coal only when there is no wood
     if #ovens() > 0 then
       if (s.oak_log or 0) < 24 and wood(32) > 0 then return true end
@@ -1124,6 +1152,7 @@ local function round()
     end
     return true
   end
+  seen.need = yours
   if next(yours) then
     local t = {} for n, k in pairs(yours) do t[#t + 1] = k .. " " .. n:gsub("_", " ") .. (YOURS[n] and (" (" .. YOURS[n] .. ")") or "") end
     say("Please put into my chest: " .. table.concat(t, ", "))
@@ -1169,7 +1198,10 @@ if st.mv then
   if turtle.getFuelLevel() == st.mv.f - 1 then moved(st.mv.k) else st.mv = nil save() end
 end
 if home() == 0 or not st.built or not atHome() then whichWay() end -- you may have brought it home by hand
-if home() ~= 0 then goHome() end
-build()
-while round() do sleep(0.2) end
+local ok, why = pcall(function()
+  if home() ~= 0 then goHome() end
+  build()
+  while round() do sleep(0.2) end
+end)
+if not ok then report("Stopped: " .. tostring(why)) error(why, 0) end
 say("Everything on the lists is in the chests.")
