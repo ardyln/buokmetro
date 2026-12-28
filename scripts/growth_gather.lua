@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.8"
+local version = "0.5.9"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -11,7 +11,8 @@ local FUEL_FULL = 4000    -- burns coal up to this
 local FUEL_LATER = 8000   -- and up to this from part 2 on, so that it can go on when you empty its chests
 local REPLANT = true      -- plants a sapling where it felled a tree and comes back for the new one
 local TREES = 16          -- how many trees it keeps: it plants spare saplings in a grove around its home
-local GROW = 24           -- hours in the game until it looks at a planted tree again
+local GROW = 20           -- real minutes until it looks at a planted tree again (not the time of the game: servers skip nights)
+local AGAIN = 45          -- real minutes until it searches the woods again after it found no more trees
 local SCAN = 8            -- blocks around it that the Geo Scanner looks at
 local LANE = 40           -- length of a tunnel while there is no Geo Scanner
 local LEVEL = { redstone = -56, diamond = -56, gold_ingot = -20, iron_ingot = 14, zinc_ingot = 14, copper_ingot = 44, coal = 64, prosperity_shard = -30, inferium_essence = 6, aluminum_ingot = 20, andesite = 14, diorite = 8, ochrum = -24, asurine = -10, crimsite = -10, veridium = -10, sand = 60, dirt = 999 }
@@ -528,7 +529,7 @@ local function compass() -- takes a chest along, for whichWay(). At home it lear
 end
 
 -- ---- wood: walks over the ground in growing squares and fells every trunk in its way
-local function now() return os.day() * 24 + os.time() end
+local function now() return os.epoch("utc") / 60000 end -- minutes. A state from before 0.5.9 has hours of the game: far in the past, so it looks right away
 local function count1(name) local c = 0 for i = 1, 16 do local q = turtle.getItemDetail(i) if q and short(q.name) == name then c = c + q.count end end return c end
 local function isLog(ok, b) return ok and b.name:find("_log$") ~= nil end
 local function isLeaf(ok, b) return ok and b.name:find("_leaves$") ~= nil end
@@ -644,6 +645,10 @@ wood = function(n)
   compass()
   if REPLANT then fetch("oak_sapling", 16, 2) end
   n = math.max(n, 24)
+  if st.woodOut and now() - (type(st.woodOut) == "number" and st.woodOut or 0) >= AGAIN then -- trees may have grown there that are not on its list
+    st.woodOut, st.woodAt, st.woodLeg, st.woodDir = nil, nil, nil, nil
+    save()
+  end
   local ripe = false
   for _, t in ipairs(st.trees) do if now() - (t.at or 0) >= GROW then ripe = true end end
   if st.woodOut and not ripe then return 0 end
@@ -691,7 +696,7 @@ wood = function(n)
       if math.max(math.abs(st.x), math.abs(st.z)) > RANGE then break end
     end
     if out then break end
-    if math.max(math.abs(st.x), math.abs(st.z)) > RANGE then say("No more trees within " .. RANGE .. " blocks") st.woodOut = true break end
+    if math.max(math.abs(st.x), math.abs(st.z)) > RANGE then say("No more trees within " .. RANGE .. " blocks") st.woodOut = now() break end
     d = (d + 1) % 4 legs = legs + (d % 2 == 0 and 5 or 0)
     st.woodLeg, st.woodDir, st.woodAt = legs, d, { st.x, st.y, st.z }
   end
@@ -1081,7 +1086,7 @@ local function round()
   if next(dig) or log > 0 then bank(steps) end
   if (dig.cobblestone or 0) > 0 and stone(math.min(dig.cobblestone, 128)) then return true end
   if log > 0 and wood(math.min(log, 192)) > 0 then return true end
-  if log > 0 and not next(dig) then say("Waiting for my trees to grow") sleep(60) end
+  if log > 0 and not next(dig) then say(turtle.getFuelLevel() < 100 and "I need fuel: coal or charcoal into the chest" or "Waiting for my trees to grow") sleep(60) end
   if dig.cobblestone then dig.andesite = dig.andesite or 1 end
   if dig.coal then dig.coal = dig.coal + 64 end -- some for the way, or it goes again for the last few
   if next(dig) then
