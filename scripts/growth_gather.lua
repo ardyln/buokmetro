@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.5.9"
+local version = "0.5.11"
 
 -- Settings you can change
 local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
@@ -15,6 +15,7 @@ local GROW = 20           -- real minutes until it looks at a planted tree again
 local AGAIN = 45          -- real minutes until it searches the woods again after it found no more trees
 local SCAN = 8            -- blocks around it that the Geo Scanner looks at
 local LANE = 40           -- length of a tunnel while there is no Geo Scanner
+local FLOOR = -59         -- never lower than this: below it lies bedrock, between which it gets stuck
 local LEVEL = { redstone = -56, diamond = -56, gold_ingot = -20, iron_ingot = 14, zinc_ingot = 14, copper_ingot = 44, coal = 64, prosperity_shard = -30, inferium_essence = 6, aluminum_ingot = 20, andesite = 14, diorite = 8, ochrum = -24, asurine = -10, crimsite = -10, veridium = -10, sand = 60, dirt = 999 }
 -- ^ the height at which it looks for each of them
 local FILE = ".growth_gather"
@@ -177,6 +178,7 @@ local function go(kind)
   if kind == "up" then move, inspect, dig, attack = turtle.up, turtle.inspectUp, turtle.digUp, turtle.attackUp
   elseif kind == "down" then move, inspect, dig, attack = turtle.down, turtle.inspectDown, turtle.digDown, turtle.attackDown
   else move, inspect, dig, attack = turtle.forward, turtle.inspect, turtle.dig, turtle.attack end
+  if kind == "down" and st.h and st.y + st.h <= FLOOR then return false end
   if turtle.getFuelLevel() == 0 then
     for i = 1, 16 do turtle.select(i) if turtle.refuel(1) then break end end
     if turtle.getFuelLevel() == 0 then stop("Out of fuel at " .. st.x .. " " .. st.y .. " " .. st.z .. " from home (right, up, forward).") end
@@ -194,17 +196,34 @@ end
 local function toY(y) while st.y < y do if not go("up") then return false end end while st.y > y do if not go("down") then return false end end return true end
 local function toX(x) while st.x ~= x do face(st.x < x and 1 or 3) if not go() then return false end end return true end
 local function toZ(z) while st.z ~= z do face(st.z < z and 0 or 2) if not go() then return false end end return true end
--- a way round a block it must not dig: one up, on, and try again
+-- a way round a block it must not dig: up, higher every time, and across. Where it can't go up it steps aside first
 local function to(x, y, z)
-  for _ = 1, 6 do
+  for k = 1, 8 do
     if toY(y) and toX(x) and toZ(z) then return true end
-    if not go("up") then go("down") end
+    for _ = 1, k do
+      if not go("up") then
+        local d = st.d
+        for _, t in ipairs{ 0, 1, 3, 2 } do face((d + t) % 4) if go() then break end end
+      end
+    end
+    if not toX(x) then toZ(z) toX(x) end
+    toZ(z)
   end
-  return false
+  return st.x == x and st.y == y and st.z == z
 end
 
 -- ---- home: chest in front, second chest behind, furnaces below and at the left, the way out is up. The shaft is 2 to the right
 local SHAFT = 2
+local function atHome() -- does it stand at home, whatever it remembers? Then it puts its position right
+  local function is(side, what) return (peripheral.getType(side) or ""):find(what) ~= nil end
+  for _ = 1, 4 do
+    if peripheral.hasType("front", "minecraft:chest") and (is("left", "furnace") or is("bottom", "furnace") and not peripheral.hasType("back", "minecraft:chest")) then
+      st.x, st.y, st.z, st.d, st.mv = 0, 0, 0, 0, nil save() say("Found home again") return true
+    end
+    turtle.turnRight()
+  end
+  return false
+end
 local function goHome()
   if home() == 0 then return true end
   tool("diamond_pickaxe")
@@ -219,12 +238,7 @@ local function goHome()
     for _, p in ipairs{ { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
       toY(1) toX(p[1]) toZ(p[2])
       if not turtle.detectDown() and turtle.down() then
-        for _ = 1, 4 do
-          if peripheral.hasType("front", "minecraft:chest") and (not peripheral.hasType("back", "minecraft:chest") or (peripheral.getType("left") or ""):find("furnace")) then
-            st.x, st.y, st.z, st.d = 0, 0, 0, 0 save() say("Found home again") return true
-          end
-          turtle.turnRight()
-        end
+        if atHome() then return true end
         turtle.up()
       end
     end
@@ -653,7 +667,11 @@ wood = function(n)
   for _, t in ipairs(st.trees) do if now() - (t.at or 0) >= GROW then ripe = true end end
   if st.woodOut and not ripe then return 0 end
   local far = st.woodAt and math.abs(st.woodAt[1]) + math.abs(st.woodAt[3]) or 0 -- the way to where it looks for the next tree
-  local near = turtle.getFuelLevel() < far * 2 + 300
+  if far > 0 and turtle.getFuelLevel() < far * 2 + 300 and now() - (st.nearAt or 0) >= GROW then -- too little fuel to go on out there: the trees next to its home first
+    st.woodAt, st.woodLeg, st.woodDir, st.nearAt, far = nil, nil, nil, now(), 0
+    save()
+  end
+  local near = turtle.getFuelLevel() < (far > 0 and far * 2 + 300 or 120) -- weak() brings it home in time
   if near and not ripe then return 0 end -- it would only burn its last fuel
   say("Looking for " .. n .. " logs")
   local start = (stock().oak_log or 0)
@@ -716,7 +734,8 @@ local function tidyBag()
 end
 local function count(block) local o = oreOf(block) if o then st.mined[o] = (st.mined[o] or 0) + 1 end end
 local function full() if slots() > 1 then return false end tidyBag() return slots() < 3 end
-local function low() return turtle.getFuelLevel() < home() + FUEL_MIN end
+local reserve = FUEL_MIN
+local function low() return turtle.getFuelLevel() < home() + reserve end
 
 local function took(block) -- counts it and stops looking once there is enough. Coal is always welcome
   count(block)
@@ -793,7 +812,7 @@ local function scan()
   local o = {}
   for _, b in ipairs(list) do
     local w = oreOf(b.name)
-    if w and wanted[w] then
+    if w and wanted[w] and st.y + b.y + st.h >= FLOOR then
       local x, z = b.x, b.z
       for _ = 1, st.turn do x, z = -z, x end
       o[#o + 1] = { x = st.x + x, y = st.y + b.y, z = st.z - z, w = w, n = b.name }
@@ -874,7 +893,10 @@ local function mine(list)
   st.last = {} for n in pairs(wanted) do if not top or n == top then st.last[n] = true end end -- only what this height was chosen for can be used up here
   local names = {} for n, k in pairs(wanted) do names[#names + 1] = k .. " " .. n end
   st.trips = st.trips + 1
-  if not refuel(FUEL_FULL, math.abs(y) * 2 + FUEL_MIN + FUEL_TRIP) then return false, "fuel" end
+  -- a trip for coal brings its own fuel: it also goes with little, and comes home with less
+  local poor = top == "coal" and turtle.getFuelLevel() < math.abs(y) * 2 + FUEL_MIN + FUEL_TRIP and (stock().coal or 0) + (stock().charcoal or 0) == 0
+  reserve = poor and 100 or FUEL_MIN
+  if not refuel(FUEL_FULL, math.abs(y) * 2 + (poor and 300 or FUEL_MIN + FUEL_TRIP)) then return false, "fuel" end
   local have = stock()
   compass()
   unload({ geo_scanner = true, diamond_pickaxe = true, chest = true })
@@ -1146,7 +1168,7 @@ say("Growth gatherer " .. version)
 if st.mv then
   if turtle.getFuelLevel() == st.mv.f - 1 then moved(st.mv.k) else st.mv = nil save() end
 end
-whichWay()
+if home() == 0 or not st.built or not atHome() then whichWay() end -- you may have brought it home by hand
 if home() ~= 0 then goHome() end
 build()
 while round() do sleep(0.2) end
