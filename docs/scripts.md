@@ -191,6 +191,23 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 - **It can report to you** (optional): type `set gatherer.report https://ntfy.sh/<a long random name>` on the turtle and start it again. Then it sends its list, position, fuel, chest contents and what it needs as JSON to that [ntfy](https://ntfy.sh) topic, every `REPORT` (6) minutes and at once when it needs something, has finished a list or stops. Anybody who knows the name can read it, so choose one that can't be guessed. ntfy.sh allows 250 messages a day. `set gatherer.report nil` switches it off.
 - **After a restart** start it again: it remembers its lists and where it is. It carries a chest and puts it down for a moment to see which way it looks. If its first chest is not in front of it at home, it stops and says so: put it back at its place and start it again. When you have carried it home by hand, it notices that too: it needs its first chest in front and a furnace below or at its left.
 
+## Site leveller ([`scripts/level_site.lua`](../scripts/level_site.lua), `v0.1.0`)
+
+One turtle makes the 64 x 64 square of the factory and the yard north of it flat: it digs away everything natural from the ground floor (`Y0`) up and fills the holes up to `Y0 - 1`. It needs CC:Tweaked only.
+
+> New. Tested only in a simulation so far, with the real ground of a site: about 2,200 blocks to dig and 3,900 to fill took 3.5 hours, 20,000 fuel (250 coal) and about 1,700 blocks of filling from outside. The simulation also stopped the server 200 times and put another turtle in its way.
+
+1. Put a turtle with a **Diamond Pickaxe** beside the site, not on it, with a **double chest in front of it** and nothing above it.
+2. Put **one more chest into the turtle** (it finds out with it which way it looks), and **coal** and **dirt or cobblestone** into the chest in front.
+3. Start it with the corner of the factory (lowest X, lowest Z, `Y0`), a corner it must not touch if there is one, and its own position: `level_site 576 592 66 keep 628 621 637 630 at 641 67 625`. Without numbers it asks for them.
+4. It offers to fly once round the edge without digging, so that you can see whether it is the right place. It only starts to dig after you say yes.
+
+- **It digs only what is natural:** earth, stone, ores, trees and plants. It leaves everything else alone, goes round it and lists it: `level_site status`. It never digs outside the site. Trunks and stones that somebody has built with look natural to it, so put such places into `keep`.
+- **It fills with what it digs** and asks for more when that is used up. The kinds are in `FILL`.
+- **Leaves** without a trunk fall by themselves after a while. Branches of big trees can stay in the air.
+- **After a restart** start it again: it remembers where it is and what is done. For that make a `startup.lua` with `shell.run("level_site")`.
+- `level_site again` looks at every place once more. `level_site forget` forgets the site.
+
 ## Growth builder ([`scripts/growth_build.lua`](../scripts/growth_build.lua), `v0.3.5`)
 
 Supplies the Schematicannons of [parts 2 to 6](ontogenesis.md#the-cannon-yard-prints-that-start-by-themselves), until the storage takes over. It empties the machines over the computer cable, feeds them, smelts, crafts, and fills the cannons' chests. It needs CC:Tweaked only.
