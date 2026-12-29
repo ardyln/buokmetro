@@ -160,7 +160,7 @@ A turtle **can't start a print**. The Schematicannon takes nothing from a turtle
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.6.0`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.6.1`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -173,7 +173,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 > | Part 2 and floor 2 | 12 |
 > | Everything for the crops | 13 |
 >
-> It asked for two things: 4 Ochrum and 4 Asurine, which were not within its range, and to empty its chests when they were full. It stands still while they are full, so take finished goods out now and then. A bug that is fixed now cost it more than an hour.
+> It asked for two things: 4 Ochrum and 4 Asurine, which were not within its range, and to empty its chests when they were full. It stands still while they are full, says so on its screen and in its reports, and goes on when there is room, so take finished goods out now and then. A bug that is fixed now cost it more than an hour.
 >
 > Have the Nether Quartz and the string in its chest **from the start**: without them it can't make the scanner and digs blindly.
 
@@ -183,9 +183,10 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 
 - **It works through lists**, one after the other: tools for itself, the Geo Scanner, the first cannon, coal, the blocks of the spine and the yard, part 2, floor 2 until its machines are linked, the crops. They are in `GOALS` at the top of the script; change the numbers or leave lines out.
 - **Fuel is wood.** It plants a sapling where it felled a tree and a grove around its home (`TREES`, 16), comes back when they have grown (`GROW`, 20 real minutes, so skipped nights don't matter), searches the woods again 45 minutes after it found no more trees (`AGAIN`), and makes its own charcoal. It comes home with at least `FUEL_MIN` left. When it is low on fuel it fells the trees next to its home and makes short trips for coal, down to about 120 fuel; below that it asks for coal. `REPLANT = false` switches the planting off.
-- **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
+- **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. `set gatherer.range 32` on the turtle changes that and survives an update of the script. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
 - **It stays above the bedrock** (`FLOOR`, height -59) and leaves ores that lie deeper.
 - **When an ore is used up** at one height within `RANGE`, it looks 16 blocks higher, then deeper. When there is none left it asks for it. Then put it into the chest, or start a turtle at another place.
+- **It throws away what no list needs,** for example darkstone, clay, fruit, flowers and spare stone, so that its chests don't fill up. `JUNK` says how much of each it keeps. What a list still needs always stays.
 - **The area has to stay loaded.** Trees only grow while a player is within about 128 blocks.
 - **Leave it about 32 coal** when you empty its chests. It needs fuel to go on.
 - **It can report to you** (optional): type `set gatherer.report https://ntfy.sh/<a long random name>` on the turtle and start it again. Then it sends its list, position, fuel, chest contents and what it needs as JSON to that [ntfy](https://ntfy.sh) topic, every `REPORT` (6) minutes and at once when it needs something, has finished a list or stops. Anybody who knows the name can read it, so choose one that can't be guessed. ntfy.sh allows 250 messages a day. `set gatherer.report nil` switches it off.

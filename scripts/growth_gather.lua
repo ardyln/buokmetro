@@ -1,10 +1,10 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.6.0"
+local version = "0.6.1"
 
 -- Settings you can change
-local RANGE = 64          -- never further from home than this (a turtle stops in chunks that are not loaded)
+local RANGE = settings and tonumber(settings.get("gatherer.range")) or 64 -- never further from home than this (a turtle stops in chunks that are not loaded). To change it for good: set gatherer.range 32
 local FUEL_MIN = 600      -- comes home with at least this much, so that it can always go and fell trees
 local FUEL_TRIP = 1200    -- what a mining trip may burn on top of the way there and back. Wood is enough for it
 local FUEL_FULL = 4000    -- burns coal up to this
@@ -82,7 +82,8 @@ local SMELT = { iron_ingot = "raw_iron", copper_ingot = "raw_copper", gold_ingot
 local CLICK = { andesite_casing = { "oak_log", "andesite_alloy" }, brass_casing = { "oak_log", "brass_ingot" } } -- strips the log and clicks it
 local MINED = { redstone = true, diamond = true, coal = true, prosperity_shard = true, inferium_essence = true, andesite = true, raw_iron = "iron_ingot", raw_copper = "copper_ingot", raw_gold = "gold_ingot", raw_zinc = "zinc_ingot", cobblestone = "cobblestone", raw_aluminum = "aluminum_ingot", dirt = true, sand = true, diorite = true, ochrum = true, asurine = true, crimsite = true, veridium = true }
 local YOURS = { string = "spiders, or cobwebs in a mineshaft", quartz = "the Nether", sand = "a beach", gunpowder = "creepers" }
-local JUNK = { cobblestone = 128, andesite = 320, raw_tin = 0, raw_lead = 0, raw_nickel = 0, raw_osmium = 0, raw_silver = 0, raw_uranium = 0, raw_platinum = 0, cinnabar = 0, fluorite = 0, cobbled_deepslate = 0, deepslate = 0, tuff = 0, granite = 0, diorite = 8, gravel = 32, dirt = 128, calcite = 0, flint = 8, oak_sapling = 64, stick = 64, apple = 8, raw_iron = 999, sand = 64,
+local JUNK = { cobblestone = 128, andesite = 320, raw_tin = 0, raw_lead = 0, raw_nickel = 0, raw_osmium = 0, raw_silver = 0, raw_uranium = 0, raw_platinum = 0, cinnabar = 0, fluorite = 0, cobbled_deepslate = 0, deepslate = 0, tuff = 0, granite = 0, diorite = 8, gravel = 32, dirt = 128, calcite = 0, flint = 8, oak_sapling = 64, darkstone = 0, clay_ball = 0, kivi = 0,
+  poppy = 0, plum = 0, blackcurrant = 0, redcurrant = 0, whitecurrant = 0, elderberry = 0, nightshade = 0, stick = 64, apple = 8, raw_iron = 999, sand = 64,
   raw_copper = 192, raw_zinc = 128, raw_gold = 64, raw_aluminum = 64, raw_iridium = 0, lapis_lazuli = 0, sapphire = 0, ruby = 0, peridot = 0, sulfur = 0, fluorite_gem = 0, limestone = 0, smooth_basalt = 0, lilac = 0,
   birch_sapling = 0, birch_log = 64, seed = 0, wheat_seeds = 64 } -- above this it is thrown away, unless a list asks for more
 
@@ -120,7 +121,7 @@ end
 local logText = ""
 local function say(...)
   local t = table.concat({ ... }, " ")
-  if t == logText then return end
+  if t == logText then report(t) return end -- still the same: say so again every few minutes, or nobody hears that it is stuck
   logText = t
   print(t)
   report(t)
@@ -475,18 +476,23 @@ local function smelt(name, n)
     local work = false
     for _, f in ipairs(o) do local l = peripheral.call(f, "list") if l[1] and l[2] or l[3] then work = true end end
     if put == 0 and not work then return false, "nothing to smelt or no fuel for " .. name end
-    local quiet = 0
+    local quiet, stuck = 0, false
     repeat
       sleep(2)
       local busy = false
+      stuck = false
       quiet = quiet + 2
       for _, f in ipairs(o) do
         local l = peripheral.call(f, "list")
-        if l[3] then for _, s in ipairs(boxes()) do if peripheral.call(f, "pushItems", s, 3) > 0 then quiet = 0 end end end
+        if l[3] then
+          local m = 0
+          for _, s in ipairs(boxes()) do m = m + peripheral.call(f, "pushItems", s, 3) end
+          if m > 0 then quiet = 0 else stuck = true end
+        end
         if l[1] then busy = true if not l[2] and quiet > 20 then stoke(f, true) end end
       end
     until not busy or quiet > 60
-    if quiet > 60 then return false, "the furnace has no fuel" end
+    if quiet > 60 then return false, stuck and "the chests are full, the furnace can't unload" or "the furnace has no fuel" end
     sleep(1)
     for _, f in ipairs(o) do for _, s in ipairs(boxes()) do if peripheral.call(f, "list")[3] then peripheral.call(f, "pushItems", s, 3) end end end
     if put == 0 then return true end -- that was the rest of an earlier batch: count again
