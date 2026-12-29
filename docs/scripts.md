@@ -160,7 +160,7 @@ A turtle **can't start a print**. The Schematicannon takes nothing from a turtle
 
 Put a **Wireless Modem** on the turtle and one on a free side of the factory's computer. Both then keep the same list, and the newer mark counts. The turtle can lead you through parts 2 to 5, and the monitor takes over from part 6. Change `CHANNEL` in the script if two factories are near each other, or set `WIRELESS = false` to keep the lists apart.
 
-## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.6.1`)
+## Growth gatherer ([`scripts/growth_gather.lua`](../scripts/growth_gather.lua), `v0.6.2`)
 
 Part 1 of the factory: one turtle that starts with a little coal and fells trees, mines, smelts and crafts what the first prints need. It needs CC:Tweaked, and Advanced Peripherals for the Geo Scanner that it makes itself.
 
@@ -183,7 +183,7 @@ Part 1 of the factory: one turtle that starts with a little coal and fells trees
 
 - **It works through lists**, one after the other: tools for itself, the Geo Scanner, the first cannon, coal, the blocks of the spine and the yard, part 2, floor 2 until its machines are linked, the crops. They are in `GOALS` at the top of the script; change the numbers or leave lines out.
 - **Fuel is wood.** It plants a sapling where it felled a tree and a grove around its home (`TREES`, 16), comes back when they have grown (`GROW`, 20 real minutes, so skipped nights don't matter), searches the woods again 45 minutes after it found no more trees (`AGAIN`), and makes its own charcoal. It comes home with at least `FUEL_MIN` left. When it is low on fuel it fells the trees next to its home and makes short trips for coal, down to about 120 fuel; below that it asks for coal. `REPLANT = false` switches the planting off.
-- **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. `set gatherer.range 32` on the turtle changes that and survives an update of the script. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
+- **It digs:** trees and tunnels up to `RANGE` (64) blocks around its home. `set gatherer.range 32` on the turtle changes that and survives an update of the script. After a start with a larger range it looks again for what it had given up on. Don't start it beside something you have built. With the scanner it takes dirt and sand from the surface, more than 30 blocks away from home.
 - **It stays above the bedrock** (`FLOOR`, height -59) and leaves ores that lie deeper.
 - **When an ore is used up** at one height within `RANGE`, it looks 16 blocks higher, then deeper. When there is none left it asks for it. Then put it into the chest, or start a turtle at another place.
 - **It throws away what no list needs,** for example darkstone, clay, fruit, flowers and spare stone, so that its chests don't fill up. `JUNK` says how much of each it keeps. What a list still needs always stays.

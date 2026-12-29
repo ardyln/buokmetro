@@ -1,7 +1,7 @@
 -- BUOK Metro gatherer. Source: https://github.com/ardyln/buokmetro/blob/main/scripts/growth_gather.lua
 -- Part 1 of the factory: one turtle with a Diamond Pickaxe fells trees, mines, smelts and crafts what the first prints need.
 -- How to use it: docs/scripts.md
-local version = "0.6.1"
+local version = "0.6.2"
 
 -- Settings you can change
 local RANGE = settings and tonumber(settings.get("gatherer.range")) or 64 -- never further from home than this (a turtle stops in chunks that are not loaded). To change it for good: set gatherer.range 32
@@ -1114,7 +1114,7 @@ local function round()
     end
     lack.coal = math.max(lack.coal or 0, 48)
   end
-  if next(lack) ~= nil or #steps == 0 then st.need = {} end -- while it still makes things of it, the material is not thrown away
+  if st.needFor ~= g[1] then st.need, st.needFor = {}, g[1] end -- until the list is done, what it has gathered enough of is not thrown away either
   for n, k in pairs(lack) do st.need[n] = k + (s[n] or 0) end -- all it wants to have, not only what is missing: the rest may be thrown away
   local dig, log = {}, 0
   for n, k in pairs(lack) do
@@ -1200,6 +1200,10 @@ if st.order then -- a list that waits for you was moved back: keep it so after a
   GOALS = o
 end
 say("Growth gatherer " .. version)
+if RANGE ~= st.range then
+  if RANGE > (st.range or 0) then st.none, st.lv, st.woodOut = {}, {}, nil end -- it may go further now: look again for what it had given up on
+  st.range = RANGE save()
+end
 if st.mv then
   if turtle.getFuelLevel() == st.mv.f - 1 then moved(st.mv.k) else st.mv = nil save() end
 end
